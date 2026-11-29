@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.143"
+local SCRIPT_VERSION = "1.8.144"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -925,6 +925,10 @@ local function context(s,slots)
     if StarState then legendaryRoute=Policy.legendaryRoute(StarState.read(s),s.Eggs.Star or 0) end
     local retirements=background and background.hiveRetirements(s)or{}
     local quotaRolling=Policy.quotaRolling(Policy.snapshot(s,Types),{slots=slots,starUsed=used,questRetired=retirements,layout50=Config.Layout50==true})
+    local pack={Category="Accessory",Type="Porcelain Port-O-Hive"}
+    local hasOK,owned=pcall(Packages and Packages.PlayerHas,pack,s)
+    local equipOK,equipped=pcall(Packages and Packages.PlayerHasEquipped,pack,s)
+    local quotaRefillAllowed=Policy.quotaRefillAllowed(slots,hasOK and owned,equipOK and equipped)
     local normalRefill=quotaRolling and 50 or Policy.refill(slots)
     local collectorFallback=Policy.collectorRecovery(slots,1,usable,
         bought.RoyalJelly or 0,env.FullHiveCollectorFallback==true,jelly,normalRefill)
@@ -938,7 +942,7 @@ local function context(s,slots)
         or (env.FullHiveCollectorFallback~=true and jelly>=normalRefill) then
         collectorFallback=false
     end
-    return {layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
+    return {quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
         questRetired=retirements,bubbleMaskOwned=bubbleMaskOwned,
         collectorFallback=collectorFallback,enforceGrowth=true,eggs=s.Eggs,
         canRefill30k=Config.AutoPurchase and usable>=Policy.jellyCost(bought.RoyalJelly or 0,30000)}
@@ -1038,6 +1042,11 @@ local function plan(s)
     Report.NormalRefillAmount=p.quotaRolling and 50 or Policy.refill(slots)
     Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling)
     Report.RefillMode=p.quotaRolling and "force-quota-50" or p.collectorFallback and "fallback-100" or (slots==43 and "normal-2000" or "stage-refill")
+    p.quotaInventoryOnly=p.quotaRolling and not ctx.quotaRefillAllowed
+    Report.QuotaInventoryOnly=p.quotaInventoryOnly
+    if p.quotaInventoryOnly then
+        Report.NormalRefillAmount=1;Report.RefillAmount=1;Report.RefillMode="force-owned-only"
+    end
     Report.StarJelly=s.Eggs.StarJelly or 0
     Report.StarJellyMissing=Policy.starJellyMissing(cells,p)
     Report.StarJellyUpgrade=false -- Only the eight missing gifted Rare/Epic failsafes admit Star Jelly.
@@ -1056,6 +1065,10 @@ local function jellyBatchReady(s)
     if type(s.Honeycomb)=="table" and Policy.singleJelly(scan(s)) then
         env.FullHiveJellyBatch=nil;Report.JellyBatch=nil
         return inventory>0
+    end
+    if Report.QuotaInventoryOnly then
+        local freshPlan=plan(s)
+        if freshPlan.quotaInventoryOnly then return inventory>0 end
     end
     local target=Report.RefillAmount
     if Report.RefillMode=="single-jelly" then
@@ -1496,7 +1509,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     if item=="RoyalJelly" then
         local _,cells=plan(s)
         if not Policy.canBuyRollJelly(cells) then release();return false end
-        if inventoryCeiling~=Report.RefillAmount or usable<Policy.jellyCost(royalJellyPurchases(s),inventoryCeiling-before) then return false end
+        if Report.QuotaInventoryOnly or inventoryCeiling~=Report.RefillAmount or usable<Policy.jellyCost(royalJellyPurchases(s),inventoryCeiling-before) then return false end
     elseif item=="Basic" then
         assert(amount==1,"Basic purchases must remain separate")
         if usable<10000000 then return false end
@@ -1542,7 +1555,7 @@ local function refill()
     if progression and not progression.allowsHive(s) then return false end
     local _,cells=plan(s)
     if jellyBatchReady(s) then return true end
-    if not Policy.canBuyRollJelly(cells) then return false end
+    if Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells) then return false end
     local target=Report.RefillAmount
     local inventory=s.Eggs.RoyalJelly or 0
     local missing=target-inventory
@@ -2090,7 +2103,7 @@ local function run()
             waitFor(gear and gear.AllMaterialDeferred and next(gear.CraftingBlocked or {})
                 and "Crafting blocked; see Progression for recipe requirements"
                 or gear and gear.SavingGearHoney and ("Saving honey for "..gear.Gear)
-                or not Policy.canBuyRollJelly(cells) and "Waiting for owned Royal Jelly to roll"
+                or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and "Waiting for owned Royal Jelly to roll"
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
             s=refresh(); continue
         end
@@ -2275,7 +2288,7 @@ local function readUIStatus()
     local bg=Report.Background or {}
     local slots=tostring(Report.Slots or "?").." slots"
     local jelly=tostring(Report.RoyalJelly or 0).." jelly"
-    local refill=tostring(Report.RefillAmount or "-").." / refill"
+    local refill=Report.QuotaInventoryOnly and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
     local giftedTypes
     if Cache and Types then
         local ok,stats=pcall(function()return Cache:Get()end)

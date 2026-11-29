@@ -148,7 +148,7 @@ return function(P,T,runtime)
     -- Execute the actual context()/plan() with a fake hive and server snapshot.
     local source=assert(runtime:match("(local function scan%(s%).-)\nlocal function find%(cells,cell%)"))
     local make=assert(loadstring("return function(Policy,Types,env,s)\n"..
-        'local Config={HoneyReserve=0,DryRun=false,AutoPurchase=true}; local Report={}; local Packages={PlayerHas=function() return true end}; local lateStarted=false; local nextFlexible; local rollTask=env.FullHiveRollTask; local player={UserId=7}; local game={JobId="test"}; local function hive() return {Name="TestHive"} end; local function starEggUses(s) return s.Totals.EggUses.Star or 0 end\n'..
+        'local Config={HoneyReserve=0,DryRun=false,AutoPurchase=true}; local Report={}; local Packages={PlayerHas=function() return true end,PlayerHasEquipped=function()return true end}; local lateStarted=false; local nextFlexible; local rollTask=env.FullHiveRollTask; local player={UserId=7}; local game={JobId="test"}; local function hive() return {Name="TestHive"} end; local function starEggUses(s) return s.Totals.EggUses.Star or 0 end\n'..
         source.."\nlocal p=plan(s); return p,Report,env,jellyBatchReady\nend"))()
     local function stats(cells,honey)
         local comb={}
@@ -339,11 +339,11 @@ return function(P,T,runtime)
                 local snap=stats(bees,1e15);snap.Totals.Purchases.HiveSlots=slots-25;snap.Eggs.RoyalJelly=50
                 local q,r,e,ready=make(P,T,{},snap)
                 check(q.quotaRolling and q.mode=="off","Missing force quota uses single rolls at "..slots.." / "..missing)
-                check(r.RefillAmount==50 and r.RefillMode=="force-quota-50","Quota refill is50 at "..slots.." / "..missing)
+                check(r.RefillAmount==(slots<35 and 1 or 50) and r.RefillMode==(slots<35 and "force-owned-only"or"force-quota-50"),"Quota refill follows35/Port requirements at "..slots.." / "..missing)
                 check(ready(snap),"50 qualifies the quota batch")
                 snap.Eggs.RoyalJelly=49
                 local _,_,_,under=make(P,T,{},snap)
-                check(not under(snap),"49 cannot open a new quota batch")
+                check(under(snap)==(slots<35),"Below35 owned jelly rolls directly;otherwise49 cannot admit50")
             end
         end
         local bees=fixture();bees[1].bee={Type="Basic",Traits={}}
@@ -491,6 +491,22 @@ return function(P,T,runtime)
         check(not fresh.keep[P.key(bees[#bees])],"Unlisted gifted Hasty remains eligible")
         local missing=false;for _,need in ipairs(fresh.needs)do if need.name=="Bomber"then missing=true end end
         check(not missing,"Keeping incidental gifted Bomber adds no new hunting goal")
+    end
+    do
+        local makeQuota=assert(loadstring("return function(Policy,Types,env,s,owned,equipped) local Config={HoneyReserve=0,DryRun=false,AutoPurchase=true};local Report={};local Packages={PlayerHas=function(pack,fresh)if pack.Type=='Porcelain Port-O-Hive'then assert(pack.Category=='Accessory'and fresh==s);return owned end;return true end,PlayerHasEquipped=function(pack,fresh)assert(pack.Category=='Accessory'and fresh==s);return equipped end};local rollTask=env.FullHiveRollTask;local player={UserId=7};local game={JobId='test'};local function hive()return {Name='TestHive'}end;local function starEggUses()return 0 end;"..source.." local p=plan(s);return p,Report,env,jellyBatchReady end"))()
+        for _,slots in ipairs({33,34,35,40,43})do for _,owned in ipairs({false,true,'unknown'})do for _,equipped in ipairs({false,true,'unknown'})do
+            for _,inventory in ipairs({0,1,30,49,50})do
+                local c=fixture();while #c>slots do table.remove(c)end
+                for _,cell in ipairs(c)do if cell.bee.Type=='Baby'then cell.bee={Type='Basic',Traits={}};break end end
+                local s=stats(c,1e15);s.UnlockedCells=slots;s.Totals.Purchases.HiveSlots=slots-25;s.Eggs.RoyalJelly=inventory
+                local p,r,e,ready=makeQuota(P,T,{},s,owned,equipped)
+                local funded=slots>=35 and owned==true and equipped==true
+                check(p.quotaRolling and r.QuotaInventoryOnly==not funded,'Fresh actual Port and capacity evidence selects force mode')
+                check(r.RefillAmount==(funded and 50 or 1),'Force refill uses50 only after exact prerequisites')
+                check(ready(s)==(funded and inventory>=50 or not funded and inventory>0),'Owned amounts1..49 work only in inventory-only mode')
+                if not funded then check(not e.FullHiveJellyBatch,'Owned jelly never seeds an arbitrary persistent batch')end
+            end
+        end end end
     end
     return {passed=passed}
 end

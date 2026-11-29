@@ -178,5 +178,11 @@ return function(runtime,Policy,Types)
         check(spend()==false and calls()==0,"Low-bee guard disables "..flag.." before any remote")
         check(spend()~=false and calls()==1,"Normal low-bee request consumes exactly one jelly")
     end
+    do
+        local e,r,s,ready,spent,refill,purchases=fixture(1,0)
+        r.QuotaInventoryOnly=true
+        check(not refill()and #purchases==0,'Empty inventory-only quota never buys roll jelly even with abundant honey')
+        check(s.Eggs.RoyalJelly==0,'Skipped quota refill does not mutate owned inventory')
+    end
     return {passed=passed}
 end

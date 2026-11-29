@@ -124,7 +124,7 @@ For authorized disconnect recovery, corroborate discovery with foreground/screen
 - Pure policy tests cannot prove a real purchase, field switch or RNG result. Label isolated coverage, live configuration verification and naturally observed actions separately.
 - No subagents. Do not alter the existing recurring schedule unless asked. No duplicate automation.
 
-## Current rules to preserve (v1.8.143 snapshot)
+## Current rules to preserve (v1.8.144 snapshot)
 
 This section is a handoff snapshot; consult later log entries and AGENTS.md for subsequent changes.
 
@@ -136,7 +136,7 @@ This section is a handoff snapshot; consult later log entries and AGENTS.md for 
 - After completed The Family Final and no active Mother Bear quest, wait until owned Treats can raise Vicious from its current level to12 in ONE feed. Use only the exact remaining deficit including bonuses,never partially feed or buy Treats for this follow-up,recheck after travel and require level12 in the receipt. Once fresh level12 is verified, enable Atlas Auto Kill Coconut Crab through its own Set API and confirm config plus UI; preserve other combat settings and intentional stops.
 - Atlas protected UI lookups and activation use scoped executor identity8, restoring the caller after callbacks and errors. A low-identity thread must not cause a Plugin capability failure while discovering Stop Everything.
 - Atlas spender controls are discovered in the actual visible window and callback-derived detached tabs, deduplicated and verified. Temporary missing/unreadable controls before spending release Atlas and wait for fresh discovery; uncertainty/Star work or failed cleanup still block recovery. Unknown or ambiguous controls never authorize spending.
-- Normal early/mid force filling keeps single-Royal-Jelly/50-refill behavior. Existing starter,refill qualification,repair and spending reservations remain. Blue/final composition is specified below;pre-Star egg coverage retains its established workflow.
+- Normal early/mid force filling uses owned jelly only(one perroll) until35 unlocked slots AND Porcelain Port-O-Hive owned/equipped,then50refill. Crafting jelly purchases remain separate. Existing starter,refill qualification,repair and spending reservations remain. Blue/final composition is specified below;pre-Star egg coverage retains its established workflow.
 - Ordinary gifted failsafe hunting requires the existing force quotas and Bubble Mask. Keep incidental gifted results under existing keep rules.
 - Coconut Canister needs Diamond Mask owned AND equipped for queue admission. Pesticide Planter needs Diamond Mask owned and45 unlocked hive slots. Petal Belt needs one actual Spirit Petal in inventory.
 - Hive resolver must return one value: Lua assert(part,message) returns both arguments on success. The Model branch is parenthesized,and movement pickup requires literaltrue,so leaked messages cannot turn hive arrival into token pickup.
@@ -204,7 +204,7 @@ Application changes:
 
 Documentation-only updates do not require version bumps, game spending or live re-execution. A healthy unchanged application should stay running.
 
-Latest published application release: **v1.8.143**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
+Latest published application release: **v1.8.144**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
 
 ## One-time hive landing verification
 

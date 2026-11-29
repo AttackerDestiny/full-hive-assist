@@ -430,6 +430,9 @@ function P.forceQuotasReady(cells,questRetired,capacity,layout50)
     return P.count(cells,"Baby")>=4 and P.count(cells,"Music")>=4
         and (P.shyRetired(questRetired,capacity) or P.count(cells,"Shy")>=3)
 end
+function P.quotaRefillAllowed(slots,owned,equipped)
+    return type(slots)=="number"and slots%1==0 and slots>=35 and slots<=50 and owned==true and equipped==true
+end
 function P.quotaRolling(cells,ctx)
     local stage=P.stage(ctx)
     return not P.singleJelly(cells) and (stage=="early"or stage=="mid")and not ctx.starPrepare

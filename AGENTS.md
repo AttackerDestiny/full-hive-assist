@@ -1,5 +1,7 @@
 # BSS project instructions
 
+- November29/v1.8.144: early/mid Baby4/Music4/Shy3 quota rolls use any positive unreserved ownedRoyalJelly one perrequest,without buying rolljelly or seeding arbitrary admission,until unlockedcapacity>=35 AND actualPorcelainPort-O-Hive owned/equipped. Only then use50refill/admission. Read actualAccessory ownership/equipment againstsamefreshstats;unknown/error/nonboolean staysowned-only. Preserve same task/admission,allkeeps,reservations and existing<33starter rules. Quota completion restores normalstage rules;craftingRJpurchases remain separate andallowed. Last-moment rollpurchase guard rejects whileowned-only;UIlabelsOwnedjellyonly. Do not replan unrelated normal batches merely to checkthis exception.
+
 - November29/v1.8.143: Golden Gushers enters queues/saving only at36+ unlocked hive slots,not occupied count. Use the shared capacity gate and existing final revalidation;below36 no Gushers honey reservation and show the exact reason. Real shop/badge/funds requirements and existing ownership remain unchanged.
 
 - November28/v1.8.142 confirmed hive-fall root cause: hiveFloor's Model/nestedModel branch returned assert(part,message) with TWO Lua results. move(hiveFloor()) received the message as truthy pickup,skipped136landing logic,targeted noncollidable pad center and removed its hold. Parenthesize finalassert so resolver returns ONE value;normalize move pickup with pickup==true so incidental strings/varargs cannot bypass safe landing. Explicittrue token pickups remain supported. Keep all141hive rules and pending receipts.
