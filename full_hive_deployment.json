@@ -3289,85 +3289,57 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.142",
+    "version": "1.8.143",
     "bundle": "core.luau",
-    "sha256": "e69243e17a5a78f7d50b5fa6543bbac7037c87703df71c2dbb0225e7f76708b5",
-    "deployedNormalizedUTF8Sha256": "9ab7b604238b29f8900ce06a7995c5a335d94dcf2b1e85bc3631dc90b4747fd5",
+    "sha256": "d5da02d17357cd9741e6ce7d872b733692ff5d3704ee56ef6ebef9bc32e537e7",
+    "deployedNormalizedUTF8Sha256": "af1fb2aebeae3cfae4f692ac787eb2e5fb738edcdcd96f8500630fa7e5b9f0f6",
+    "offlineChecks": 8825,
+    "progressionChecks": 709,
+    "compatibilityMarkers": 42,
     "accounts": [
-      {
-        "account": "SpidermanXD56",
-        "executor": "Arceus X",
-        "jobId": "9522fc8e-9221-4083-b941-68ca63bf2c74",
-        "version": "1.8.142",
-        "startedAt": 1795862894,
-        "running": true,
-        "paused": false,
-        "runtimeReportVerified": true,
-        "uiVerified": true
-      },
       {
         "account": "xd_Glen09",
         "executor": "Arceus X",
-        "jobId": "c1b17147-0d59-4378-b565-96ca8e123b43",
-        "version": "1.8.142",
-        "startedAt": 1795863114,
-        "running": true,
-        "paused": false,
+        "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
+        "startedAt": 1795957109,
+        "version": "1.8.143",
         "runtimeReportVerified": true,
-        "uiVerified": true
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      },
+      {
+        "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
+        "startedAt": 1795957111,
+        "version": "1.8.143",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
       },
       {
         "account": "QuackTest03",
         "executor": "Delta",
-        "jobId": "856b995b-a2eb-40fc-a188-137d70e79652",
-        "version": "1.8.142",
-        "startedAt": 1795863108,
-        "running": true,
-        "paused": false,
+        "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
+        "startedAt": 1795957159,
+        "version": "1.8.143",
         "runtimeReportVerified": true,
-        "uiVerified": true
+        "uiVerified": true,
+        "running": true,
+        "paused": false
       }
     ],
-    "offlineChecks": 8816,
-    "characterChecks": 586,
-    "compatibilityMarkers": 42,
-    "connectedVerification": {
-      "SpidermanXD56": "final full suite8816+event21;marker1.8.142-hive-varargs-hold-final",
-      "xd_Glen09": "preliminary full suite8803/character573;final affected movement586PASS with exact final runtime;not claimed final full8816",
-      "QuackTest03": "final full resultallPassed/character586 plus targeted movement586PASS;newjob independently verified"
-    },
-    "liveHiveCheck": {
-      "account": "SpidermanXD56",
-      "State": "passed",
-      "StartedAt": 1795862917,
-      "CompletedAt": 1795862929,
-      "SurfaceY": 0.99915558099747,
-      "HeldY": 4.5684566497803,
-      "AfterReleaseY": 11.992906570435,
-      "Actions": 0,
-      "RoyalJellyUsed": 0,
-      "AtlasLeaseAfter": false
+    "connectedTests": {
+      "Glen/Spiderman": "full allPassed plusevent21",
+      "QuackTest03": "affected actual planner709PASS;fullfixture deliveryunverified"
     },
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
-    "incompleteTargets": [
-      {
-        "account": "QuackAltear1",
-        "reason": "Not connected during142 rollout;last verified141 remains historical"
-      },
-      {
-        "account": "QuackAltear5",
-        "reason": "Not connected during142 rollout;last verified141 remains historical"
-      },
-      {
-        "account": "QuackAltear06",
-        "reason": "Not connected during142 rollout;last verified141 remains historical"
-      }
-    ],
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "hiveResolverSingleReturn": true,
-    "pickupRequiresLiteralTrue": true
+    "goldenGushersCapacityRequired": 36
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -4089,85 +4061,57 @@
     "noFlagsManuallyCleared": true
   },
   "latestCandidate": {
-    "version": "1.8.142",
+    "version": "1.8.143",
     "bundle": "core.luau",
-    "sha256": "e69243e17a5a78f7d50b5fa6543bbac7037c87703df71c2dbb0225e7f76708b5",
-    "deployedNormalizedUTF8Sha256": "9ab7b604238b29f8900ce06a7995c5a335d94dcf2b1e85bc3631dc90b4747fd5",
+    "sha256": "d5da02d17357cd9741e6ce7d872b733692ff5d3704ee56ef6ebef9bc32e537e7",
+    "deployedNormalizedUTF8Sha256": "af1fb2aebeae3cfae4f692ac787eb2e5fb738edcdcd96f8500630fa7e5b9f0f6",
+    "offlineChecks": 8825,
+    "progressionChecks": 709,
+    "compatibilityMarkers": 42,
     "accounts": [
-      {
-        "account": "SpidermanXD56",
-        "executor": "Arceus X",
-        "jobId": "9522fc8e-9221-4083-b941-68ca63bf2c74",
-        "version": "1.8.142",
-        "startedAt": 1795862894,
-        "running": true,
-        "paused": false,
-        "runtimeReportVerified": true,
-        "uiVerified": true
-      },
       {
         "account": "xd_Glen09",
         "executor": "Arceus X",
-        "jobId": "c1b17147-0d59-4378-b565-96ca8e123b43",
-        "version": "1.8.142",
-        "startedAt": 1795863114,
-        "running": true,
-        "paused": false,
+        "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
+        "startedAt": 1795957109,
+        "version": "1.8.143",
         "runtimeReportVerified": true,
-        "uiVerified": true
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      },
+      {
+        "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
+        "startedAt": 1795957111,
+        "version": "1.8.143",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
       },
       {
         "account": "QuackTest03",
         "executor": "Delta",
-        "jobId": "856b995b-a2eb-40fc-a188-137d70e79652",
-        "version": "1.8.142",
-        "startedAt": 1795863108,
-        "running": true,
-        "paused": false,
+        "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
+        "startedAt": 1795957159,
+        "version": "1.8.143",
         "runtimeReportVerified": true,
-        "uiVerified": true
+        "uiVerified": true,
+        "running": true,
+        "paused": false
       }
     ],
-    "offlineChecks": 8816,
-    "characterChecks": 586,
-    "compatibilityMarkers": 42,
-    "connectedVerification": {
-      "SpidermanXD56": "final full suite8816+event21;marker1.8.142-hive-varargs-hold-final",
-      "xd_Glen09": "preliminary full suite8803/character573;final affected movement586PASS with exact final runtime;not claimed final full8816",
-      "QuackTest03": "final full resultallPassed/character586 plus targeted movement586PASS;newjob independently verified"
-    },
-    "liveHiveCheck": {
-      "account": "SpidermanXD56",
-      "State": "passed",
-      "StartedAt": 1795862917,
-      "CompletedAt": 1795862929,
-      "SurfaceY": 0.99915558099747,
-      "HeldY": 4.5684566497803,
-      "AfterReleaseY": 11.992906570435,
-      "Actions": 0,
-      "RoyalJellyUsed": 0,
-      "AtlasLeaseAfter": false
+    "connectedTests": {
+      "Glen/Spiderman": "full allPassed plusevent21",
+      "QuackTest03": "affected actual planner709PASS;fullfixture deliveryunverified"
     },
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
-    "incompleteTargets": [
-      {
-        "account": "QuackAltear1",
-        "reason": "Not connected during142 rollout;last verified141 remains historical"
-      },
-      {
-        "account": "QuackAltear5",
-        "reason": "Not connected during142 rollout;last verified141 remains historical"
-      },
-      {
-        "account": "QuackAltear06",
-        "reason": "Not connected during142 rollout;last verified141 remains historical"
-      }
-    ],
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "hiveResolverSingleReturn": true,
-    "pickupRequiresLiteralTrue": true
+    "goldenGushersCapacityRequired": 36
   },
   "deploymentV1_8_126": {
     "version": "1.8.126",
@@ -5925,5 +5869,86 @@
       "CobaltReplacedNaturally": true
     },
     "actual50HiveCompleteObserved": false
+  },
+  "deploymentBeforeGushers143": {
+    "version": "1.8.142",
+    "bundle": "core.luau",
+    "sha256": "e69243e17a5a78f7d50b5fa6543bbac7037c87703df71c2dbb0225e7f76708b5",
+    "deployedNormalizedUTF8Sha256": "9ab7b604238b29f8900ce06a7995c5a335d94dcf2b1e85bc3631dc90b4747fd5",
+    "accounts": [
+      {
+        "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "9522fc8e-9221-4083-b941-68ca63bf2c74",
+        "version": "1.8.142",
+        "startedAt": 1795862894,
+        "running": true,
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true
+      },
+      {
+        "account": "xd_Glen09",
+        "executor": "Arceus X",
+        "jobId": "c1b17147-0d59-4378-b565-96ca8e123b43",
+        "version": "1.8.142",
+        "startedAt": 1795863114,
+        "running": true,
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true
+      },
+      {
+        "account": "QuackTest03",
+        "executor": "Delta",
+        "jobId": "856b995b-a2eb-40fc-a188-137d70e79652",
+        "version": "1.8.142",
+        "startedAt": 1795863108,
+        "running": true,
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true
+      }
+    ],
+    "offlineChecks": 8816,
+    "characterChecks": 586,
+    "compatibilityMarkers": 42,
+    "connectedVerification": {
+      "SpidermanXD56": "final full suite8816+event21;marker1.8.142-hive-varargs-hold-final",
+      "xd_Glen09": "preliminary full suite8803/character573;final affected movement586PASS with exact final runtime;not claimed final full8816",
+      "QuackTest03": "final full resultallPassed/character586 plus targeted movement586PASS;newjob independently verified"
+    },
+    "liveHiveCheck": {
+      "account": "SpidermanXD56",
+      "State": "passed",
+      "StartedAt": 1795862917,
+      "CompletedAt": 1795862929,
+      "SurfaceY": 0.99915558099747,
+      "HeldY": 4.5684566497803,
+      "AfterReleaseY": 11.992906570435,
+      "Actions": 0,
+      "RoyalJellyUsed": 0,
+      "AtlasLeaseAfter": false
+    },
+    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "incompleteTargets": [
+      {
+        "account": "QuackAltear1",
+        "reason": "Not connected during142 rollout;last verified141 remains historical"
+      },
+      {
+        "account": "QuackAltear5",
+        "reason": "Not connected during142 rollout;last verified141 remains historical"
+      },
+      {
+        "account": "QuackAltear06",
+        "reason": "Not connected during142 rollout;last verified141 remains historical"
+      }
+    ],
+    "excludedAccounts": [
+      "QuackTest02"
+    ],
+    "hiveResolverSingleReturn": true,
+    "pickupRequiresLiteralTrue": true
   }
 }

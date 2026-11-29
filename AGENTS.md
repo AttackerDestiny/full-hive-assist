@@ -1,5 +1,7 @@
 # BSS project instructions
 
+- November29/v1.8.143: Golden Gushers enters queues/saving only at36+ unlocked hive slots,not occupied count. Use the shared capacity gate and existing final revalidation;below36 no Gushers honey reservation and show the exact reason. Real shop/badge/funds requirements and existing ownership remain unchanged.
+
 - November28/v1.8.142 confirmed hive-fall root cause: hiveFloor's Model/nestedModel branch returned assert(part,message) with TWO Lua results. move(hiveFloor()) received the message as truthy pickup,skipped136landing logic,targeted noncollidable pad center and removed its hold. Parenthesize finalassert so resolver returns ONE value;normalize move pickup with pickup==true so incidental strings/varargs cannot bypass safe landing. Explicittrue token pickups remain supported. Keep all141hive rules and pending receipts.
 -142verification: optional FullHiveLandingCheck {State="requested",Owner=UserId,Job=JobId} runs ONCE inside serializedmainloop,only on healthyunpausedmatching session with no pending/uncertain/Star work;resolves actualhivepad,holds, releasesAtlas,recordsY and zeroitemactions. Never substitutes for a mutationreceipt or overrides humanpause/stop. Spiderman livecheckpassed:surfaceY0.999,targetY4.499,heldY4.568,afterreleaseY11.993,Actions0/RJ0,Atlasleasefalse. This finally verifies the136safe-floor path actually runs;earlier136startup/isolated checks did not expose vararg bypass. Do not claim a one-pass check guarantees no future fall forever.
 

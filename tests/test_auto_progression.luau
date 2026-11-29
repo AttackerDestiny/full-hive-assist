@@ -1433,5 +1433,23 @@ return function(P,workerSource,BlenderReceipt)
         check(P.plan(f,c).gear~="Crimson Guard","Owned Crimson is not repurchased")
         P.stages=stages
     end
+    do
+        local stages=P.stages;P.stages={{gate=0,gear={"Golden Gushers","Next Gear"}}}
+        local f=facts();f.gearQueues=true;f.occupied=25;f.honey=1000
+        for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
+        local c={gear={["Golden Gushers"]={honey=100,items={}},["Next Gear"]={honey=2000,items={}}}}
+        for _,capacity in ipairs({25,33,35})do
+            f.capacity=capacity;local r=P.plan(f,c)
+            check(r.gear=="Next Gear"and r.gearQueues.A[1].id=="Next Gear","Gushers excluded below unlocked36")
+            check(r.reserveHoney~=100 and r.deferredRequirementGear["Golden Gushers"]=="Requires 36 unlocked hive slots","Excluded Gushers do not reserve their price and explain the gate")
+        end
+        f.capacity=36;local r=P.plan(f,c)
+        check(r.gear=="Golden Gushers"and r.action.kind=="buy-gear","Unlocked36 admits Gushers with only25 occupied bees")
+        c.gear["Golden Gushers"].shopAccess=false
+        check(P.plan(f,c).gear~="Golden Gushers","Actual shop requirements still apply at36")
+        f.ownedGear["Golden Gushers"]=true
+        check(P.plan(f,c).gear~="Golden Gushers","Owned sprinklers are never repurchased")
+        P.stages=stages
+    end
     return {passed=passed}
 end

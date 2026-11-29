@@ -124,7 +124,7 @@ For authorized disconnect recovery, corroborate discovery with foreground/screen
 - Pure policy tests cannot prove a real purchase, field switch or RNG result. Label isolated coverage, live configuration verification and naturally observed actions separately.
 - No subagents. Do not alter the existing recurring schedule unless asked. No duplicate automation.
 
-## Current rules to preserve (v1.8.142 snapshot)
+## Current rules to preserve (v1.8.143 snapshot)
 
 This section is a handoff snapshot; consult later log entries and AGENTS.md for subsequent changes.
 
@@ -141,6 +141,7 @@ This section is a handoff snapshot; consult later log entries and AGENTS.md for 
 - Coconut Canister needs Diamond Mask owned AND equipped for queue admission. Pesticide Planter needs Diamond Mask owned and45 unlocked hive slots. Petal Belt needs one actual Spirit Petal in inventory.
 - Hive resolver must return one value: Lua assert(part,message) returns both arguments on success. The Model branch is parenthesized,and movement pickup requires literaltrue,so leaked messages cannot turn hive arrival into token pickup.
 - Hive landing uses verified solid support and0.75-stud arrival,retains its AlignPosition hold during work,and restores collisions/state before releasing constraints. Missing support yields an unsent wait.
+- Golden Gushers requires at least36 unlocked hive slots before queue/saving; real shop/badge requirements still apply.
 - Diamond Mask requires at least40 unlocked hive slots AND Diamond Drenchers actually owned and equipped before queue/saving/material preparation. Verify the Sprinkler package against fresh stats; owned masks remain unaffected.
 - Porcelain Port-O-Hive requires at least35 unlocked hive slots before queue/saving/material preparation. Occupied count is not this gate.
 - Bubble Mask requires Porcelain Dipper, Porcelain Port-O-Hive, Beekeeper's Mask, Beekeeper's Boots and Mondo Belt Bag ALL actually owned AND equipped before admission/saving/material preparation. Do not auto-equip. Already-owned Bubble Mask is not repurchased after swapping masks.
@@ -203,7 +204,7 @@ Application changes:
 
 Documentation-only updates do not require version bumps, game spending or live re-execution. A healthy unchanged application should stay running.
 
-Latest published application release: **v1.8.142**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
+Latest published application release: **v1.8.143**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
 
 ## One-time hive landing verification
 
