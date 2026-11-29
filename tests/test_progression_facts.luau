@@ -377,5 +377,17 @@ return function(factory,Policy)
         s.Honeycomb.x1.y9=false;f=factory(deps)(s)
         check(f.giftedBeeCounts==nil,"Malformed hive never creates gifted force evidence")
     end
+    do
+        local deps,s=fixture();local original=deps.Packages.PurchaseRequirements;local tier=4;local met=false
+        deps.Packages.PurchaseRequirements=function(pack,snapshot)
+            if pack.Type=='Diamond Drenchers'then assert(pack.Category=='Sprinkler'and snapshot==s);return {{Type='Earn Badges',Amount=10,Tier=tier}}end
+            return original(pack,snapshot)
+        end
+        deps.Reqs.Check=function(snapshot,requirements)if requirements[1]and requirements[1].Type=='Earn Badges'then return met end;return true end
+        check(factory(deps)(s).diamondDrenchersBadgeBlocked==true,'Fresh unmet10Master requirement enables specific exception')
+        met=true;check(factory(deps)(s).diamondDrenchersBadgeBlocked==false,'Meeting Master badges removes exception automatically')
+        tier=3;met=false;check(factory(deps)(s).diamondDrenchersBadgeBlocked==nil,'Another badge tier cannot authorize bypass')
+        tier=4;met='unknown';check(factory(deps)(s).diamondDrenchersBadgeBlocked==nil,'Nonboolean requirement result stays unknown')
+    end
     return {passed=passed}
 end

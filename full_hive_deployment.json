@@ -3289,20 +3289,20 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.144",
+    "version": "1.8.145",
     "bundle": "core.luau",
-    "sha256": "1655f2c528d02e469d61b346f52afd8ad8df0d542570644e9386580bc5796d66",
-    "deployedNormalizedUTF8Sha256": "108394ce6be7778a20aaccfc645adfacf031ed09e85b61a0749bacab92696fd5",
-    "offlineChecks": 9712,
-    "progressionChecks": 709,
+    "sha256": "c00eef685b09bfb8d2dd6150ee058a82cb1f9c79f2117742c35402abd2b3ca4a",
+    "deployedNormalizedUTF8Sha256": "b3eaa8b0f584258b33c3e81095e4a473f0fcf8ffe2c15e9e5db1932a2e02e283",
+    "offlineChecks": 9758,
+    "progressionChecks": 751,
     "compatibilityMarkers": 42,
     "accounts": [
       {
         "account": "xd_Glen09",
         "executor": "Arceus X",
         "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
-        "startedAt": 1795957451,
-        "version": "1.8.144",
+        "startedAt": 1795957997,
+        "version": "1.8.145",
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
@@ -3312,8 +3312,8 @@
         "account": "SpidermanXD56",
         "executor": "Arceus X",
         "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
-        "startedAt": 1795957454,
-        "version": "1.8.144",
+        "startedAt": 1795958002,
+        "version": "1.8.145",
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
@@ -3323,15 +3323,15 @@
         "account": "QuackTest03",
         "executor": "Delta",
         "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
-        "startedAt": 1795957467,
-        "version": "1.8.144",
+        "startedAt": 1795958045,
+        "version": "1.8.145",
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
         "paused": false
       }
     ],
-    "connectedTests": "Affected actual runtime/admission/refill2318PASS peraccount;full9712offline,notclaimed fullconnected",
+    "connectedTests": "Affected planner751+facts236=987PASS peraccount;full9758offline only",
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
       "QuackTest02"
@@ -3352,7 +3352,26 @@
       "portOwned": false,
       "portEquipped": false,
       "mode": "force-owned-only"
-    }
+    },
+    "factsChecks": 236,
+    "diamondMaskMasterBadgeException": true,
+    "coconutFarmCap": 500,
+    "tropicalBatchMaximum": 50,
+    "liveDiamondException": {
+      "account": "xd_Glen09",
+      "capacity": 40,
+      "ownsMask": false,
+      "ownsDrenchers": false,
+      "queuedMask": true
+    },
+    "liveCoconutGoal": {
+      "account": "SpidermanXD56",
+      "held": 358,
+      "remainingBefore": 1172,
+      "remainingAfter": 142,
+      "target": 500
+    },
+    "naturalTropical50OrderObserved": false
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -4074,20 +4093,20 @@
     "noFlagsManuallyCleared": true
   },
   "latestCandidate": {
-    "version": "1.8.144",
+    "version": "1.8.145",
     "bundle": "core.luau",
-    "sha256": "1655f2c528d02e469d61b346f52afd8ad8df0d542570644e9386580bc5796d66",
-    "deployedNormalizedUTF8Sha256": "108394ce6be7778a20aaccfc645adfacf031ed09e85b61a0749bacab92696fd5",
-    "offlineChecks": 9712,
-    "progressionChecks": 709,
+    "sha256": "c00eef685b09bfb8d2dd6150ee058a82cb1f9c79f2117742c35402abd2b3ca4a",
+    "deployedNormalizedUTF8Sha256": "b3eaa8b0f584258b33c3e81095e4a473f0fcf8ffe2c15e9e5db1932a2e02e283",
+    "offlineChecks": 9758,
+    "progressionChecks": 751,
     "compatibilityMarkers": 42,
     "accounts": [
       {
         "account": "xd_Glen09",
         "executor": "Arceus X",
         "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
-        "startedAt": 1795957451,
-        "version": "1.8.144",
+        "startedAt": 1795957997,
+        "version": "1.8.145",
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
@@ -4097,8 +4116,8 @@
         "account": "SpidermanXD56",
         "executor": "Arceus X",
         "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
-        "startedAt": 1795957454,
-        "version": "1.8.144",
+        "startedAt": 1795958002,
+        "version": "1.8.145",
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
@@ -4108,15 +4127,15 @@
         "account": "QuackTest03",
         "executor": "Delta",
         "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
-        "startedAt": 1795957467,
-        "version": "1.8.144",
+        "startedAt": 1795958045,
+        "version": "1.8.145",
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
         "paused": false
       }
     ],
-    "connectedTests": "Affected actual runtime/admission/refill2318PASS peraccount;full9712offline,notclaimed fullconnected",
+    "connectedTests": "Affected planner751+facts236=987PASS peraccount;full9758offline only",
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
       "QuackTest02"
@@ -4137,7 +4156,26 @@
       "portOwned": false,
       "portEquipped": false,
       "mode": "force-owned-only"
-    }
+    },
+    "factsChecks": 236,
+    "diamondMaskMasterBadgeException": true,
+    "coconutFarmCap": 500,
+    "tropicalBatchMaximum": 50,
+    "liveDiamondException": {
+      "account": "xd_Glen09",
+      "capacity": 40,
+      "ownsMask": false,
+      "ownsDrenchers": false,
+      "queuedMask": true
+    },
+    "liveCoconutGoal": {
+      "account": "SpidermanXD56",
+      "held": 358,
+      "remainingBefore": 1172,
+      "remainingAfter": 142,
+      "target": 500
+    },
+    "naturalTropical50OrderObserved": false
   },
   "deploymentV1_8_126": {
     "version": "1.8.126",
@@ -6029,5 +6067,71 @@
       "QuackTest02"
     ],
     "goldenGushersCapacityRequired": 36
+  },
+  "deploymentBeforeBadgeTropical145": {
+    "version": "1.8.144",
+    "bundle": "core.luau",
+    "sha256": "1655f2c528d02e469d61b346f52afd8ad8df0d542570644e9386580bc5796d66",
+    "deployedNormalizedUTF8Sha256": "108394ce6be7778a20aaccfc645adfacf031ed09e85b61a0749bacab92696fd5",
+    "offlineChecks": 9712,
+    "progressionChecks": 709,
+    "compatibilityMarkers": 42,
+    "accounts": [
+      {
+        "account": "xd_Glen09",
+        "executor": "Arceus X",
+        "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
+        "startedAt": 1795957997,
+        "version": "1.8.145",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      },
+      {
+        "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
+        "startedAt": 1795958002,
+        "version": "1.8.145",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      },
+      {
+        "account": "QuackTest03",
+        "executor": "Delta",
+        "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
+        "startedAt": 1795958045,
+        "version": "1.8.145",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      }
+    ],
+    "connectedTests": "Affected actual runtime/admission/refill2318PASS peraccount;full9712offline,notclaimed fullconnected",
+    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "excludedAccounts": [
+      "QuackTest02"
+    ],
+    "goldenGushersCapacityRequired": 36,
+    "collectorChecks": 1943,
+    "batchChecks": 375,
+    "quotaRefillRequires": {
+      "capacity": 35,
+      "gear": "Porcelain Port-O-Hive",
+      "owned": true,
+      "equipped": true
+    },
+    "liveQuotaOwnedOnly": {
+      "account": "QuackTest03",
+      "capacity": 33,
+      "jelly": 0,
+      "portOwned": false,
+      "portEquipped": false,
+      "mode": "force-owned-only"
+    }
   }
 }

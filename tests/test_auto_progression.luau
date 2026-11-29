@@ -1451,5 +1451,56 @@ return function(P,workerSource,BlenderReceipt)
         check(P.plan(f,c).gear~="Golden Gushers","Owned sprinklers are never repurchased")
         P.stages=stages
     end
+    do
+        local stages=P.stages;P.stages={{gate=0,gear={"Diamond Mask","Next Gear"}}}
+        local f=facts();f.gearQueues=true;f.capacity=40;f.occupied=40;f.honey=0
+        for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
+        local c={gear={["Diamond Mask"]={honey=100,items={Oil=1}},["Next Gear"]={honey=200,items={}}}}
+        f.diamondDrenchersBadgeBlocked=true;local r=P.plan(f,c)
+        check(r.gear=='Diamond Mask','Verified Master badge restriction waives missing Drenchers')
+        f.capacity=39;check(P.plan(f,c).gear~='Diamond Mask','Badge exception never waives40-capacity')
+        f.capacity=40
+        for _,state in ipairs({false,'unknown'})do f.diamondDrenchersBadgeBlocked=state;check(P.plan(f,c).gear=='Next Gear','Known eligible or unknown badge status retains Drenchers prerequisite')end
+        f.ownedGear['Diamond Drenchers']=true;f.equippedGear={['Diamond Drenchers']=true};f.diamondDrenchersBadgeBlocked=false
+        check(P.plan(f,c).gear=='Diamond Mask','Actual owned/equipped Drenchers still qualify normally')
+        P.stages=stages
+    end
+    do
+        for _,required in ipairs({1,20,49,50,51,100,150})do
+            local held=0;local rounds=0
+            while held<required do
+                local batch=math.min(50,required-held)
+                local f=facts();f.inventory={TropicalDrink=held,Coconut=500,Oil=100,Enzymes=100}
+                local m=assert(P.materials({TropicalDrink=required},f,{}));local craft=m.nextCraft
+                check(craft.item=='TropicalDrink'and craft.amount==batch and craft.ready,'Tropical batches respect remaining deficit and max50')
+                check(craft.ingredients.Coconut<=500 and craft.ingredients.Oil<=100 and craft.ingredients.Enzymes<=100,'Every Tropical batch fits storage and full recipe costs')
+                held+=craft.amount;rounds+=1
+            end
+            check(held==required and rounds==math.ceil(required/50),'Tropical preparation finishes exact requirement without overcrafting')
+        end
+        local f=facts();f.inventory={Coconut=500,Oil=99,Enzymes=100}
+        local m=assert(P.materials({TropicalDrink=150},f,{}))
+        check(not m.missingItems.Coconut and m.materialDemand.Coconut==500,'At500 Coconut stops demanding unreachable1500 storage')
+        local tropical;for _,craft in ipairs(m.crafts)do if craft.item=='TropicalDrink'then tropical=craft end end
+        check(tropical and not tropical.ready,'A full50 batch still waits for missing Oil')
+        f.inventory.Oil=100;f.craft={item='TropicalDrink',count=50,ready=false};m=assert(P.materials({TropicalDrink=150},f,{}))
+        check(m.queuedItems.TropicalDrink==50 and m.nextCraft.amount==50,'Queued output is separate from next bounded batch')
+    end
+    do
+        local stages=P.stages;P.stages={{gate=0,gear={'Coconut Canister'}}}
+        local f=facts();f.gearQueues=true;f.capacity=46;f.occupied=40;f.ownedGear['Diamond Mask']=true;f.equippedGear={['Diamond Mask']=true}
+        for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
+        f.inventory={Coconut=500,Oil=100,Enzymes=100,TropicalDrink=22}
+        local c={gear={['Coconut Canister']={honey=25000000000,items={Coconut=250,TropicalDrink=150}}}}
+        local r=P.plan(f,c)
+        check(r.action.kind=='craft'and r.action.item=='TropicalDrink'and r.action.amount==50,'Full500 Coco queues50 Tropical despite final gear Coconut cost')
+        check(not r.farmMissing.Coconut,'At storage cap farm does not demand extra direct purchase Coconut')
+        check(r.missingItems.Coconut==250,'Final direct Coconut deficit is preserved separately from capped farming')
+        f.inventory.Coconut=358;r=P.plan(f,c)
+        check(r.farmMissing.Coconut==142,'Coconut field goal stops at500 rather than total750')
+        f.inventory.TropicalDrink=150;f.inventory.Coconut=250;r=P.plan(f,c)
+        check(r.action.kind=='buy-gear','After actual ingredients exist final gear purchase qualifies normally')
+        P.stages=stages
+    end
     return {passed=passed}
 end

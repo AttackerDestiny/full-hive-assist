@@ -295,6 +295,16 @@ return function(deps)
                 if known and type(equipped)=="boolean"then facts.equippedGear[required]=equipped end
             end
         end
+        -- Only the specific verified10-Master-Badges restriction waives Drenchers for Diamond Mask.
+        local badgeReqs,known=call(deps.Packages,"PurchaseRequirements",{Category="Sprinkler",Type="Diamond Drenchers",Amount=1},s)
+        if known and type(badgeReqs)=="table"then
+            for _,requirement in ipairs(badgeReqs)do
+                if type(requirement)=="table"and requirement.Type=="Earn Badges"and requirement.Amount==10 and requirement.Tier==4 then
+                    local met,checked=call(deps.Reqs,"Check",s,{requirement})
+                    if checked and type(met)=="boolean"then facts.diamondDrenchersBadgeBlocked=not met end
+                end
+            end
+        end
         -- Read physical options, including the base row for native custom amounts.
         for _,spec in ipairs({{"RoyalJelly","JellyDispenser","Honey"},{"Gumdrops","GumdropDispenser","Ticket"},{"Ticket","TicketDispenser","Honey"}}) do
             catalog.packs[spec[1]]={}

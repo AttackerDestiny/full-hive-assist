@@ -70,9 +70,10 @@ function P.gearPrerequisite(facts,id)
             return false,"Requires "..required.amount.." "..required.item:gsub("(%l)(%u)","%1 %2").." in inventory"
         end
     end
-    local owned=P.ownershipRequirements[id]
+    local badgeException=id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true
+    local owned=not badgeException and P.ownershipRequirements[id]
     if owned and (facts.ownedGear or {})[owned]~=true then return false,"Requires owned "..owned end
-    local equipped=P.equipmentRequirements[id]
+    local equipped=not badgeException and P.equipmentRequirements[id]
     if equipped and (facts.equippedGear or {})[equipped]~=true then return false,"Requires equipped "..equipped end
     return true
 end
@@ -342,6 +343,9 @@ function P.materials(requirements,facts,catalog)
         -- Exact deficit crafting only: do not round an unknown multi-output
         -- recipe into extra production without a separate human instruction.
         if deficit%recipe.yield~=0 then return nil,"nonexact-recipe-yield:"..item end
+        -- Coconut storage is capped at500: prepare Tropical Drink in at most50-unit batches.
+        -- All other recipes retain their whole-deficit funding/ingredient checks.
+        if item=="TropicalDrink"then deficit=math.min(deficit,50)end
         local batches=deficit/recipe.yield
         for ingredient,unit in pairs(recipe.ingredients) do
             if type(ingredient)~="string" or not integer(unit) or unit==0 then return nil,"invalid-recipe-ingredient:"..item end
@@ -367,7 +371,10 @@ function P.materials(requirements,facts,catalog)
             ingredients=inputs,missingInputs=missingInputs}
         return false
     end
-    for _,item in ipairs(orderedKeys(requirements,catalog.materialOrder)) do
+    local order=orderedKeys(requirements,catalog.materialOrder)
+    local tropicalIndex=table.find(order,"TropicalDrink")
+    if tropicalIndex then table.remove(order,tropicalIndex);table.insert(order,1,"TropicalDrink")end
+    for _,item in ipairs(order) do
         local ok,why=resolve(item,requirements[item],{})
         if ok==nil then return nil,why end
     end
@@ -1073,7 +1080,12 @@ local function queuePlan(facts,catalog,primary)
         result.queueMaterialRequirements=requirements
         result.queueMaterialsReady=aggregate~=nil and not next(aggregate.missingItems) and #aggregate.crafts==0 and not next(aggregate.queuedItems)
         result.queueMaterialMissing=aggregate and aggregate.missingItems
-        result.farmMissing=material and material.missingItems or {}
+        result.farmMissing=copy(material and material.missingItems or {})
+        local coconut=(facts.inventory or{}).Coconut
+        if type(coconut)=="number"and coconut>=0 and result.farmMissing.Coconut then
+            result.farmMissing.Coconut=math.min(result.farmMissing.Coconut,math.max(0,500-coconut))
+            if result.farmMissing.Coconut==0 then result.farmMissing.Coconut=nil end
+        end
         if material and material.requiredHive and (facts.occupied<material.requiredHive or facts.capacity<material.requiredHive) then
             result.farmMissing={}
         end
@@ -1171,6 +1183,9 @@ function P.routeStatus(facts,catalog,decision)
             row.inventoryRequired=P.inventoryRequirements[id]
             row.ownershipRequired=P.ownershipRequirements[id]or(P.loadoutRequirements[id]and table.concat(P.loadoutRequirements[id],", "))
             row.equipmentRequired=P.equipmentRequirements[id]or(P.loadoutRequirements[id]and table.concat(P.loadoutRequirements[id],", "))
+            if id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true then
+                row.ownershipRequired=nil;row.equipmentRequired=nil;row.drencherBadgeException=true
+            end
             row.dependencyReady=P.gearPrerequisite(facts,id)
             if not row.dependencyReady then row.hiveReady=false end
             if row.inventoryRequired then

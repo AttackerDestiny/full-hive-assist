@@ -124,7 +124,7 @@ For authorized disconnect recovery, corroborate discovery with foreground/screen
 - Pure policy tests cannot prove a real purchase, field switch or RNG result. Label isolated coverage, live configuration verification and naturally observed actions separately.
 - No subagents. Do not alter the existing recurring schedule unless asked. No duplicate automation.
 
-## Current rules to preserve (v1.8.144 snapshot)
+## Current rules to preserve (v1.8.145 snapshot)
 
 This section is a handoff snapshot; consult later log entries and AGENTS.md for subsequent changes.
 
@@ -142,12 +142,12 @@ This section is a handoff snapshot; consult later log entries and AGENTS.md for 
 - Hive resolver must return one value: Lua assert(part,message) returns both arguments on success. The Model branch is parenthesized,and movement pickup requires literaltrue,so leaked messages cannot turn hive arrival into token pickup.
 - Hive landing uses verified solid support and0.75-stud arrival,retains its AlignPosition hold during work,and restores collisions/state before releasing constraints. Missing support yields an unsent wait.
 - Golden Gushers requires at least36 unlocked hive slots before queue/saving; real shop/badge requirements still apply.
-- Diamond Mask requires at least40 unlocked hive slots AND Diamond Drenchers actually owned and equipped before queue/saving/material preparation. Verify the Sprinkler package against fresh stats; owned masks remain unaffected.
+- Diamond Mask requires at least40 unlocked hive slots AND Diamond Drenchers actually owned and equipped,except when verified missing10MasterBadges blocks Drenchers. Unknown badge evidence or lack of honey alone does not waive the dependency. Verify the Sprinkler package against fresh stats; owned masks remain unaffected.
 - Porcelain Port-O-Hive requires at least35 unlocked hive slots before queue/saving/material preparation. Occupied count is not this gate.
 - Bubble Mask requires Porcelain Dipper, Porcelain Port-O-Hive, Beekeeper's Mask, Beekeeper's Boots and Mondo Belt Bag ALL actually owned AND equipped before admission/saving/material preparation. Do not auto-equip. Already-owned Bubble Mask is not repurchased after swapping masks.
 - Red Clay and Blue Clay Planters require actual Porcelain Dipper ownership AND equipment before queues,saving or material preparation. Read the Collector package against fresh stats;unknown equipment blocks eligibility. Do not auto-equip or repurchase already-owned planters.
 - Ignore Blender Earn Badges recipe metadata as a craft gate; retain actual validated ingredients and other conditions. Do not auto-craft banned wax recipes.
-- Craft whole remaining recipe deficits when inputs permit; protect crafting jelly, fund its complete deficit before buying and preserve queued output separately from actual inventory. Unrelated active Blender cancellation requires exact order revalidation and reconciled refunds/output.
+- Craft whole remaining recipe deficits when inputs permit,except TropicalDrink uses batches up to50 to fit500Coconut;allocate its ingredients before direct gearCoconut and cap Coconut farming at500; protect crafting jelly, fund its complete deficit before buying and preserve queued output separately from actual inventory. Unrelated active Blender cancellation requires exact order revalidation and reconciled refunds/output.
 - Normal Royal Jelly admission uses inventory >= refill. An admitted unfinished objective can continue below it; completion closes admission and saves leftovers. Never reseed saved leftovers to bypass qualification.
 - The46-slot normal threshold/refill is10000 Royal Jelly (human correction126);47+ thresholds retain their existing values.127 records copied roll baselines and preserves the existing exact-task surplus-Fuzzy exception during response protection.
 - Planner reservations honor existing configured gifted roll shields at every stage; incidental gifted Bomber cannot become a later-stage repair target. This adds no gifted hunting goals. Reserved stale leases retire through guarded reconciliation; unfinished unsafe leases and unresolved receipts retain admission. Repair completion restores normal stage qualification.
@@ -204,7 +204,7 @@ Application changes:
 
 Documentation-only updates do not require version bumps, game spending or live re-execution. A healthy unchanged application should stay running.
 
-Latest published application release: **v1.8.144**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
+Latest published application release: **v1.8.145**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
 
 ## One-time hive landing verification
 
