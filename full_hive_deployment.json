@@ -3289,89 +3289,88 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.145",
+    "version": "1.8.146",
     "bundle": "core.luau",
-    "sha256": "c00eef685b09bfb8d2dd6150ee058a82cb1f9c79f2117742c35402abd2b3ca4a",
-    "deployedNormalizedUTF8Sha256": "b3eaa8b0f584258b33c3e81095e4a473f0fcf8ffe2c15e9e5db1932a2e02e283",
-    "offlineChecks": 9758,
-    "progressionChecks": 751,
-    "compatibilityMarkers": 42,
+    "sha256": "685377ee882fe8dfd52101cbf390580251d660a3f2adfbc2595abd7b07b53b9e",
+    "deployedNormalizedUTF8Sha256": "4914055acf96a544645cb0f4dec028a46e1979f253bcd662167381ba1b3d88ca",
     "accounts": [
       {
         "account": "xd_Glen09",
+        "jobId": "41603952-6ad2-4b6e-9e17-f7e1ee5992ec",
         "executor": "Arceus X",
-        "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
-        "startedAt": 1795957997,
-        "version": "1.8.145",
+        "version": "1.8.146",
+        "startedAt": 1796133710,
+        "running": true,
+        "paused": false,
         "runtimeReportVerified": true,
         "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
+      },
+      {
+        "account": "QuackAltear1",
+        "jobId": "d6ce7875-f6c9-4b69-b3aa-0034caed7a87",
+        "executor": "Delta",
+        "version": "1.8.146",
+        "startedAt": 1796133711,
         "running": true,
-        "paused": false
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
       },
       {
         "account": "SpidermanXD56",
+        "jobId": "312d9623-3da5-45a5-b3ae-62670b539820",
         "executor": "Arceus X",
-        "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
-        "startedAt": 1795958002,
-        "version": "1.8.145",
+        "version": "1.8.146",
+        "startedAt": 1796133712,
+        "running": true,
+        "paused": false,
         "runtimeReportVerified": true,
         "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
+      },
+      {
+        "account": "QuackAltear5",
+        "jobId": "d6ce7875-f6c9-4b69-b3aa-0034caed7a87",
+        "executor": "Delta",
+        "version": "1.8.146",
+        "startedAt": 1796133710,
         "running": true,
-        "paused": false
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
       },
       {
         "account": "QuackTest03",
+        "jobId": "d877508e-c719-4518-aa5d-efd35a4243af",
         "executor": "Delta",
-        "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
-        "startedAt": 1795958045,
-        "version": "1.8.145",
+        "version": "1.8.146",
+        "startedAt": 1796133713,
+        "running": true,
+        "paused": false,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "running": true,
-        "paused": false
+        "connectedMarker": "1.8.146-petal-canister46-final"
       }
     ],
-    "connectedTests": "Affected planner751+facts236=987PASS peraccount;full9758offline only",
-    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "connectedSessionCount": 5,
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "goldenGushersCapacityRequired": 36,
-    "collectorChecks": 1943,
-    "batchChecks": 375,
-    "quotaRefillRequires": {
-      "capacity": 35,
-      "gear": "Porcelain Port-O-Hive",
-      "owned": true,
-      "equipped": true
-    },
-    "liveQuotaOwnedOnly": {
-      "account": "QuackTest03",
-      "capacity": 33,
-      "jelly": 0,
-      "portOwned": false,
-      "portEquipped": false,
-      "mode": "force-owned-only"
-    },
-    "factsChecks": 236,
-    "diamondMaskMasterBadgeException": true,
-    "coconutFarmCap": 500,
-    "tropicalBatchMaximum": 50,
-    "liveDiamondException": {
-      "account": "xd_Glen09",
-      "capacity": 40,
-      "ownsMask": false,
-      "ownsDrenchers": false,
-      "queuedMask": true
-    },
-    "liveCoconutGoal": {
-      "account": "SpidermanXD56",
-      "held": 358,
-      "remainingBefore": 1172,
-      "remainingAfter": 142,
-      "target": 500
-    },
-    "naturalTropical50OrderObserved": false
+    "offlineChecks": 9805,
+    "connectedAllPassed": true,
+    "connectedProgressionChecksEach": 780,
+    "coconutRequirements": [
+      "46 unlocked slots",
+      "Diamond Mask owned and equipped",
+      "Petal Belt owned and equipped",
+      "Spirit Petal inventory prerequisite"
+    ],
+    "unfinishedLocalCoconutCanisterTestFixtureCorrected": true,
+    "deploymentGuardMarkerCheckCorrected": true,
+    "cloudphoneMcpAvailable": false
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -4093,89 +4092,88 @@
     "noFlagsManuallyCleared": true
   },
   "latestCandidate": {
-    "version": "1.8.145",
+    "version": "1.8.146",
     "bundle": "core.luau",
-    "sha256": "c00eef685b09bfb8d2dd6150ee058a82cb1f9c79f2117742c35402abd2b3ca4a",
-    "deployedNormalizedUTF8Sha256": "b3eaa8b0f584258b33c3e81095e4a473f0fcf8ffe2c15e9e5db1932a2e02e283",
-    "offlineChecks": 9758,
-    "progressionChecks": 751,
-    "compatibilityMarkers": 42,
+    "sha256": "685377ee882fe8dfd52101cbf390580251d660a3f2adfbc2595abd7b07b53b9e",
+    "deployedNormalizedUTF8Sha256": "4914055acf96a544645cb0f4dec028a46e1979f253bcd662167381ba1b3d88ca",
     "accounts": [
       {
         "account": "xd_Glen09",
+        "jobId": "41603952-6ad2-4b6e-9e17-f7e1ee5992ec",
         "executor": "Arceus X",
-        "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
-        "startedAt": 1795957997,
-        "version": "1.8.145",
+        "version": "1.8.146",
+        "startedAt": 1796133710,
+        "running": true,
+        "paused": false,
         "runtimeReportVerified": true,
         "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
+      },
+      {
+        "account": "QuackAltear1",
+        "jobId": "d6ce7875-f6c9-4b69-b3aa-0034caed7a87",
+        "executor": "Delta",
+        "version": "1.8.146",
+        "startedAt": 1796133711,
         "running": true,
-        "paused": false
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
       },
       {
         "account": "SpidermanXD56",
+        "jobId": "312d9623-3da5-45a5-b3ae-62670b539820",
         "executor": "Arceus X",
-        "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
-        "startedAt": 1795958002,
-        "version": "1.8.145",
+        "version": "1.8.146",
+        "startedAt": 1796133712,
+        "running": true,
+        "paused": false,
         "runtimeReportVerified": true,
         "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
+      },
+      {
+        "account": "QuackAltear5",
+        "jobId": "d6ce7875-f6c9-4b69-b3aa-0034caed7a87",
+        "executor": "Delta",
+        "version": "1.8.146",
+        "startedAt": 1796133710,
         "running": true,
-        "paused": false
+        "paused": false,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "connectedMarker": "1.8.146-petal-canister46-final"
       },
       {
         "account": "QuackTest03",
+        "jobId": "d877508e-c719-4518-aa5d-efd35a4243af",
         "executor": "Delta",
-        "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
-        "startedAt": 1795958045,
-        "version": "1.8.145",
+        "version": "1.8.146",
+        "startedAt": 1796133713,
+        "running": true,
+        "paused": false,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "running": true,
-        "paused": false
+        "connectedMarker": "1.8.146-petal-canister46-final"
       }
     ],
-    "connectedTests": "Affected planner751+facts236=987PASS peraccount;full9758offline only",
-    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "connectedSessionCount": 5,
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "goldenGushersCapacityRequired": 36,
-    "collectorChecks": 1943,
-    "batchChecks": 375,
-    "quotaRefillRequires": {
-      "capacity": 35,
-      "gear": "Porcelain Port-O-Hive",
-      "owned": true,
-      "equipped": true
-    },
-    "liveQuotaOwnedOnly": {
-      "account": "QuackTest03",
-      "capacity": 33,
-      "jelly": 0,
-      "portOwned": false,
-      "portEquipped": false,
-      "mode": "force-owned-only"
-    },
-    "factsChecks": 236,
-    "diamondMaskMasterBadgeException": true,
-    "coconutFarmCap": 500,
-    "tropicalBatchMaximum": 50,
-    "liveDiamondException": {
-      "account": "xd_Glen09",
-      "capacity": 40,
-      "ownsMask": false,
-      "ownsDrenchers": false,
-      "queuedMask": true
-    },
-    "liveCoconutGoal": {
-      "account": "SpidermanXD56",
-      "held": 358,
-      "remainingBefore": 1172,
-      "remainingAfter": 142,
-      "target": 500
-    },
-    "naturalTropical50OrderObserved": false
+    "offlineChecks": 9805,
+    "connectedAllPassed": true,
+    "connectedProgressionChecksEach": 780,
+    "coconutRequirements": [
+      "46 unlocked slots",
+      "Diamond Mask owned and equipped",
+      "Petal Belt owned and equipped",
+      "Spirit Petal inventory prerequisite"
+    ],
+    "unfinishedLocalCoconutCanisterTestFixtureCorrected": true,
+    "deploymentGuardMarkerCheckCorrected": true,
+    "cloudphoneMcpAvailable": false
   },
   "deploymentV1_8_126": {
     "version": "1.8.126",
@@ -6133,5 +6131,90 @@
       "portEquipped": false,
       "mode": "force-owned-only"
     }
+  },
+  "deploymentBeforePetalCanister146": {
+    "version": "1.8.145",
+    "bundle": "core.luau",
+    "sha256": "c00eef685b09bfb8d2dd6150ee058a82cb1f9c79f2117742c35402abd2b3ca4a",
+    "deployedNormalizedUTF8Sha256": "b3eaa8b0f584258b33c3e81095e4a473f0fcf8ffe2c15e9e5db1932a2e02e283",
+    "offlineChecks": 9758,
+    "progressionChecks": 751,
+    "compatibilityMarkers": 42,
+    "accounts": [
+      {
+        "account": "xd_Glen09",
+        "executor": "Arceus X",
+        "jobId": "af0a9fa5-17de-456b-be62-2f30bbde70fa",
+        "startedAt": 1795957997,
+        "version": "1.8.145",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      },
+      {
+        "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "9fd8d9c5-1738-46fa-9a38-bc0f326ffc46",
+        "startedAt": 1795958002,
+        "version": "1.8.145",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      },
+      {
+        "account": "QuackTest03",
+        "executor": "Delta",
+        "jobId": "fc171f24-8ac5-4ab0-afeb-3c7943d8cc23",
+        "startedAt": 1795958045,
+        "version": "1.8.145",
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false
+      }
+    ],
+    "connectedTests": "Affected planner751+facts236=987PASS peraccount;full9758offline only",
+    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "excludedAccounts": [
+      "QuackTest02"
+    ],
+    "goldenGushersCapacityRequired": 36,
+    "collectorChecks": 1943,
+    "batchChecks": 375,
+    "quotaRefillRequires": {
+      "capacity": 35,
+      "gear": "Porcelain Port-O-Hive",
+      "owned": true,
+      "equipped": true
+    },
+    "liveQuotaOwnedOnly": {
+      "account": "QuackTest03",
+      "capacity": 33,
+      "jelly": 0,
+      "portOwned": false,
+      "portEquipped": false,
+      "mode": "force-owned-only"
+    },
+    "factsChecks": 236,
+    "diamondMaskMasterBadgeException": true,
+    "coconutFarmCap": 500,
+    "tropicalBatchMaximum": 50,
+    "liveDiamondException": {
+      "account": "xd_Glen09",
+      "capacity": 40,
+      "ownsMask": false,
+      "ownsDrenchers": false,
+      "queuedMask": true
+    },
+    "liveCoconutGoal": {
+      "account": "SpidermanXD56",
+      "held": 358,
+      "remainingBefore": 1172,
+      "remainingAfter": 142,
+      "target": 500
+    },
+    "naturalTropical50OrderObserved": false
   }
 }

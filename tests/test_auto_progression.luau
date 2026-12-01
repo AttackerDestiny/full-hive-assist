@@ -81,7 +81,8 @@ return function(P,workerSource,BlenderReceipt)
             for _,planter in ipairs(P.planterCatchup) do f.ownedGear[planter]=true end
             f.ownedGear[name]=false
             if name=="Crimson Guard"then f.ownedGear["Cobalt Guard"]=true;f.equippedGear["Cobalt Guard"]=true end
-            if name=="Diamond Mask"then f.ownedGear["Diamond Drenchers"]=true;f.equippedGear["Diamond Drenchers"]=true end
+            if name=="Coconut Canister"then f.capacity=46;f.occupied=25;for _,id in ipairs(P.loadoutRequirements[name])do f.ownedGear[id]=true;f.equippedGear[id]=true end end
+            if name=="Diamond Mask"then for _,id in ipairs(P.loadoutRequirements[name])do f.ownedGear[id]=true;f.equippedGear[id]=true end end
             if name=="Bubble Mask"then for _,id in ipairs(P.loadoutRequirements[name])do f.ownedGear[id]=true;f.equippedGear[id]=true end end
             if name=="Blue Clay Planter"or name=="Red Clay Planter"then f.ownedGear["Porcelain Dipper"]=true;f.equippedGear["Porcelain Dipper"]=true end
             local r=P.plan(f,catalog(name,100,{}))
@@ -1120,20 +1121,22 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={"Coconut Canister","Pesticide Planter","Other"}}}
-        local f=facts();f.gearQueues=true;f.capacity=45;f.occupied=25;f.inventory.SoftWax=1
+        local f=facts();f.gearQueues=true;f.capacity=46;f.occupied=25;f.inventory.SoftWax=1;f.inventory.SpiritPetal=1;f.ownedGear["Petal Belt"]=true
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
         local c={gear={["Coconut Canister"]={honey=100,items={Oil=1}},["Pesticide Planter"]={honey=100,items={SoftWax=1}},Other={honey=100,items={}}}}
         local function contains(r,id)for _,v in ipairs(r.gearQueues.B)do if v.id==id then return true end end;return false end
         f.inventory.Oil=1
+        for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.ownedGear[id]=true end
+        f.equippedGear={};for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.equippedGear[id]=true end
         for _,owned in ipairs({false,true})do for _,equipped in ipairs({false,true})do
-            f.ownedGear["Diamond Mask"]=owned;f.equippedGear={["Diamond Mask"]=equipped}
+            f.ownedGear["Diamond Mask"]=owned;f.equippedGear={ ["Diamond Mask"]=equipped,["Petal Belt"]=true }
             local r=P.plan(f,c)
             check(contains(r,"Coconut Canister")== (owned and equipped),"Canister queue requires both actual ownership and equipment")
             check(contains(r,"Pesticide Planter")==owned,"Pesticide requires ownership but not equipment")
         end end
         f.ownedGear["Diamond Mask"]=true;f.equippedGear=nil
         check(not contains(P.plan(f,c),"Coconut Canister"),"Unknown equipment is not an unlocked Canister prerequisite")
-        f.equippedGear={["Diamond Mask"]=true};f.capacity=44
+        f.equippedGear={["Diamond Mask"]=true,["Petal Belt"]=true,["Diamond Drenchers"]=true,["Crimson Guard"]=true,["Cobalt Guard"]=true};f.capacity=44
         check(not contains(P.plan(f,c),"Pesticide Planter"),"44 unlocked cells do not admit Pesticide")
         f.capacity=45;f.occupied=25
         check(contains(P.plan(f,c),"Pesticide Planter"),"Capacity45 qualifies independently of occupancy")
@@ -1146,7 +1149,7 @@ return function(P,workerSource,BlenderReceipt)
         f.discoveryPreparation=false;f.ownedGear.Other=true;f.ownedGear["Pesticide Planter"]=true
         r=P.plan(f,c)
         check(r.action.reason=="waiting-gear-unlocks"and r.optionalHiveAllowed,"Only a locked Canister remaining is an unlock wait, not route completion")
-        check(r.deferredRequirementGear["Coconut Canister"]=="Requires equipped Diamond Mask","All-deferred state still explains the missing equipment")
+        check(r.deferredRequirementGear["Coconut Canister"]=="Requires equipped Diamond Mask, Petal Belt","All-deferred state explains both required equipped items")
         P.stages=stages
     end
     do
@@ -1363,7 +1366,8 @@ return function(P,workerSource,BlenderReceipt)
         local f=facts();f.gearQueues=true;f.occupied=25;f.honey=1000
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
         local c={gear={["Diamond Mask"]={honey=100,items={Glitter=3}},["Next Gear"]={honey=2000,items={}}}}
-        f.ownedGear["Diamond Drenchers"]=true;f.equippedGear={["Diamond Drenchers"]=true}
+        for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.ownedGear[id]=true end
+        f.equippedGear={};for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.equippedGear[id]=true end
         for _,capacity in ipairs({25,35,39})do
             f.capacity=capacity;local r=P.plan(f,c)
             check(r.gear=="Next Gear"and #r.gearQueues.B==0,"Diamond Mask waits for slot40 at "..capacity)
@@ -1385,16 +1389,24 @@ return function(P,workerSource,BlenderReceipt)
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
         local c={gear={["Diamond Mask"]={honey=100,items={Oil=2}},["Next Gear"]={honey=200,items={}}}}
         for _,owned in ipairs({false,true})do for _,equipped in ipairs({false,true})do
-            f.ownedGear["Diamond Drenchers"]=owned;f.equippedGear={["Diamond Drenchers"]=equipped}
+            for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.ownedGear[id]=true end
+            f.equippedGear={};for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.equippedGear[id]=true end
+            f.ownedGear["Diamond Drenchers"]=owned;f.equippedGear["Diamond Drenchers"]=equipped
             local r=P.plan(f,c)
-            check((r.gear=="Diamond Mask")== (owned and equipped),"Diamond Mask requires Drenchers actually owned AND equipped")
+            check((r.gear=="Diamond Mask")== (owned and equipped),"Diamond Mask requires Drenchers, Crimson and Cobalt owned/equipped")
+            for _,id in ipairs({"Crimson Guard","Cobalt Guard"})do
+                f.ownedGear[id]=false;r=P.plan(f,c);check(r.gear~="Diamond Mask"and #r.gearQueues.B==0,"Missing owned "..id.." excludes Mask")
+                f.ownedGear[id]=true;f.equippedGear[id]=false;r=P.plan(f,c);check(r.gear~="Diamond Mask"and #r.gearQueues.B==0,"Unequipped "..id.." excludes Mask");f.equippedGear[id]=true
+            end
             if not(owned and equipped)then
                 check(not r.reservedItems.RoyalJelly and #r.gearQueues.B==0,"Excluded mask reserves no recipe jelly")
                 f.discoveryPreparation=true;r=P.plan(f,c);f.discoveryPreparation=nil
                 check(not r.queueMaterialRequirements or not r.queueMaterialRequirements.Oil,"Excluded mask demands no aggregate materials")
             end
         end end
-        f.ownedGear["Diamond Drenchers"]=true;f.equippedGear={["Diamond Drenchers"]="unknown"}
+        for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.ownedGear[id]=true end
+        f.equippedGear={};for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.equippedGear[id]=true end
+        f.equippedGear["Diamond Drenchers"]="unknown"
         check(not P.gearPrerequisite(f,"Diamond Mask"),"Unknown sprinkler equipment fails closed")
         f.equippedGear["Diamond Drenchers"]=nil
         check(not P.gearPrerequisite(f,"Diamond Mask"),"Absent equipment cannot authorize the mask")
@@ -1453,15 +1465,16 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={"Diamond Mask","Next Gear"}}}
-        local f=facts();f.gearQueues=true;f.capacity=40;f.occupied=40;f.honey=0
+        local f=facts();f.gearQueues=true;f.capacity=40;f.occupied=40;f.honey=0;f.equippedGear={}
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
+        for _,id in ipairs({"Diamond Drenchers","Crimson Guard","Cobalt Guard"})do f.ownedGear[id]=true;f.equippedGear[id]=true end
         local c={gear={["Diamond Mask"]={honey=100,items={Oil=1}},["Next Gear"]={honey=200,items={}}}}
         f.diamondDrenchersBadgeBlocked=true;local r=P.plan(f,c)
         check(r.gear=='Diamond Mask','Verified Master badge restriction waives missing Drenchers')
         f.capacity=39;check(P.plan(f,c).gear~='Diamond Mask','Badge exception never waives40-capacity')
         f.capacity=40
-        for _,state in ipairs({false,'unknown'})do f.diamondDrenchersBadgeBlocked=state;check(P.plan(f,c).gear=='Next Gear','Known eligible or unknown badge status retains Drenchers prerequisite')end
-        f.ownedGear['Diamond Drenchers']=true;f.equippedGear={['Diamond Drenchers']=true};f.diamondDrenchersBadgeBlocked=false
+        for _,state in ipairs({false,'unknown'})do f.diamondDrenchersBadgeBlocked=state;f.ownedGear['Diamond Drenchers']=false;f.equippedGear['Diamond Drenchers']=false;check(P.plan(f,c).gear=='Next Gear','Known eligible or unknown badge status retains Drenchers prerequisite')end
+        f.ownedGear['Diamond Drenchers']=true;f.equippedGear={['Diamond Drenchers']=true};for _,id in ipairs({'Crimson Guard','Cobalt Guard'})do f.ownedGear[id]=true;f.equippedGear[id]=true end;f.diamondDrenchersBadgeBlocked=false
         check(P.plan(f,c).gear=='Diamond Mask','Actual owned/equipped Drenchers still qualify normally')
         P.stages=stages
     end
@@ -1488,7 +1501,7 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={'Coconut Canister'}}}
-        local f=facts();f.gearQueues=true;f.capacity=46;f.occupied=40;f.ownedGear['Diamond Mask']=true;f.equippedGear={['Diamond Mask']=true}
+        local f=facts();f.gearQueues=true;f.capacity=46;f.occupied=40;f.ownedGear['Diamond Mask']=true;f.ownedGear['Petal Belt']=true;f.equippedGear={['Diamond Mask']=true,['Petal Belt']=true}
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
         f.inventory={Coconut=500,Oil=100,Enzymes=100,TropicalDrink=22}
         local c={gear={['Coconut Canister']={honey=25000000000,items={Coconut=250,TropicalDrink=150}}}}
@@ -1500,6 +1513,29 @@ return function(P,workerSource,BlenderReceipt)
         check(r.farmMissing.Coconut==142,'Coconut field goal stops at500 rather than total750')
         f.inventory.TropicalDrink=150;f.inventory.Coconut=250;r=P.plan(f,c)
         check(r.action.kind=='buy-gear','After actual ingredients exist final gear purchase qualifies normally')
+        P.stages=stages
+    end
+    do
+        local stages=P.stages;P.stages={{gate=0,gear={"Coconut Canister","Next Gear"}}}
+        local f=facts();f.gearQueues=true;f.honey=0;f.capacity=46;f.equippedGear={};f.inventory={SpiritPetal=1}
+        for _,planter in ipairs(P.planterCatchup)do f.ownedGear[planter]=true end
+        for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.ownedGear[id]=true;f.equippedGear[id]=true end
+        for _,id in ipairs(P.loadoutRequirements["Coconut Canister"])do f.ownedGear[id]=true;f.equippedGear[id]=true end
+        local c={gear={["Coconut Canister"]={honey=100,items={Coconut=2}},["Next Gear"]={honey=200,items={}}}}
+        check(P.plan(f,c).gear=="Coconut Canister","46 slots and equipped Petal Belt admit Canister")
+        for _,capacity in ipairs({25,35,45})do
+            f.capacity=capacity;local r=P.plan(f,c)
+            check(r.gear=="Next Gear"and #r.gearQueues.B==0,"Coconut Canister prerequisite gate keeps it out of the queue")
+            check(not r.reservedItems.Coconut,"Capacity exclusion reserves no Canister materials")
+        end
+        f.capacity=46
+        for _,id in ipairs(P.loadoutRequirements["Coconut Canister"])do
+            f.equippedGear[id]=false;check(P.plan(f,c).gear=="Next Gear","Unequipped Canister prerequisite excludes queue: "..id);f.equippedGear[id]=true
+            f.ownedGear[id]=false;check(P.plan(f,c).gear=="Next Gear","Unowned Canister prerequisite excludes queue: "..id);f.ownedGear[id]=true
+        end
+        f.capacity=45;check(P.plan(f,c).gear=="Next Gear","Canister remains capacity-gated below46")
+        f.capacity=46;f.ownedGear["Coconut Canister"]=true
+        check(P.plan(f,c).gear=="Next Gear","Owned Canister is not repurchased")
         P.stages=stages
     end
     return {passed=passed}

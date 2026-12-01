@@ -30,18 +30,19 @@ P.stages = {
 -- stays intact below that capacity; this catch-up intentionally puts Red
 -- before Blue in the order given by the newer instruction.
 P.planterCatchup={"Candy Planter","Red Clay Planter","Blue Clay Planter","TackyPlanter"}
-P.capacityRequirements={["Golden Gushers"]=36,["Pesticide Planter"]=45,["Porcelain Port-O-Hive"]=35,["Diamond Mask"]=40}
+P.capacityRequirements={["Golden Gushers"]=36,["Pesticide Planter"]=45,["Porcelain Port-O-Hive"]=35,["Diamond Mask"]=40,["Coconut Canister"]=46}
 P.inventoryRequirements={["Petal Belt"]={item="SpiritPetal",amount=1}}
-P.ownershipRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diamond Drenchers",["Coconut Canister"]="Diamond Mask",["Pesticide Planter"]="Diamond Mask",
+P.ownershipRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Coconut Canister"]="Diamond Mask",["Pesticide Planter"]="Diamond Mask",
     ["Red Clay Planter"]="Porcelain Dipper",["Blue Clay Planter"]="Porcelain Dipper"}
 P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diamond Drenchers",["Coconut Canister"]="Diamond Mask",
     ["Red Clay Planter"]="Porcelain Dipper",["Blue Clay Planter"]="Porcelain Dipper"}
-P.loadoutRequirements={["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
+P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
-    for _,required in ipairs(P.loadoutRequirements[id]or{})do
-        if (facts.ownedGear or{})[required]~=true then return false,"Requires owned "..required end
-        if (facts.equippedGear or{})[required]~=true then return false,"Requires equipped "..required end
+    local loadout=P.loadoutRequirements[id]or{}
+    for _,required in ipairs(loadout)do
+        if (facts.ownedGear or{})[required]~=true then return false,"Requires owned "..table.concat(loadout,", ")end
+        if (facts.equippedGear or{})[required]~=true then return false,"Requires equipped "..table.concat(loadout,", ")end
     end
     local bees=P.beeRequirements[id]
     if bees then
@@ -72,9 +73,9 @@ function P.gearPrerequisite(facts,id)
     end
     local badgeException=id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true
     local owned=not badgeException and P.ownershipRequirements[id]
-    if owned and (facts.ownedGear or {})[owned]~=true then return false,"Requires owned "..owned end
+    if owned and (facts.ownedGear or {})[type(owned)=="table"and owned[1]or owned]~=true then return false,"Requires owned "..(type(owned)=="table"and table.concat(owned,", ")or owned) end
     local equipped=not badgeException and P.equipmentRequirements[id]
-    if equipped and (facts.equippedGear or {})[equipped]~=true then return false,"Requires equipped "..equipped end
+    if equipped and (facts.equippedGear or {})[type(equipped)=="table"and equipped[1]or equipped]~=true then return false,"Requires equipped "..(type(equipped)=="table"and table.concat(equipped,", ")or equipped) end
     return true
 end
 P.bannedCraft = {Gumdrops=true, MoonCharm=true, StarJelly=true, SoftWax=true, HardWax=true}
