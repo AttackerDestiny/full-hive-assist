@@ -39,6 +39,47 @@ return function(runtime)
     end)
     a,b,c=call()
     check(a==button and b==cell and c==cb and identity==2,"Actual Atlas lookup wrapper resolves low-identity Plugin capability failure")
+    local namedSource=assert(runtime:match("(local function atlasNamedToggleRaw%(labelText,key%).-)\nlocal function exposeDiamondTokens"))
+    local namedFactory=assert(loadstring("return function(atlasAccess,getconnections,uiParent,atlasTabs,descendants,atlasValues,task,os) "..namedSource.." return atlasNamedToggleRaw,setAtlasNamedToggle end"))()
+    local config={tokens=true};local clickCount=0;local signal={};local label={Text="Hide Tokens"};local toggleButton={MouseButton1Click=signal}
+    function toggleButton:IsA(class)return class=="TextButton"end
+    label.Parent=toggleButton
+    local binding={Text="Hide Tokens",Value1=config,Value2="tokens",TextButton=toggleButton}
+    local callback=function()clickCount+=1;config.tokens=not config.tokens end
+    local root={}
+    local getToggle,setToggle=namedFactory(function(fn,...)return fn(...)end,function()return{{Function=callback}}end,function()return root end,function()return{}end,function(r,class)if r==root and class=="TextLabel"then return{label}end;return{}end,function(fn)return{binding}end,{wait=function()end},{clock=function()return 1 end})
+    local named=getToggle("Hide Tokens","tokens")
+    check(named.Cell==config and named.Key=="tokens"and named.Callback==callback,"Finds Atlas v3818 switch binding through its Value1/Value2 callback closure")
+    local legacyFactory=assert(loadstring("return function(atlasAccess,getconnections,uiParent,atlasTabs,descendants,atlasValues,task,os) "..namedSource.." return atlasNamedToggleRaw,setAtlasNamedToggle end"))()
+    local legacyConfig={tokens=true};local legacyClicks=0;local legacyCallback=function()legacyClicks+=1;legacyConfig.tokens=not legacyConfig.tokens end
+    local legacyBinding,legacySet=legacyFactory(function(fn,...)return fn(...)end,function()return{{Function=legacyCallback}}end,function()return root end,function()return{}end,function(r,class)if r==root and class=="TextLabel"then return{label}end;return{}end,function(fn)return{legacyConfig,"tokens"}end,{wait=function()end},{clock=function()return 1 end})
+    named=legacyBinding("Hide Tokens","tokens")
+    check(named.Cell==legacyConfig and named.Key=="tokens","Finds Atlas VM-wrapped callback config/key pair scoped by the exact switch label")
+    local legacyBefore,legacyAfter=legacySet("Hide Tokens","tokens",false)
+    check(legacyBefore==true and legacyAfter==false and legacyClicks==1,"Switches the captured Atlas config through its own UI callback")
+    legacyBefore,legacyAfter=legacySet("Hide Tokens","tokens",true)
+    check(legacyBefore==false and legacyAfter==true and legacyClicks==2,"Restores VM-wrapped Atlas preference through its own callback")
+    local beforeState,afterState=setToggle("Hide Tokens","tokens",false)
+    check(beforeState==true and afterState==false and config.tokens==false and clickCount==1,"Calls Atlas UI callback once to disable token hiding")
+    beforeState,afterState=setToggle("Hide Tokens","tokens",true)
+    check(beforeState==false and afterState==true and config.tokens==true and clickCount==2,"Restores the user's Atlas token visibility setting via callback")
+    local second={Text="Hide Tokens"};local secondButton={MouseButton1Click={}}
+    function secondButton:IsA(class)return class=="TextButton"end
+    second.Parent=secondButton
+    local secondConfig={tokens=false};local secondCallback=function()end
+    local ambiguousFactory=assert(loadstring("return function(atlasAccess,getconnections,uiParent,atlasTabs,descendants,atlasValues,task,os) "..namedSource.." return atlasNamedToggleRaw end"))()
+    local ambiguous=ambiguousFactory(function(fn,...)return fn(...)end,function(sig)if sig==secondButton.MouseButton1Click then return{{Function=secondCallback}}end;return{{Function=callback}}end,function()return root end,function()return{}end,function(r,class)if r==root and class=="TextLabel"then return{label,second}end;return{}end,function(fn)if fn==callback then return{binding}end;return{{Text="Hide Tokens",Value1=secondConfig,Value2="tokens",TextButton=secondButton}}end,{wait=function()end},{clock=function()return 1 end})
+    check(not pcall(ambiguous,"Hide Tokens","tokens"),"Ambiguous Atlas Hide Tokens controls fail closed")
+    local visibilitySource=assert(runtime:match("(local function exposeDiamondTokens%(%).-)\nlocal function assertAtlasPaused"))
+    local visibilityFactory=assert(loadstring("return function(env,Report,atlasAccess,atlasNamedToggleRaw,setAtlasNamedToggle) "..visibilitySource.." return exposeDiamondTokens,restoreDiamondTokenVisibility end"))()
+    local visEnv={};local visReport={};local visCell={tokens=true};local visCallbackCalls=0
+    local function setVis(label,key,value)visCallbackCalls+=1;visCell[key]=value;return not value,value end
+    local expose,restore=visibilityFactory(visEnv,visReport,function(fn,...)return fn(...)end,function()return{Cell=visCell,Key="tokens"}end,setVis)
+    check(expose()and visEnv.FullHiveDiamondTokenHideRestore==true and visCell.tokens==false and visReport.DiamondTokenVisibility=="Atlas Hide Tokens temporarily disabled","Temporarily disables Atlas token hiding and records restoration state")
+    check(expose()and visReport.DiamondTokenVisibility=="Atlas Hide Tokens temporarily disabled"and visCallbackCalls==1,"Repeated hidden-token scans retain temporary status without retoggling")
+    check(restore()and visCell.tokens==true and visEnv.FullHiveDiamondTokenHideRestore==nil and visReport.DiamondTokenVisibility=="Atlas Hide Tokens restored","Verified collection restores the captured Atlas preference")
+    local alreadyOffEnv={};local alreadyOffReport={};local offExpose=visibilityFactory(alreadyOffEnv,alreadyOffReport,function(fn,...)return fn(...)end,function()return{Cell={tokens=false},Key="tokens"}end,setVis)
+    check(offExpose()and alreadyOffReport.DiamondTokenVisibility=="Atlas Hide Tokens already off"and alreadyOffEnv.FullHiveDiamondTokenHideRestore==nil,"Already-off preference stays off after collection")
     local setSource=assert(runtime:match("(local function setAtlas%(value%)%s.-)\nlocal function acquire"))
     local set=assert(loadstring("return function(atlasAccess,setAtlasRaw) "..setSource.." return setAtlas end"))()
     local flags={pending={},uncertain={},task={},batch={}}

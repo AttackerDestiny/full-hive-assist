@@ -181,6 +181,8 @@ return function(H)
         local again,freshPart=toy(name,s)
         if again~=t or freshPart~=part then H.release();return false end
         if quest and not matchingQuest(s,quest)then H.release();return false end
+        if name=="Moon Amulet Generator"and H.moonCharmGearReserve
+            and H.moonCharmGearReserve(s)>0 then H.release();return false end
         if expected then
             local category=t:FindFirstChild("CostCategory");local amount=t:FindFirstChild("CostAmount")
             if not category or not amount or category.Value~=expected.category or amount.Value~=expected.amount then H.release();return false end
@@ -411,6 +413,9 @@ return function(H)
     function R.step(s)
         if pending()then return false end
         local target,quests,res=R.inspect(s)
+        local gearMoonReserve=H.moonCharmGearReserve and H.moonCharmGearReserve(s)or 0
+        state.MoonCharmGearReserve=gearMoonReserve
+        if gearMoonReserve>0 then state.MoonAmulet="Reserved for "..tostring((report.Progression or{}).Gear or "current gear")end
         if H.Config.DryRun then return false end
         -- Item uses need no honey or movement. Saving must not starve an
         -- active objective while Atlas is already farming in a valid field.
@@ -428,7 +433,7 @@ return function(H)
                 -- Reserve active Hive Minded Bias food before Moon generation.
                 for _,a in ipairs(quests)do if a.mode=="feed"and H.Config.AutoQuestAssist and assistQuest(a,s)then return true end end
             end
-            if not A.moonGood(A.read((s.Amulets or{}).Moon))and(s.Eggs.MoonCharm or 0)>=100+(res.MoonCharm or 0)then
+            if gearMoonReserve<=0 and not A.moonGood(A.read((s.Amulets or{}).Moon))and(s.Eggs.MoonCharm or 0)>=100+(res.MoonCharm or 0)then
                 if generate("Moon Amulet Generator",s,{category="Eggs",amount=100})then return true end
             end
             if target then

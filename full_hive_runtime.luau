@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.146"
+local SCRIPT_VERSION = "1.8.150"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -452,6 +452,99 @@ local function atlasControl(timeout)
         task.wait(0.25)
     until os.clock()>=deadline
     error("Atlas Stop Everything was not ready: "..tostring(lastError),0)
+end
+local function atlasNamedToggleRaw(labelText,key)
+    assert(type(getconnections)=="function","Atlas UI callbacks unavailable")
+    local roots={uiParent()};for _,tab in ipairs(atlasTabs(roots[1]))do roots[#roots+1]=tab end
+    local matches,seen={},{}
+    for _,root in ipairs(roots)do
+        for _,label in ipairs(descendants(root,"TextLabel"))do
+            if label.Text==labelText then
+                local button=label.Parent
+                if button and button:IsA("TextButton")then
+                    for _,connection in ipairs(getconnections(button.MouseButton1Click))do
+                        if type(connection.Function)=="function"then
+                            local values=atlasValues(connection.Function)
+                            local stateCell
+                            for _,binding in pairs(values or{})do
+                                if type(binding)=="table" and rawget(binding,"Text")==labelText
+                                    and rawget(binding,"Value2")==key and type(rawget(binding,"Value1"))=="table"
+                                    and type(rawget(binding.Value1,key))=="boolean" and rawget(binding,"TextButton")==button then
+                                    stateCell=binding.Value1
+                                    break
+                                end
+                            end
+                            -- Atlas's VM-wrapped callbacks expose the captured config table and key.
+                            -- The exact UI label/button scopes that pair to the intended setting.
+                            if not stateCell then
+                                local keyCaptured=false
+                                for _,value in pairs(values or{})do if value==key then keyCaptured=true;break end end
+                                if keyCaptured then
+                                    for _,value in pairs(values or{})do
+                                        if type(value)=="table"and type(rawget(value,key))=="boolean"then
+                                            if stateCell and stateCell~=value then error("Ambiguous Atlas toggle state: "..labelText,0)end
+                                            stateCell=value
+                                        end
+                                    end
+                                end
+                            end
+                            if stateCell then
+                                local signature=tostring(button)..":"..key
+                                if not seen[signature]then
+                                    seen[signature]=true
+                                    matches[#matches+1]={Button=button,Label=label,Cell=stateCell,Key=key,Callback=connection.Function}
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    assert(#matches==1,"Atlas toggle unavailable or ambiguous: "..labelText)
+    return matches[1]
+end
+local function setAtlasNamedToggle(labelText,key,value)
+    return atlasAccess(function()
+        local row=atlasNamedToggleRaw(labelText,key)
+        local current=rawget(row.Cell,row.Key)
+        if current~=value then
+            -- Invoke Atlas's own click callback; it updates the UI, live config and saved preference.
+            local ok,why=pcall(row.Callback)
+            assert(ok,"Could not activate Atlas "..labelText..": "..tostring(why))
+            local deadline=os.clock()+2
+            repeat task.wait(0.05) until rawget(row.Cell,row.Key)==value or os.clock()>=deadline
+        end
+        local observed=rawget(row.Cell,row.Key)
+        assert(observed==value,"Atlas toggle did not synchronize: "..labelText)
+        return current,observed
+    end)
+end
+local function exposeDiamondTokens()
+    local ok,current=pcall(function()
+        local row=atlasAccess(atlasNamedToggleRaw,"Hide Tokens","tokens")
+        return rawget(row.Cell,row.Key)
+    end)
+    if not ok then Report.DiamondTokenVisibility="Atlas Hide Tokens state unavailable";return false end
+    if current==true then
+        env.FullHiveDiamondTokenHideRestore=true
+        local changed,why=pcall(setAtlasNamedToggle,"Hide Tokens","tokens",false)
+        if not changed then Report.DiamondTokenVisibility="Could not disable Atlas Hide Tokens: "..tostring(why);return false end
+    end
+    if env.FullHiveDiamondTokenHideRestore==true then
+        Report.DiamondTokenVisibility="Atlas Hide Tokens temporarily disabled"
+    else
+        Report.DiamondTokenVisibility=current and "Atlas Hide Tokens on" or "Atlas Hide Tokens already off"
+    end
+    return true
+end
+local function restoreDiamondTokenVisibility()
+    if env.FullHiveDiamondTokenHideRestore~=true then return true end
+    local ok,why=pcall(setAtlasNamedToggle,"Hide Tokens","tokens",true)
+    if not ok then Report.DiamondTokenVisibility="Token collected; could not restore Atlas Hide Tokens: "..tostring(why);return false end
+    env.FullHiveDiamondTokenHideRestore=nil
+    Report.DiamondTokenVisibility="Atlas Hide Tokens restored"
+    return true
 end
 local function assertAtlasPaused()
     local _,cell=atlasControl(2)
@@ -1248,16 +1341,21 @@ local function initializeProgression()
             local token
             if onett and onett:IsA("Model") and type(icon)=="string" then
                 local origin=onett:GetPivot().Position
+                local seenParts={}
                 for _,folderName in ipairs({"Collectibles","TreasureCollectibles"}) do
                     local folder=workspace:FindFirstChild(folderName)
-                    for _,part in ipairs(folder and folder:GetChildren() or {}) do
-                        local front=part:FindFirstChild("FrontDecal")
-                        if part:IsA("BasePart") and not part.CanCollide and front and front:IsA("Decal")
-                            and front.Texture==icon and front.Transparency<0.5 and part:FindFirstChildOfClass("Sparkles") then
-                            local delta=part.Position-origin
-                            if delta.Y< -4 and delta.Y> -85 and delta.X^2+delta.Z^2<80^2 then
-                                if token then return facts,catalog end -- Ambiguous token identity.
-                                token=part
+                    local candidates=folder and folder:QueryDescendants("BasePart") or {}
+                    for _,part in ipairs(candidates) do
+                        if not seenParts[part] then
+                            seenParts[part]=true
+                            local front=part:FindFirstChild("FrontDecal")
+                            if front and front:IsA("Decal") and front.Texture==icon
+                                and front.Transparency<0.5 and part:FindFirstChildOfClass("Sparkles") then
+                                local delta=part.Position-origin
+                                if delta.Y < -4 and delta.Y > -85 and delta.X^2+delta.Z^2 < 80^2 then
+                                    if token then return facts,catalog end -- Ambiguous token identity.
+                                    token=part
+                                end
                             end
                         end
                     end
@@ -1266,6 +1364,9 @@ local function initializeProgression()
             if token then
                 facts.conditions["onett-diamond-token"]=true
                 catalog.sources.Diamond={kind="claim-token",id="onett-diamond-token",readyCondition="onett-diamond-token",part=token}
+            else
+                local decision=ProgressionPolicy.plan(facts,catalog)
+                if ((decision.missingItems or{}).Diamond or 0)>0 then exposeDiamondTokens() end
             end
         end
         return facts,catalog
@@ -1273,7 +1374,7 @@ local function initializeProgression()
     progression=createProgression({
         Policy=ProgressionPolicy,Funds=ProgressionFunds,HatchReceipt=ProgressionHatchReceipt,
         BlenderReceipt=ProgressionBlenderReceipt,
-        env=env,Report=Report,Config=Config,Events=Events,
+        env=env,Report=Report,Config=Config,Events=Events,restoreDiamondTokenVisibility=restoreDiamondTokenVisibility,
         Packages=Packages,Recipes=Recipes,Reqs=Reqs,buildFacts=buildFacts,nectarSeconds=nectarSeconds,OsTime=OsTime,
         checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
         invokeHatch=function(before,x,y,item)
@@ -1293,7 +1394,7 @@ local function initializeProgression()
         customShopPackage=function(...) return customShopPackage(...) end,
         assertAtlasPaused=assertAtlasPaused,
         scan=scan,hiveFloor=hiveFloor,toyPart=progressionToyPart,jellyBatchSpent=jellyBatchSpent,
-        Types=Types,
+        Types=Types,restoreDiamondTokenVisibility=restoreDiamondTokenVisibility,
         materialFarm=function(s,decision)
             local missing=decision.farmMissing or decision.missingItems or {}
             materialFarm.update(Config.SuperMaterialFarm and not Config.DryRun,missing)
@@ -1336,6 +1437,11 @@ local function initializeProgression()
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
             assertAtlasPaused=assertAtlasPaused,scan=scan,hiveFloor=hiveFloor,
             honeyReserve=hiveHoneyReserve,crabSwitch=crabSwitch,
+            moonCharmGearReserve=function(s)
+                if not progression then return 0 end
+                local decision=progression.inspect(s)
+                return math.max(0,((decision.missingItems or{}).MoonCharm or 0))
+            end,
             invokeFeed=function(before,...) return invokeRequest(Events.ConstructHiveCellFromEgg,before,...) end,
             shopFloor=function(name)return shopFloor(name)end,
             fixedShopPackage=function(...)return fixedShopPackage(...)end,

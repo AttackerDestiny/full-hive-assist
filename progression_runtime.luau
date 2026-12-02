@@ -287,6 +287,7 @@ return function(H)
                         if not known[id] then
                             report.Actions+=1
                             report.LastProgressionAction={Kind="acquire-material",Item="Diamond",Amount=1,At=os.time()}
+                            if H.restoreDiamondTokenVisibility then H.restoreDiamondTokenVisibility()end
                             H.release();return true
                         end
                     end
