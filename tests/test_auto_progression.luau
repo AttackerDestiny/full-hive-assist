@@ -3,6 +3,18 @@
 return function(P,workerSource,BlenderReceipt)
     local passed=0
     local function check(value,message) assert(value,message);passed+=1 end
+    local rejoinStepSource=assert(workerSource:match("(    function R.step%(s%).-)\n    function R.hatchEvent"))
+    local makeRejoinStep=assert(loadstring("return function(H,read,perform) local R={perform=perform};"..rejoinStepSource.." return R.step end"))()
+    do
+        local calls,reads,actions=0,0,0;local env={FullHiveDiamondTokenRejoinRequest={Phase="load-requested",DiamondBefore=4}}
+        local H={env=env,Config={AutoProgression=false},processDiamondTokenRejoinRequest=function()
+            calls+=1;env.FullHiveDiamondTokenRejoinRequest=nil;return true,"rejoin queued"
+        end}
+        local step=makeRejoinStep(H,function()reads+=1;return{}end,function()actions+=1 end)
+        local did,why=step({})
+        check(did and why=="rejoin queued"and calls==1 and reads==0 and actions==0,
+            "Queued Diamond token rejoin is dispatched on the serialized main progression worker")
+    end
     local function copy(t) local r={};for k,v in pairs(t) do r[k]=type(v)=="table" and copy(v) or v end;return r end
     check(table.find(P.stages[6].gear,"Crimson Guard")==table.find(P.stages[6].gear,"Coconut Canister")+1,
         "Crimson Guard follows Coconut Canister directly in the route")

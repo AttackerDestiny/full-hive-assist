@@ -335,8 +335,16 @@ return function(H)
         return true
     end
     function R.step(s)
+        if H.processDiamondTokenRejoinRequest then
+            local requested,why=H.processDiamondTokenRejoinRequest()
+            if requested then return true,why end
+        end
         if not H.Config.AutoProgression then return false end
         local d,f,c=read(s)
+        if H.processDiamondTokenRejoinRequest then
+            local requested,why=H.processDiamondTokenRejoinRequest()
+            if requested then return true,why end
+        end
         if d.action.kind=="wait" and (d.saveCraftingJelly or
             type(d.action.reason)=="string" and d.action.reason:match("^saving%-")) and f.occupied and f.capacity
             and f.occupied<f.capacity and R.grow(s,f.capacity) then return true end

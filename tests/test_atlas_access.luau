@@ -84,13 +84,17 @@ return function(runtime)
     local phaseSource=assert(runtime:match("(local function classifyDiamondTokenRejoin%(setting,owner,placeId,jobId%).-)\nlocal function storeDiamondTokenTeleportSetting"))
     local classify=assert(loadstring("return function() "..phaseSource.." return classifyDiamondTokenRejoin end"))()()
     local rejoin={Owner=7,Place=1537690962,Job="same-job",Phase="load-requested"}
-    check(classify(rejoin,7,1537690962,"same-job")=="loaded","First token rejoin accepts only the recorded same account/place/job")
-    rejoin.Phase="restore-requested"
+    check(classify(rejoin,7,1537690962,"same-job")=="resume-load","An unissued token reload is queued after a safe runtime handoff")
+    rejoin.TeleportIssued=true
+    check(classify(rejoin,7,1537690962,"same-job")=="loaded","Issued first rejoin must return to the recorded same account/place/job")
+    rejoin.Phase="restore-requested";rejoin.TeleportIssued=nil
+    check(classify(rejoin,7,1537690962,"same-job")=="resume-restore","Unissued post-pickup rejoin resumes only after clean handoff")
+    rejoin.TeleportIssued=true
     check(classify(rejoin,7,1537690962,"same-job")=="restored","Post-pickup rejoin preserves same-server destination")
-    rejoin.Phase="load-requested"
+    rejoin.Phase="load-requested";rejoin.TeleportIssued=true
     check(classify(rejoin,8,1537690962,"same-job")=="mismatch"and classify(rejoin,7,1537690963,"same-job")=="mismatch"
         and classify(rejoin,7,1537690962,"other-job")=="mismatch","Different account, place, or job fails closed without server substitution")
-    rejoin.Phase="failed"
+    rejoin.Phase="failed";rejoin.TeleportIssued=nil
     check(classify(rejoin,7,1537690962,"same-job")=="failed","Failed rejoin is not retried automatically")
     check(runtime:find('TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)',1,true)~=nil
         and runtime:find('FullHiveDiamondTokenRejoinPending',1,true)~=nil,"Rejoin targets the verified current job and blocks spends until completion")
