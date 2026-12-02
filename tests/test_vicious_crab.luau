@@ -45,6 +45,58 @@ return function(Q,createSwitch,source)
         isButton=function(v)return v==button end,checked=function(b)return b.checked end,
         clock=function()return 0 end,wait=function()error("Unexpected delayed confirmation")end})
     check(fallback("Auto Kill Coconut Crab",true,true) and calls==3,"Virtualized setter uses verified live GUI callback binding")
+    local fireflySource=assert(source:match("(    function R.fireflies%(s%).-)\n    function R.goldEggReserve"))
+    local makeFirefly=assert(loadstring("return function(H,env,state,player,game,pending,sparklesObjective,clock) local R={};local os={clock=clock,time=function()return 99 end};"
+        ..fireflySource.." return R.fireflies,state end"))()
+    do
+        local env,state={},{};local objective={quest="Glory Of Goo",index=8,current=41,goal=200}
+        local enabled=false;local calls={};local now=10
+        local H={Config={AutoQuestAssist=true,DryRun=false},setAtlasFireflies=function(value)
+            calls[#calls+1]=value;local before=enabled;enabled=value;return before,enabled
+        end}
+        local fireflies=makeFirefly(H,env,state,{UserId=7},{PlaceId=1537690962,JobId="job"},function()return false end,
+            function()return objective end,function()return now end)
+        check(fireflies({})and enabled and env.FullHiveFirefliesAssistOwner.Quest=="Glory Of Goo",
+            "Incomplete Sparkles objective enables Fireflies and records assistant ownership")
+        check(not fireflies({})and #calls==1,"Already-on assistant-owned Fireflies are not repeatedly toggled")
+        objective=nil;now=14
+        check(fireflies({})and not enabled and env.FullHiveFirefliesAssistOwner==nil
+            and state.Fireflies=="Sparkles task finished · Farm Fireflies OFF",
+            "Completed Sparkles objective disables only the switch this assistant enabled")
+    end
+    do
+        local env,state={},{};local objective={quest="Quest",index=2,current=1,goal=2}
+        local enabled=true;local calls=0
+        local H={Config={AutoQuestAssist=true,DryRun=false},setAtlasFireflies=function(value)
+            calls+=1;local before=enabled;enabled=value;return before,enabled
+        end}
+        local fireflies=makeFirefly(H,env,state,{UserId=7},{PlaceId=1537690962,JobId="job"},function()return false end,
+            function()return objective end,function()return 10 end)
+        check(not fireflies({})and env.FullHiveFirefliesAssistOwner==nil,"A pre-enabled user setting is not claimed by the assistant")
+        objective=nil
+        check(not fireflies({})and enabled and calls==1,"Completion preserves a Fireflies setting that was already on")
+    end
+    do
+        local env={FullHiveFirefliesAssistOwner={Owner=7,Place=1537690962,Job="job"}}
+        local state={};local enabled=true;local now=10;local calls=0;local blocked=true
+        local H={Config={AutoQuestAssist=true,DryRun=false},setAtlasFireflies=function(value)
+            calls+=1;local before=enabled;if value then enabled=true elseif not blocked then enabled=false end
+            return before,enabled
+        end}
+        local fireflies=makeFirefly(H,env,state,{UserId=7},{PlaceId=1537690962,JobId="job"},function()return blocked end,
+            function()return nil end,function()return now end)
+        check(not fireflies({})and env.FullHiveFirefliesAssistOwner~=nil and enabled,
+            "Pending work defers disable and preserves ownership")
+        blocked=false;now=14
+        check(fireflies({})and not enabled and env.FullHiveFirefliesAssistOwner==nil,
+            "Deferred completion disables the assistant-owned switch after pending work clears")
+        local stale={FullHiveFirefliesAssistOwner={Owner=7,Place=1537690962,Job="old-job"}}
+        enabled=true;calls=0
+        fireflies=makeFirefly(H,stale,state,{UserId=7},{PlaceId=1537690962,JobId="job"},function()return false end,
+            function()return nil end,function()return 20 end)
+        check(not fireflies({})and enabled and calls==0 and stale.FullHiveFirefliesAssistOwner==nil,
+            "An old-job ownership marker never changes the current server switch")
+    end
     -- Exercise the actual background worker with copied state and fake remotes.
     local segment=assert(source:match("(    local function treatMultiplier%(s%).-)\n    function R.level"))
     local make=assert(loadstring("return function(H,Q,BeeStats,questFacts,pending,clone,key,finish) local R={};local env=H.env;local report=H.Report;local state={};"..segment.." return R end"))()

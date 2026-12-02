@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.171"
+local SCRIPT_VERSION = "1.8.174"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -161,6 +161,10 @@ end
 Config.PreserveUniqueGifted=false
 -- Speed remains actual studs/second for compatibility with saved configurations.
 Config.Speed=math.clamp(tonumber(Config.Speed) or 60,10,400)
+local activeTokenResumeGate=env.FullHiveDiamondTokenResumeGate
+if env.FullHiveRunning and type(activeTokenResumeGate)=="table"and settingsPlayer
+    and activeTokenResumeGate.Owner==settingsPlayer.UserId and activeTokenResumeGate.Place==game.PlaceId
+    and activeTokenResumeGate.Job==game.JobId then return end
 local restartToken=FeatherRestart.prepare(env,os.clock,task.wait)
 assert(not env.AutoGiftedStarRunning, "Stop the other hive assist before starting Full Hive")
 assert(not env.AutoHivePendingRequest and not env.FullHivePending, "A previous server request is pending")
@@ -259,7 +263,9 @@ local function resolveDiamondTokenTeleportSetting()
         Report.DiamondTokenRejoin="Queued same-server rejoin after safe runtime handoff"
     elseif action=="loaded"then
         env.FullHiveDiamondTokenRejoinPending=nil
-        setting.Phase="token-loaded";setting.ArrivedAt=os.time()
+        setting.Phase="token-loaded";setting.ArrivedAt=setting.ArrivedAt or os.time()
+        setting.ResumeStartedAt=type(setting.ResumeStartedAt)=="number"and setting.ResumeStartedAt or os.time()
+        setting.ResumeReadyAt=type(setting.ResumeReadyAt)=="number"and setting.ResumeReadyAt or(setting.ResumeStartedAt+60)
         env.FullHiveDiamondTokenHideRestore=setting.RestoreHideTokens==true
         env.FullHiveDiamondTokenRejoinState=setting
         storeDiamondTokenTeleportSetting(setting)
@@ -351,6 +357,56 @@ local function initializePlayer()
     while not Players.LocalPlayer do checkStop(); task.wait(0.25) end
     player=Players.LocalPlayer
     resolveDiamondTokenTeleportSetting()
+end
+local function waitForDiamondTokenResume()
+    local state=env.FullHiveDiamondTokenRejoinState
+    if type(state)~="table"or state.Owner~=player.UserId or state.Place~=game.PlaceId
+        or state.Job~=game.JobId or state.Phase~="token-loaded"or state.ResumeDelayComplete==true then return end
+    -- Use the deadline captured at the first post-join observation, while Atlas
+    -- loads and claims the hive, then require both conditions before starting.
+    state.ResumeStartedAt=type(state.ResumeStartedAt)=="number"and state.ResumeStartedAt or os.time()
+    state.ResumeReadyAt=type(state.ResumeReadyAt)=="number"and state.ResumeReadyAt or(state.ResumeStartedAt+60)
+    storeDiamondTokenTeleportSetting(state)
+    env.FullHiveDiamondTokenResumeGate={Owner=player.UserId,Place=game.PlaceId,Job=game.JobId}
+    local atlasLoaderStarted=false
+    while true do
+        pauseCheckpoint()
+        assert(player.Parent and game.PlaceId==state.Place and game.JobId==state.Job,
+            "Diamond token resume startup left the recorded session")
+        local window=atlasWindow(uiParent())
+        if not window and not atlasLoaderStarted then
+            atlasLoaderStarted=true
+            Report.Phase="token-resume-wait"
+            Report.Activity="Waiting 60 seconds from rejoin while Atlas loads"
+            local loaded,why=pcall(function()
+                local chunk,err=compile(game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua"))
+                assert(chunk,err);chunk()
+            end)
+            assert(loaded,"Could not load Atlas during same-server rejoin startup: "..tostring(why))
+        end
+        local claimed=hive()~=nil
+        local atlasReady=atlasWindow(uiParent())~=nil
+        local remaining=math.max(0,state.ResumeReadyAt-os.time())
+        if not claimed or not atlasReady then
+            Report.Phase="token-resume-wait"
+            Report.Activity=remaining>0
+                and("Waiting for Atlas to claim the hive; rejoin delay has "..remaining.."s left")
+                or"Waiting for Atlas to claim the hive after rejoin"
+            task.wait(0.25)
+        elseif remaining>0 then
+            Report.Phase="token-resume-wait"
+            Report.Activity="Waiting "..remaining.."s from rejoin before Feather starts"
+            task.wait(math.min(0.25,remaining))
+        else
+            state.ResumeDelayComplete=true
+            state.ResumeCompletedAt=os.time()
+            storeDiamondTokenTeleportSetting(state)
+            env.FullHiveDiamondTokenResumeGate=nil
+            Report.Phase="token-resume-ready"
+            Report.Activity="Rejoin delay complete; Atlas hive claim verified"
+            return
+        end
+    end
 end
 local function initializeModules()
     Report.Phase="loading-modules"; Report.Activity="Loading hive data"
@@ -2834,6 +2890,7 @@ end
 local ok,err=xpcall(function()
     initializePlayer()
     makeUI()
+    waitForDiamondTokenResume()
     initializeModules()
     initializeProgression()
     startMaterialFarmBackground()
@@ -2874,6 +2931,11 @@ if type(pending)~="table" then
 end
 if type(pending)~="table" or pending.Owner~=player.UserId or pending.Place~=game.PlaceId
     or pending.Job~=game.JobId or pending.Phase~="load-requested" then return end
+-- Anchor one shared startup deadline at first post-join script execution,
+-- before loading Atlas or waiting for its asynchronous hive claim.
+pending.ResumeStartedAt=type(pending.ResumeStartedAt)=="number"and pending.ResumeStartedAt or os.time()
+pending.ResumeReadyAt=type(pending.ResumeReadyAt)=="number"and pending.ResumeReadyAt or(pending.ResumeStartedAt+60)
+pending.Phase="token-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
 local function atlasPresent()
     local roots={game:GetService("CoreGui")}
     if type(gethui)=="function" then local ok,root=pcall(gethui);if ok and root then roots[#roots+1]=root end end
@@ -2904,16 +2966,22 @@ if not atlasPresent() then
         if player.Parent==nil or game.JobId~=pending.Job then return end
     until atlasPresent() or os.clock()>=deadline
 end
--- Atlas creates/claims the player's hive asynchronously. Do not start Feather
--- until that exact owner reference is visible in the same server.
-while not atlasClaimedHive() do
-    if player.Parent==nil or game.JobId~=pending.Job then return end
-    task.wait(0.25)
+-- Atlas loads and claims the hive during the delay. Startup continues only
+-- after both the initial-join deadline and the same-player hive claim are met.
+while true do
+    if player.Parent==nil or game.JobId~=pending.Job or player.UserId~=pending.Owner then return end
+    if not atlasPresent()or not atlasClaimedHive()then
+        task.wait(0.25)
+    elseif os.time()<pending.ResumeReadyAt then
+        task.wait(math.min(0.25,pending.ResumeReadyAt-os.time()))
+    else
+        break
+    end
 end
--- Atlas has claimed this player's hive; give its gameplay controls a full minute to settle before Feather starts.
-task.wait(60)
-if player.Parent==nil or game.JobId~=pending.Job or not atlasClaimedHive()then return end
-pending.Phase="token-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
+pending.ResumeDelayComplete=true;pending.ResumeCompletedAt=os.time()
+ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
+local e=(type(getgenv)=="function"and getgenv())or _G
+if e.FullHiveRunning then return end
 local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/start.luau?diamondRejoin="..tostring(os.time()),true)
 assert(loadstring(source))()
 ]====]

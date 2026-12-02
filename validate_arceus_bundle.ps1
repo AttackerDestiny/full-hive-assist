@@ -88,5 +88,8 @@ if ([version]$version -ge [version]'1.8.16') {
     $gateOrder=$gateOrder.Replace("    if not waitForStartupDelay() then return end`n","").Replace("    makeUI()`n","    makeUI()`n    if not waitForStartupDelay() then return end`n")
 }
 if ([version]$version -ge [version]'1.8.72') { $gateOrder=$gateOrder.Replace("    runWithCharacterRecovery()","    startMaterialFarmBackground()`n    runWithCharacterRecovery()") }
+if ([version]$version -ge [version]'1.8.173') {
+    $gateOrder=$gateOrder.Replace("    makeUI()`n    initializeModules()","    makeUI()`n    waitForDiamondTokenResume()`n    initializeModules()")
+}
 if (-not ($bundle.Replace("`r`n", "`n")).Contains($gateOrder)) { throw 'Startup UI and gameplay order is incorrect' }
 [pscustomobject]@{ Path = $bundlePath; Version = $version; Characters = $bundle.Length; UTF8 = $true; CompatibilityMarkers = $required.Count }

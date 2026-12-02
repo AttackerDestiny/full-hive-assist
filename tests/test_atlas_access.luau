@@ -87,7 +87,7 @@ return function(runtime)
     check(restore(4,5)and visCell.tokens==true and visEnv.FullHiveDiamondTokenHideRestore==nil and visReport.DiamondTokenVisibility=="Atlas Hide Tokens restored"and rejoinCalls==0,"Verified pickup restores the captured Atlas preference without a second rejoin")
     local alreadyOffEnv={};local alreadyOffReport={};local offExpose=visibilityFactory(alreadyOffEnv,alreadyOffReport,function(fn,...)return fn(...)end,function()return{Cell={tokens=false},Key="tokens"}end,setVis,requestRejoin,finishToken)
     check(offExpose()and alreadyOffReport.DiamondTokenVisibility=="Atlas Hide Tokens already off"and alreadyOffEnv.FullHiveDiamondTokenHideRestore==nil,"Already-off preference stays off after collection")
-    local reconcileSource=assert(runtime:match("(local function reconcileCollectedDiamondToken%([^%)]*%).-)\nlocal function exposeDiamondTokens"))
+    local reconcileSource=assert(runtime:match("(local function reconcileCollectedDiamondToken%([^%)]*%).-)\nlocal function diamondTokenRestorePending"))
     local reconcileFactory=assert(loadstring("return function(env,Report,finishDiamondTokenWorkflow) "..reconcileSource.." return reconcileCollectedDiamondToken end"))()
     local staleEnv={FullHiveDiamondTokenRejoinRequest={Phase="load-requested"},FullHiveDiamondTokenRejoinPending=true,
         FullHiveDiamondTokenTeleportAfterCleanup={Phase="load-requested"},FullHiveDiamondTokenHideRestore=true,
@@ -191,26 +191,58 @@ return function(runtime)
     assert(runtime:find('requestDiamondTokenRejoin("restore-requested"',1,true)==nil,"After pickup the single-hop flow does not request another rejoin")
     local queuedSource=assert(runtime:match('local resumeCode=%[%=%=%=%=%[(.-)%]%=%=%=%=%]'))
     assert(loadstring(queuedSource))
+    local joinClockAt=queuedSource:find("pending.ResumeStartedAt=",1,true)
+    local deadlineAt=queuedSource:find("pending.ResumeReadyAt=",1,true)
+    local atlasLoadAt=queuedSource:find("if not atlasPresent() then",1,true)
+    local resumeLoopAt=queuedSource:find("while true do",1,true)
+    local deadlineWaitAt=queuedSource:find("os.time()<pending.ResumeReadyAt",1,true)
+    local completedAt=queuedSource:find("pending.ResumeDelayComplete=true",1,true)
     check(queuedSource:find("Owner=__OWNER__",1,true)~=nil
         and queuedSource:find("RestoreHideTokens=__RESTORE__",1,true)~=nil
         and runtime:find('resumeCode=resumeCode:gsub("__OWNER__"',1,true)~=nil,
         "Queued resume carries the verified owner/place/job and Hide Tokens preference if teleport settings are lost")
+    check(joinClockAt and deadlineAt and atlasLoadAt and resumeLoopAt and deadlineWaitAt and completedAt
+        and joinClockAt<atlasLoadAt and deadlineAt<atlasLoadAt and resumeLoopAt<deadlineWaitAt
+        and deadlineWaitAt<completedAt and queuedSource:find("pending.ResumeStartedAt+60",1,true)~=nil
+        and queuedSource:find("task.wait(60)",1,true)==nil,
+        "The 60-second timer starts on first post-join execution and runs while Atlas claims the hive")
+    local resumeGateSource=assert(runtime:match("(local function waitForDiamondTokenResume%(%).-)\nlocal function initializeModules"))
+    check(resumeGateSource:find("state.ResumeStartedAt",1,true)~=nil
+        and resumeGateSource:find("state.ResumeReadyAt",1,true)~=nil
+        and resumeGateSource:find("hive()~=nil",1,true)~=nil
+        and resumeGateSource:find("atlasWindow(uiParent())~=nil",1,true)~=nil,
+        "The main loader also gates direct/autoexec starts on the shared deadline and Atlas hive claim")
+    local startupCall=runtime:find("    waitForDiamondTokenResume()",1,true)
+    local moduleCall=runtime:find("    initializeModules()",startupCall,true)
+    local uiCall=runtime:find("    makeUI()",1,true)
+    check(uiCall and startupCall and moduleCall and uiCall<startupCall and startupCall<moduleCall,
+        "Rejoin gate runs before module initialization and gameplay setup")
     local finishSource=assert(runtime:match("(local function finishDiamondTokenWorkflow%([^%)]*%).-)\nlocal function reconcileCollectedDiamondToken"))
     local settingRead=finishSource:find("GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)",1,true)
     local restoreDecision=finishSource:find("local restore=",1,true)
     check(settingRead and restoreDecision and settingRead<restoreDecision,
         "Saved Hide Tokens preference is loaded before collection restoration is decided")
     local hiveGate=queuedSource:find("local function atlasClaimedHive()",1,true)
-    local hiveWait=queuedSource:find("while not atlasClaimedHive() do",1,true)
-    local delay=queuedSource:find("task.wait(60)",1,true)
-    local recheck=queuedSource:find("not atlasClaimedHive()then return end",1,true)
+    local hiveWait=queuedSource:find("while true do",1,true)
+    local delay=queuedSource:find("pending.ResumeStartedAt+60",1,true)
+    local atlasReady=queuedSource:find("not atlasPresent()or not atlasClaimedHive()",1,true)
+    local waitDeadline=queuedSource:find("os.time()<pending.ResumeReadyAt",1,true)
+    local recheck=queuedSource:find("game.JobId~=pending.Job or player.UserId~=pending.Owner",1,true)
     local featherStart=queuedSource:find("local source=game:HttpGet",1,true)
     check(queuedSource:find('pending.Job~=game.JobId',1,true)~=nil
         and queuedSource:find('start.luau',1,true)~=nil
         and queuedSource:find('Chris12089/atlasbss/main/script.lua',1,true)~=nil
-        and hiveGate and hiveWait and delay and recheck and featherStart
-        and hiveGate<hiveWait and hiveWait<delay and delay<recheck and recheck<featherStart,
-        "Queued resume verifies same job, waits for Atlas hive, then adds a 60-second settling delay before Feather")
+        and hiveGate and hiveWait and delay and atlasReady and waitDeadline and recheck and featherStart
+        and delay<atlasReady and hiveGate<hiveWait and hiveWait<atlasReady and atlasReady<waitDeadline
+        and waitDeadline<featherStart and recheck<featherStart
+        and queuedSource:find("pending.ResumeDelayComplete=true",1,true)~=nil,
+        "Queued resume starts its 60-second deadline at first join and waits for both Atlas hive claim and deadline")
+    local resumeGate=runtime:match("(local function waitForDiamondTokenResume%(%).-)\nlocal function initializeModules")
+    check(resumeGate and resumeGate:find("state.ResumeReadyAt",1,true)~=nil
+        and resumeGate:find("atlasWindow(uiParent())",1,true)~=nil
+        and resumeGate:find("hive()~=nil",1,true)~=nil
+        and runtime:find("waitForDiamondTokenResume()",1,true)~=nil,
+        "Direct executor startup uses the same first-join deadline and Atlas claim gate")
     local setSource=assert(runtime:match("(local function setAtlas%(value%)%s.-)\nlocal function acquire"))
     local set=assert(loadstring("return function(atlasAccess,setAtlasRaw) "..setSource.." return setAtlas end"))()
     local flags={pending={},uncertain={},task={},batch={}}

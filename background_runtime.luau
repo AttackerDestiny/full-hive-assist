@@ -147,13 +147,36 @@ return function(H)
         return Q.sparklesTokenObjective(rows)
     end
     function R.fireflies(s)
-        if not H.Config.AutoQuestAssist or H.Config.DryRun then return false end
+        if H.Config.DryRun then return false end
         local objective=sparklesObjective(s)
+        local owner=env.FullHiveFirefliesAssistOwner
+        local ownsToggle=type(owner)=="table"and owner.Owner==player.UserId
+            and owner.Place==game.PlaceId and owner.Job==game.JobId
+        if owner~=nil and not ownsToggle then env.FullHiveFirefliesAssistOwner=nil end
         if not objective then
-            state.Fireflies="No incomplete Sparkles token task"
+            if not ownsToggle then
+                state.Fireflies="No incomplete Sparkles token task"
+                return false
+            end
+            if pending()then state.Fireflies="Sparkles task finished · waiting to turn Farm Fireflies off";return false end
+            local now=os.clock()
+            if state.FirefliesAttemptAt and now-state.FirefliesAttemptAt<3 then return false end
+            state.FirefliesAttemptAt=now
+            local ok,before,enabled=pcall(H.setAtlasFireflies,false)
+            if ok and enabled==false then
+                env.FullHiveFirefliesAssistOwner=nil
+                state.Fireflies="Sparkles task finished · Farm Fireflies OFF"
+                return before==true
+            end
+            state.Fireflies="Sparkles task finished · could not turn Farm Fireflies off: "
+                ..tostring(ok and "state not confirmed"or before)
             return false
         end
         state.Fireflies=objective.quest..": Sparkles "..objective.current.."/"..objective.goal
+        if not H.Config.AutoQuestAssist then
+            state.Fireflies=state.Fireflies.." · Quest Assist OFF"
+            return false
+        end
         if pending()then state.Fireflies=state.Fireflies.." · waiting for pending work";return false end
         local now=os.clock()
         if state.FirefliesAttemptAt and now-state.FirefliesAttemptAt<3 then return false end
@@ -166,6 +189,11 @@ return function(H)
         if not ok or enabled~=true then
             state.Fireflies="Could not enable Atlas Farm Fireflies: "..tostring(ok and "state not confirmed"or before)
             return false
+        end
+        if before~=true then
+            env.FullHiveFirefliesAssistOwner={Owner=player.UserId,Place=game.PlaceId,Job=game.JobId,
+                Quest=objective.quest,Index=objective.index,EnabledAt=os.time()}
+            ownsToggle=true
         end
         state.Fireflies=objective.quest..": Farm Fireflies ON · "..objective.current.."/"..objective.goal
         return before~=true
@@ -340,8 +368,9 @@ return function(H)
         return target,quests,res
     end
     function R.consumables(s)
-        if pending()or H.Config.DryRun or not H.Config.AutoQuestAssist then return false end
+        if pending()or H.Config.DryRun then return false end
         if R.fireflies(s)then return true end
+        if not H.Config.AutoQuestAssist then return false end
         for _,a in ipairs(questActions(s))do if Q.duringSaving(a)and assistQuest(a,s)then return true end end
         return false
     end
