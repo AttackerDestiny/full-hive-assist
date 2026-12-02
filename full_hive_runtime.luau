@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.174"
+local SCRIPT_VERSION = "1.8.175"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -189,6 +189,7 @@ env.FullHiveReport = Report
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local TeleportService=game:GetService("TeleportService")
 local DIAMOND_TOKEN_REJOIN_STOP={}
+local DIAMOND_TOKEN_HANDOFF_FILE="Feather-DiamondEgg-Rejoin-"..tostring(settingsPlayer.UserId)..".json"
 local player, Events, Cache, Types, EggTypes
 local progression,atlasFarmOnly
 local background,shopFloor
@@ -243,13 +244,40 @@ local function shouldRestoreDiamondTokenHide(setting,action)
             or(action=="failed"and type(setting.DiamondAfter)~="number"))
 end
 local function storeDiamondTokenTeleportSetting(value)
-    local ok,err=pcall(function()TeleportService:SetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING,value)end)
-    if not ok then Report.DiamondTokenRejoinError="Teleport setting unavailable: "..tostring(err);return false end
+    local teleported,teleportError=pcall(function()TeleportService:SetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING,value)end)
+    local persisted,persistError=false,nil
+    if type(writefile)=="function"then
+        persisted,persistError=pcall(function()
+            writefile(DIAMOND_TOKEN_HANDOFF_FILE,settingsHttp:JSONEncode(value))
+        end)
+    end
+    if not teleported and not persisted then
+        Report.DiamondTokenRejoinError="Resume state persistence unavailable: "..tostring(teleportError or persistError)
+        return false
+    end
     return true
+end
+local function readDiamondTokenTeleportSetting()
+    local ok,setting=pcall(function()return TeleportService:GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)end)
+    local fileSetting
+    if type(isfile)=="function"and type(readfile)=="function"then
+        local exists,pathOk=pcall(isfile,DIAMOND_TOKEN_HANDOFF_FILE)
+        if exists and pathOk then
+            local read,value=pcall(function()return settingsHttp:JSONDecode(readfile(DIAMOND_TOKEN_HANDOFF_FILE))end)
+            if read and type(value)=="table"then fileSetting=value end
+        end
+    end
+    if fileSetting and player and fileSetting.Owner==player.UserId and fileSetting.Place==game.PlaceId
+        and fileSetting.Job==game.JobId
+        and (fileSetting.Phase=="token-loaded"
+            or fileSetting.Phase=="load-requested"and fileSetting.TeleportIssued==true)then
+        return true,fileSetting
+    end
+    return ok,setting
 end
 local function resolveDiamondTokenTeleportSetting()
     if not player then return end
-    local ok,setting=pcall(function()return TeleportService:GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)end)
+    local ok,setting=readDiamondTokenTeleportSetting()
     if not ok or type(setting)~="table"then return end
     local action=classifyDiamondTokenRejoin(setting,player.UserId,game.PlaceId,game.JobId)
     if action=="resume-load"or action=="resume-restore"then
@@ -745,7 +773,7 @@ end
 local function finishDiamondTokenWorkflow(s,reason,diamondAfter)
     local state=env.FullHiveDiamondTokenRejoinState
     if type(state)~="table"then
-        local read,stored=pcall(function()return TeleportService:GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)end)
+        local read,stored=readDiamondTokenTeleportSetting()
         if read and type(stored)=="table"then state=stored end
     end
     local sameSession=type(state)=="table"and state.Owner==player.UserId and state.Place==game.PlaceId and state.Job==game.JobId
@@ -2925,17 +2953,30 @@ if diamondTokenTeleport then
             local resumeCode=[====[
 local ts=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
-local pending=ts:GetTeleportSetting("FeatherDiamondEggTokenRejoin")
+local http=game:GetService("HttpService")
+local handoffFile="Feather-DiamondEgg-Rejoin-"..tostring(player.UserId)..".json"
+local pending
+local teleported,stored=pcall(function()return ts:GetTeleportSetting("FeatherDiamondEggTokenRejoin")end)
+if teleported and type(stored)=="table"then pending=stored end
+if type(pending)~="table"and type(isfile)=="function"and type(readfile)=="function"then
+    local exists,pathOk=pcall(isfile,handoffFile)
+    if exists and pathOk then
+        local read,value=pcall(function()return http:JSONDecode(readfile(handoffFile))end)
+        if read and type(value)=="table"and value.TeleportIssued==true then pending=value end
+    end
+end
 if type(pending)~="table" then
     pending={Owner=__OWNER__,Place=__PLACE__,Job="__JOB__",Phase="load-requested",RestoreHideTokens=__RESTORE__}
 end
 if type(pending)~="table" or pending.Owner~=player.UserId or pending.Place~=game.PlaceId
-    or pending.Job~=game.JobId or pending.Phase~="load-requested" then return end
+    or pending.Job~=game.JobId
+    or (pending.Phase~="load-requested" and pending.Phase~="token-loaded") then return end
 -- Anchor one shared startup deadline at first post-join script execution,
 -- before loading Atlas or waiting for its asynchronous hive claim.
 pending.ResumeStartedAt=type(pending.ResumeStartedAt)=="number"and pending.ResumeStartedAt or os.time()
 pending.ResumeReadyAt=type(pending.ResumeReadyAt)=="number"and pending.ResumeReadyAt or(pending.ResumeStartedAt+60)
 pending.Phase="token-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
+if type(writefile)=="function"then pcall(function()writefile(handoffFile,http:JSONEncode(pending))end)end
 local function atlasPresent()
     local roots={game:GetService("CoreGui")}
     if type(gethui)=="function" then local ok,root=pcall(gethui);if ok and root then roots[#roots+1]=root end end
@@ -2980,8 +3021,11 @@ while true do
 end
 pending.ResumeDelayComplete=true;pending.ResumeCompletedAt=os.time()
 ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
+if type(writefile)=="function"then pcall(function()writefile(handoffFile,http:JSONEncode(pending))end)end
 local e=(type(getgenv)=="function"and getgenv())or _G
-if e.FullHiveRunning then return end
+local gate=e.FullHiveDiamondTokenResumeGate
+if e.FullHiveRunning and type(gate)=="table"and gate.Owner==pending.Owner
+    and gate.Place==pending.Place and gate.Job==pending.Job then return end
 local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/start.luau?diamondRejoin="..tostring(os.time()),true)
 assert(loadstring(source))()
 ]====]

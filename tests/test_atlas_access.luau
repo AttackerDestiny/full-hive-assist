@@ -201,6 +201,10 @@ return function(runtime)
         and queuedSource:find("RestoreHideTokens=__RESTORE__",1,true)~=nil
         and runtime:find('resumeCode=resumeCode:gsub("__OWNER__"',1,true)~=nil,
         "Queued resume carries the verified owner/place/job and Hide Tokens preference if teleport settings are lost")
+    check(queuedSource:find("readfile(handoffFile)",1,true)~=nil
+        and queuedSource:find("value.TeleportIssued==true",1,true)~=nil
+        and queuedSource:find("writefile(handoffFile",1,true)~=nil,
+        "Queued bootstrap uses the persistent same-account handoff when Delta drops teleport settings")
     check(joinClockAt and deadlineAt and atlasLoadAt and resumeLoopAt and deadlineWaitAt and completedAt
         and joinClockAt<atlasLoadAt and deadlineAt<atlasLoadAt and resumeLoopAt<deadlineWaitAt
         and deadlineWaitAt<completedAt and queuedSource:find("pending.ResumeStartedAt+60",1,true)~=nil
@@ -218,10 +222,15 @@ return function(runtime)
     check(uiCall and startupCall and moduleCall and uiCall<startupCall and startupCall<moduleCall,
         "Rejoin gate runs before module initialization and gameplay setup")
     local finishSource=assert(runtime:match("(local function finishDiamondTokenWorkflow%([^%)]*%).-)\nlocal function reconcileCollectedDiamondToken"))
-    local settingRead=finishSource:find("GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)",1,true)
+    local settingRead=finishSource:find("readDiamondTokenTeleportSetting()",1,true)
     local restoreDecision=finishSource:find("local restore=",1,true)
     check(settingRead and restoreDecision and settingRead<restoreDecision,
         "Saved Hide Tokens preference is loaded before collection restoration is decided")
+    local persistentRead=assert(runtime:match("(local function readDiamondTokenTeleportSetting%(%).-)\nlocal function resolveDiamondTokenTeleportSetting"))
+    check(persistentRead:find("TeleportService:GetTeleportSetting",1,true)~=nil
+        and persistentRead:find("readfile(DIAMOND_TOKEN_HANDOFF_FILE)",1,true)~=nil
+        and persistentRead:find('fileSetting.TeleportIssued==true',1,true)~=nil,
+        "Direct startup can recover the same-server handoff if executor autoload races the queued script")
     local hiveGate=queuedSource:find("local function atlasClaimedHive()",1,true)
     local hiveWait=queuedSource:find("while true do",1,true)
     local delay=queuedSource:find("pending.ResumeStartedAt+60",1,true)
