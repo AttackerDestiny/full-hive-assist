@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.167"
+local SCRIPT_VERSION = "1.8.168"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1408,6 +1408,13 @@ local function plan(s)
     p._cells=cells
     return p,cells,slots
 end
+local function hiveSlotFundingNeeded(s)
+    local needed=progression and type(progression.needsHiveSlot)=="function"and progression.needsHiveSlot(s)==true or false
+    Report.SavingHiveSlotHoney=needed and true or nil
+    Report.SlotFundingTarget=needed and ((s and s.UnlockedCells or Report.Slots or 0)+1) or nil
+    Report.SlotFundingPrice=needed and Report.NextHiveSlotPrice or nil
+    return needed
+end
 local function jellyBatchReady(s)
     local inventory=s.Eggs.RoyalJelly or 0
     if type(s.Honeycomb)=="table" and Policy.singleJelly(scan(s)) then
@@ -1869,6 +1876,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     local usable=math.max(0,(s.Honey or 0)-hiveHoneyReserve(s))
     if item=="RoyalJelly" then
         local _,cells=plan(s)
+        if hiveSlotFundingNeeded(s) then release();return false end
         if not Policy.canBuyRollJelly(cells) then release();return false end
         if Report.QuotaInventoryOnly or inventoryCeiling~=Report.RefillAmount or usable<Policy.jellyCost(royalJellyPurchases(s),inventoryCeiling-before) then return false end
     elseif item=="Basic" then
@@ -1916,6 +1924,7 @@ local function refill()
     if progression and not progression.allowsHive(s) then return false end
     local _,cells=plan(s)
     if jellyBatchReady(s) then return true end
+    if hiveSlotFundingNeeded(s) then return false end
     if Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells) then return false end
     local target=Report.RefillAmount
     local inventory=s.Eggs.RoyalJelly or 0
@@ -1927,6 +1936,7 @@ local function refill()
     while true do
         pauseCheckpoint(); s=refresh()
         local _,freshCells=plan(s)
+        if hiveSlotFundingNeeded(s) then return false end
         if not Policy.canBuyRollJelly(freshCells) then return false end
         if Report.RefillAmount~=target or (Report.CollectorFallback==true)~=fallback then return false end
         inventory=s.Eggs.RoyalJelly or 0
@@ -2421,6 +2431,7 @@ local function run()
         Report.Stage,Report.Slots,Report.Bees,Report.Needs=p.stage,slots,#cells,p.needs
         Report.Growth=p.growth
         Report.CapacityStatus=p.capacityStatus
+        hiveSlotFundingNeeded(s)
         Report.RoyalJelly,Report.Honey=s.Eggs.RoyalJelly or 0,s.Honey
         Report.DiscoveredGiftedTypes=FeatherWindUI.giftedDiscoveryCount(s,Types)
         Report.Counts={Baby=Policy.count(cells,"Baby"),Music=Policy.count(cells,"Music"),Shy=Policy.count(cells,"Shy"),
@@ -2482,6 +2493,7 @@ local function run()
             waitFor(gear and gear.AllMaterialDeferred and next(gear.CraftingBlocked or {})
                 and "Crafting blocked; see Progression for recipe requirements"
                 or gear and gear.SavingGearHoney and ("Saving honey for "..gear.Gear)
+                or Report.SavingHiveSlotHoney and ("Saving honey for hive slot "..tostring(Report.SlotFundingTarget))
                 or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and "Waiting for owned Royal Jelly to roll"
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
             s=refresh(); continue

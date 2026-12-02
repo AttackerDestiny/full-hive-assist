@@ -4,13 +4,15 @@ return function(runtime,Policy,Types)
     local active=assert(runtime:match("(local function activeJellyBatch%(s%).-)\nlocal function context"))
     local reserve=assert(runtime:match("(local function hiveHoneyReserve%(s%).-)\nlocal function activeJellyBatch"))
     local scan=assert(runtime:match("(local function scan%(s%).-)\nlocal function progressionToyPart"))
+    local slotFunding=assert(runtime:match("(local function hiveSlotFundingNeeded%(s%).-)\nlocal function jellyBatchReady"))
     local refillSource=assert(runtime:match("(local function refill%(%)%s.-)\nlocal function eventAction"))
     local factory=assert(loadstring('return function(env,Report,player,game,hive,Policy,Config,refresh,plan,buy,move,hiveFloor,checkStop,royalJellyPurchases,progression,Types)\nlocal lateStarted=false; local pauseCheckpoint=checkStop\n'..
-        scan..'\n'..reserve..'\n'..active..'\n'..source..'\n'..refillSource..'\nreturn jellyBatchReady,jellyBatchSpent,refill\nend'))()
+        scan..'\n'..reserve..'\n'..active..'\n'..slotFunding..'\n'..source..'\n'..refillSource..'\nreturn jellyBatchReady,jellyBatchSpent,refill\nend'))()
     local passed=0
     local function check(v,message) assert(v,message); passed+=1 end
-    local function fixture(target,inventory,gearReserve)
+    local function fixture(target,inventory,gearReserve,slotPriority)
         local env={}; local report={RefillAmount=target,CollectorFallback=false}
+        if slotPriority then report.CapacityStatus={Conflict=true,Minimum=48};report.Slots=46;report.NextHiveSlotPrice=111775127496 end
         local s={Eggs={RoyalJelly=inventory},Honey=1e15,Totals={Purchases={Eggs={RoyalJelly=75}}}}
         local purchases={}; local config={AutoPurchase=true,HoneyReserve=0}
         local function plan()
@@ -22,8 +24,8 @@ return function(runtime,Policy,Types)
                 check(s.Eggs.RoyalJelly+amount<=ceiling,'Top-up never overbuys')
                 purchases[#purchases+1]=amount; s.Eggs.RoyalJelly+=amount
             end,function() end,function() end,function() end,function() return 75 end,
-            gearReserve and {inspect=function()return {reserveHoney=gearReserve}end,
-                allowsHive=function()return true end},Types)
+            (gearReserve or slotPriority) and {inspect=function()return {reserveHoney=gearReserve or 0}end,
+                allowsHive=function()return true end,needsHiveSlot=function()return slotPriority==true end},Types)
         return env,report,s,ready,spent,refill,purchases,config
     end
     for _,occupied in ipairs({1,7,29,30,32,33,34,35}) do
@@ -183,6 +185,13 @@ return function(runtime,Policy,Types)
         r.QuotaInventoryOnly=true
         check(not refill()and #purchases==0,'Empty inventory-only quota never buys roll jelly even with abundant honey')
         check(s.Eggs.RoyalJelly==0,'Skipped quota refill does not mutate owned inventory')
+    end
+    do
+        local _,report,s,_,_,refill,purchases=fixture(100,0,nil,true)
+        s.Honey=1e15;s.UnlockedCells=46
+        check(not refill()and #purchases==0 and report.SavingHiveSlotHoney==true
+            and report.SlotFundingTarget==47 and report.SlotFundingPrice==111775127496,
+            'A required next slot blocks honey-funded Royal Jelly refill and records its exact slot target')
     end
     return {passed=passed}
 end

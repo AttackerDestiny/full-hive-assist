@@ -18,6 +18,10 @@ return function(P,workerSource,BlenderReceipt)
     local function copy(t) local r={};for k,v in pairs(t) do r[k]=type(v)=="table" and copy(v) or v end;return r end
     check(table.find(P.stages[6].gear,"Crimson Guard")==table.find(P.stages[6].gear,"Coconut Canister")+1,
         "Crimson Guard follows Coconut Canister directly in the route")
+    check(P.needsHiveSlot({Conflict=true,Minimum=48},46),"A 46/48 capacity conflict reserves honey priority for the next hive slot")
+    check(not P.needsHiveSlot({Conflict=true,Minimum=48},48),"Slot priority clears when capacity reaches the required count")
+    check(not P.needsHiveSlot({Conflict=false,Minimum=48},46),"No capacity conflict leaves normal refill priority unchanged")
+    check(not P.needsHiveSlot({Conflict=true,Minimum=52},50),"Impossible capacity conflicts at the 50-slot cap do not reserve honey forever")
     local function facts()
         local f={honey=1e12,honeyReserve=0,inventory={},inventoryKnown=true,
             ownedGear={},ownedGearKnown=true,redeemedCodes={},codesKnown=true,

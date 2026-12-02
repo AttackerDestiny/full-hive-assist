@@ -99,6 +99,11 @@ P.recipes = {
     CausticWax={yield=1, ingredients={HardWax=5, Enzymes=5, Neonberry=25, RoyalJelly=5252}},
 }
 local function integer(n) return type(n)=="number" and n>=0 and n<math.huge and n%1==0 end
+function P.needsHiveSlot(capacityStatus,capacity)
+    return type(capacityStatus)=="table" and capacityStatus.Conflict==true
+        and integer(capacity) and capacity<50 and integer(capacityStatus.Minimum)
+        and capacity<capacityStatus.Minimum
+end
 local function add(map,key,n) map[key]=(map[key] or 0)+n end
 local function copy(t) local out={}; for k,v in pairs(t or {}) do out[k]=v end; return out end
 local function orderedKeys(t,order)

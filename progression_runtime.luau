@@ -40,6 +40,9 @@ return function(H)
         if d.saveCraftingJelly then return item=="StarJelly" and d.action.kind=="wait" end
         return d.optionalHiveAllowed==true
     end
+    function R.needsHiveSlot(s)
+        return H.Config.AutoProgression~=false and P.needsHiveSlot(report.CapacityStatus,s and s.UnlockedCells)
+    end
     function R.eventCurrency(s,currency)
         if H.Config.AutoProgression==false then return s.Eggs[currency] or 0 end
         local d=read(s)

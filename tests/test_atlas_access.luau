@@ -118,6 +118,21 @@ return function(runtime)
     local inspectedAt=runtime:find('Report.Phase="inspecting"',initialStatsReadAt,true)
     check(statsStatusAt and initialStatsReadAt and inspectedAt and statsStatusAt<initialStatsReadAt and initialStatsReadAt<inspectedAt,
         "Initial server stats refresh has a truthful loading status until the fresh snapshot returns")
+    local slotGuardSource=assert(runtime:match("(local function hiveSlotFundingNeeded%(s%).-)\nlocal function jellyBatchReady"))
+    local makeSlotGuard=assert(loadstring("return function(progression,Report) "..slotGuardSource.." return hiveSlotFundingNeeded end"))()
+    local slotReport={Slots=46,NextHiveSlotPrice=111775127496}
+    local slotGuard=makeSlotGuard({needsHiveSlot=function(stats)return stats.UnlockedCells<48 end},slotReport)
+    check(slotGuard({UnlockedCells=46})and slotReport.SavingHiveSlotHoney==true
+        and slotReport.SlotFundingTarget==47 and slotReport.SlotFundingPrice==111775127496,
+        "Capacity conflict exposes the next-slot savings target and live quote")
+    check(not slotGuard({UnlockedCells=48})and slotReport.SavingHiveSlotHoney==nil
+        and slotReport.SlotFundingTarget==nil,"Slot funding state clears when the required capacity is unlocked")
+    local buyStart=assert(runtime:find("local function buy(item,amount,shop,inventoryCeiling,validatePurchase)",1,true))
+    local refillStart=assert(runtime:find("local function refill()",1,true))
+    local jellyPurchase=assert(runtime:find('local accepted=invoke(Events.ItemPackageEvent,"Purchase",fixedPackage)',buyStart,true))
+    check(runtime:find("hiveSlotFundingNeeded(s)",buyStart,true)<jellyPurchase
+        and runtime:find("hiveSlotFundingNeeded(s)",refillStart,true)<runtime:find('buy("RoyalJelly",missing,"JellyDispenser",target)',refillStart,true),
+        "Hive-slot priority blocks Royal Jelly refills before both the purchase loop and last-moment remote")
     local tokenMatchSource=assert(runtime:match("(local function isDiamondEggTokenCandidate%(icon,texture,transparency,dx,dy,dz%).-)\nlocal function atlasControl"))
     local tokenMatch=assert(loadstring("return function() "..tokenMatchSource.." return isDiamondEggTokenCandidate end"))()()
     local eggIcon="rbxassetid://1471850677"
