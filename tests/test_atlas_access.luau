@@ -71,16 +71,58 @@ return function(runtime)
     local ambiguous=ambiguousFactory(function(fn,...)return fn(...)end,function(sig)if sig==secondButton.MouseButton1Click then return{{Function=secondCallback}}end;return{{Function=callback}}end,function()return root end,function()return{}end,function(r,class)if r==root and class=="TextLabel"then return{label,second}end;return{}end,function(fn)if fn==callback then return{binding}end;return{{Text="Hide Tokens",Value1=secondConfig,Value2="tokens",TextButton=secondButton}}end,{wait=function()end},{clock=function()return 1 end})
     check(not pcall(ambiguous,"Hide Tokens","tokens"),"Ambiguous Atlas Hide Tokens controls fail closed")
     local visibilitySource=assert(runtime:match("(local function exposeDiamondTokens%([^%)]*%).-)\nlocal function assertAtlasPaused"))
-    local visibilityFactory=assert(loadstring("return function(env,Report,atlasAccess,atlasNamedToggleRaw,setAtlasNamedToggle,requestDiamondTokenRejoin) "..visibilitySource.." return exposeDiamondTokens,restoreDiamondTokenVisibility end"))()
+    local visibilityFactory=assert(loadstring("return function(env,Report,atlasAccess,atlasNamedToggleRaw,setAtlasNamedToggle,requestDiamondTokenRejoin,finishDiamondTokenWorkflow) "..visibilitySource.." return exposeDiamondTokens,restoreDiamondTokenVisibility end"))()
     local visEnv={};local visReport={};local visCell={tokens=true};local visCallbackCalls=0
     local function setVis(label,key,value)visCallbackCalls+=1;visCell[key]=value;return not value,value end
     local rejoinCalls=0;local function requestRejoin(phase,before,after)rejoinCalls+=1;return true end
-    local expose,restore=visibilityFactory(visEnv,visReport,function(fn,...)return fn(...)end,function()return{Cell=visCell,Key="tokens"}end,setVis,requestRejoin)
+    local function finishToken(_,reason,after)
+        visCell.tokens=true;visEnv.FullHiveDiamondTokenHideRestore=nil
+        visReport.DiamondTokenVisibility="Atlas Hide Tokens restored"
+        visReport.DiamondTokenRejoin="Diamond Egg and Treasure receipt verified; no second rejoin"
+        return true
+    end
+    local expose,restore=visibilityFactory(visEnv,visReport,function(fn,...)return fn(...)end,function()return{Cell=visCell,Key="tokens"}end,setVis,requestRejoin,finishToken)
     check(expose()and visEnv.FullHiveDiamondTokenHideRestore==true and visCell.tokens==false and visReport.DiamondTokenVisibility=="Atlas Hide Tokens temporarily disabled","Temporarily disables Atlas token hiding and records restoration state")
     check(expose()and visReport.DiamondTokenVisibility=="Atlas Hide Tokens temporarily disabled"and visCallbackCalls==1,"Repeated hidden-token scans retain temporary status without retoggling")
-    check(restore(4,5)and visCell.tokens==true and visEnv.FullHiveDiamondTokenHideRestore==nil and visReport.DiamondTokenVisibility=="Atlas Hide Tokens restored; rejoining same server"and rejoinCalls==1,"Verified pickup restores the captured Atlas preference and schedules its same-server rejoin")
-    local alreadyOffEnv={};local alreadyOffReport={};local offExpose=visibilityFactory(alreadyOffEnv,alreadyOffReport,function(fn,...)return fn(...)end,function()return{Cell={tokens=false},Key="tokens"}end,setVis,requestRejoin)
+    check(restore(4,5)and visCell.tokens==true and visEnv.FullHiveDiamondTokenHideRestore==nil and visReport.DiamondTokenVisibility=="Atlas Hide Tokens restored"and rejoinCalls==0,"Verified pickup restores the captured Atlas preference without a second rejoin")
+    local alreadyOffEnv={};local alreadyOffReport={};local offExpose=visibilityFactory(alreadyOffEnv,alreadyOffReport,function(fn,...)return fn(...)end,function()return{Cell={tokens=false},Key="tokens"}end,setVis,requestRejoin,finishToken)
     check(offExpose()and alreadyOffReport.DiamondTokenVisibility=="Atlas Hide Tokens already off"and alreadyOffEnv.FullHiveDiamondTokenHideRestore==nil,"Already-off preference stays off after collection")
+    local reconcileSource=assert(runtime:match("(local function reconcileCollectedDiamondToken%([^%)]*%).-)\nlocal function exposeDiamondTokens"))
+    local reconcileFactory=assert(loadstring("return function(env,Report,finishDiamondTokenWorkflow) "..reconcileSource.." return reconcileCollectedDiamondToken end"))()
+    local staleEnv={FullHiveDiamondTokenRejoinRequest={Phase="load-requested"},FullHiveDiamondTokenRejoinPending=true,
+        FullHiveDiamondTokenTeleportAfterCleanup={Phase="load-requested"},FullHiveDiamondTokenHideRestore=true,
+        FullHiveDiamondTokenRejoinState={Phase="load-requested",RestoreHideTokens=true}}
+    local staleReport={};local finishCalls=0
+    local reconcile=reconcileFactory(staleEnv,staleReport,function(_,reason,after)finishCalls+=1;return true end)
+    check(reconcile({Treasures={"DiamondDust"},Eggs={Diamond=0}},7,1537690962,"same-job")
+        and staleEnv.FullHiveDiamondTokenRejoinRequest==nil and staleEnv.FullHiveDiamondTokenRejoinPending==nil
+        and staleEnv.FullHiveDiamondTokenTeleportAfterCleanup==nil and finishCalls==1,
+        "A fresh DiamondDust receipt cancels stale token reload state before it can rejoin")
+    local pendingEnv={FullHiveDiamondTokenRejoinRequest={Phase="load-requested"},FullHivePending={Kind="RoyalJelly"},
+        FullHiveDiamondTokenHideRestore=true};local pendingFinishes=0
+    local pendingReport={};local reconcilePending=reconcileFactory(pendingEnv,pendingReport,function()pendingFinishes+=1 end)
+    check(reconcilePending({Treasures={"DiamondDust"},Eggs={Diamond=0}},7,1537690962,"same-job")
+        and pendingEnv.FullHiveDiamondTokenRejoinRequest==nil and pendingEnv.FullHivePending~=nil
+        and pendingFinishes==0,"Collected treasure suppresses rejoin while preserving unrelated unresolved spend state")
+    local completeEnv={FullHiveDiamondTokenRejoinState={Owner=7,Place=1537690962,Job="same-job",Phase="complete",RestoreHideTokens=true}}
+    local completeReport={};local repeatedFinishes=0
+    local reconcileComplete=reconcileFactory(completeEnv,completeReport,function()repeatedFinishes+=1 end)
+    check(reconcileComplete({Treasures={"DiamondDust"},Eggs={Diamond=0}},7,1537690962,"same-job")and repeatedFinishes==0,
+        "A completed token workflow does not repeat restoration or overwrite its restored status")
+    local runStart=assert(runtime:find("local function run()",1,true))
+    local reconcileAt=runtime:find("reconcileCollectedDiamondToken(s,player.UserId,game.PlaceId,game.JobId)",runStart,true)
+    local rejoinAt=runtime:find("processDiamondTokenRejoinRequest()",runStart,true)
+    check(reconcileAt and rejoinAt and reconcileAt<rejoinAt,"Fresh token receipt reconciliation runs before any queued rejoin")
+    local tokenMatchSource=assert(runtime:match("(local function isDiamondEggTokenCandidate%(icon,texture,transparency,dx,dy,dz%).-)\nlocal function atlasControl"))
+    local tokenMatch=assert(loadstring("return function() "..tokenMatchSource.." return isDiamondEggTokenCandidate end"))()()
+    local eggIcon="rbxassetid://1471850677"
+    check(tokenMatch(eggIcon,eggIcon,0,52.55,-80.53,-5.91),"Visible Onett Diamond Egg decal is collectible without a Sparkles child")
+    check(not tokenMatch(eggIcon,"rbxassetid://1",0,52,-80,-5),"Other token icons are rejected")
+    check(not tokenMatch(eggIcon,eggIcon,0.6,52,-80,-5),"Faded token decal is rejected")
+    check(not tokenMatch(eggIcon,eggIcon,0,90,-80,0),"Token beyond the verified horizontal area is rejected")
+    check(runtime:find('isDiamondEggTokenCandidate(icon,front.Texture,front.Transparency,delta.X,delta.Y,delta.Z)',1,true)~=nil,
+        "Live Diamond Egg scanner uses the signature matcher without requiring Sparkles")
+    assert(reconcileAt<rejoinAt,"Fresh server treasure reconciliation must precede queued token rejoin dispatch")
     local phaseSource=assert(runtime:match("(local function classifyDiamondTokenRejoin%(setting,owner,placeId,jobId%).-)\nlocal function storeDiamondTokenTeleportSetting"))
     local classify=assert(loadstring("return function() "..phaseSource.." return classifyDiamondTokenRejoin end"))()()
     local rejoin={Owner=7,Place=1537690962,Job="same-job",Phase="load-requested"}
@@ -88,7 +130,7 @@ return function(runtime)
     rejoin.TeleportIssued=true
     check(classify(rejoin,7,1537690962,"same-job")=="loaded","Issued first rejoin must return to the recorded same account/place/job")
     rejoin.Phase="restore-requested";rejoin.TeleportIssued=nil
-    check(classify(rejoin,7,1537690962,"same-job")=="resume-restore","Unissued post-pickup rejoin resumes only after clean handoff")
+    check(classify(rejoin,7,1537690962,"same-job")=="restored","Legacy post-pickup marker completes locally without another rejoin")
     rejoin.TeleportIssued=true
     check(classify(rejoin,7,1537690962,"same-job")=="restored","Post-pickup rejoin preserves same-server destination")
     rejoin.Phase="load-requested";rejoin.TeleportIssued=true
@@ -97,21 +139,41 @@ return function(runtime)
     rejoin.Phase="failed";rejoin.TeleportIssued=nil;rejoin.Error="Stop, pause, pending work, or failed cleanup blocked rejoin"
     check(classify(rejoin,7,1537690962,"same-job")=="resume-load","Safe pre-teleport stop can resume after fresh cleanup")
     rejoin.DiamondAfter=5
-    check(classify(rejoin,7,1537690962,"same-job")=="resume-restore","Post-pickup restore hop can resume only after fresh cleanup")
+    check(classify(rejoin,7,1537690962,"same-job")=="restored","Post-pickup cleanup marker completes locally without another rejoin")
     rejoin.TeleportIssued=true
     check(classify(rejoin,7,1537690962,"same-job")=="failed","An issued failed rejoin is never retried blindly")
-    rejoin.TeleportIssued=nil;rejoin.Error="Teleport denied"
+    rejoin.TeleportIssued=true;rejoin.DiamondAfter=nil;rejoin.RestoreHideTokens=true;rejoin.Error="The previous teleport is in processing"
+    check(classify(rejoin,7,1537690962,"same-job")=="loaded","Delta same-job processing notification means the current return is loaded without retry")
+    rejoin.DiamondAfter=5
+    check(classify(rejoin,7,1537690962,"same-job")=="restored","Processing notification during post-pickup return does not trigger a rejoin loop")
+    local restoreSource=assert(runtime:match("(local function shouldRestoreDiamondTokenHide%(setting,action%).-)\nlocal function storeDiamondTokenTeleportSetting"))
+    local shouldRestore=assert(loadstring("return function() "..restoreSource.." return shouldRestoreDiamondTokenHide end"))()()
+    check(shouldRestore({RestoreHideTokens=true,DiamondAfter=nil},"loaded")
+        and shouldRestore({RestoreHideTokens=true,DiamondAfter=nil},"failed")
+        and not shouldRestore({RestoreHideTokens=true,DiamondAfter=5},"failed"),
+        "Hide Tokens restore preference survives a pre-pickup rejoin error but not an already-restored second hop")
+    rejoin.TeleportIssued=nil;rejoin.Error="Teleport denied";rejoin.DiamondAfter=nil
     check(classify(rejoin,7,1537690962,"same-job")=="failed","Unknown rejoin failures require attention")
     check(runtime:find('TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)',1,true)~=nil
         and runtime:find('FullHiveDiamondTokenRejoinPending',1,true)~=nil,"Rejoin targets the verified current job and blocks spends until completion")
     check(runtime:find('description.Text=="Rejoins your current server"',1,true)~=nil
         and runtime:find('pcall(firesignal,button.MouseButton1Click)',1,true)~=nil
         and runtime:find('RejoinVia="DeltaUI"',1,true)~=nil,"Generic Delta control rejoin uses its exact current-server button when present")
+    assert(runtime:find('requestDiamondTokenRejoin("restore-requested"',1,true)==nil,"After pickup the single-hop flow does not request another rejoin")
     local queuedSource=assert(runtime:match('local resumeCode=%[%=%=%=%=%[(.-)%]%=%=%=%=%]'))
     assert(loadstring(queuedSource))
+    check(queuedSource:find("Owner=__OWNER__",1,true)~=nil
+        and queuedSource:find("RestoreHideTokens=__RESTORE__",1,true)~=nil
+        and runtime:find('resumeCode=resumeCode:gsub("__OWNER__"',1,true)~=nil,
+        "Queued resume carries the verified owner/place/job and Hide Tokens preference if teleport settings are lost")
+    local finishSource=assert(runtime:match("(local function finishDiamondTokenWorkflow%([^%)]*%).-)\nlocal function reconcileCollectedDiamondToken"))
+    local settingRead=finishSource:find("GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)",1,true)
+    local restoreDecision=finishSource:find("local restore=",1,true)
+    check(settingRead and restoreDecision and settingRead<restoreDecision,
+        "Saved Hide Tokens preference is loaded before collection restoration is decided")
     local hiveGate=queuedSource:find("local function atlasClaimedHive()",1,true)
     local hiveWait=queuedSource:find("while not atlasClaimedHive() do",1,true)
-    local delay=queuedSource:find("task.wait(30)",1,true)
+    local delay=queuedSource:find("task.wait(60)",1,true)
     local recheck=queuedSource:find("not atlasClaimedHive()then return end",1,true)
     local featherStart=queuedSource:find("local source=game:HttpGet",1,true)
     check(queuedSource:find('pending.Job~=game.JobId',1,true)~=nil
@@ -119,7 +181,7 @@ return function(runtime)
         and queuedSource:find('Chris12089/atlasbss/main/script.lua',1,true)~=nil
         and hiveGate and hiveWait and delay and recheck and featherStart
         and hiveGate<hiveWait and hiveWait<delay and delay<recheck and recheck<featherStart,
-        "Queued resume verifies same job, waits for Atlas hive, then adds a 30-second settling delay before Feather")
+        "Queued resume verifies same job, waits for Atlas hive, then adds a 60-second settling delay before Feather")
     local setSource=assert(runtime:match("(local function setAtlas%(value%)%s.-)\nlocal function acquire"))
     local set=assert(loadstring("return function(atlasAccess,setAtlasRaw) "..setSource.." return setAtlas end"))()
     local flags={pending={},uncertain={},task={},batch={}}

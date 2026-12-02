@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.157"
+local SCRIPT_VERSION = "1.8.166"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -209,11 +209,17 @@ local function classifyDiamondTokenRejoin(setting,owner,placeId,jobId)
     if type(setting)~="table"then return "none"end
     if setting.Owner~=owner or setting.Place~=placeId or setting.Job~=jobId then return "mismatch"end
     if setting.Phase=="load-requested"then return setting.TeleportIssued==true and "loaded"or"resume-load"end
-    if setting.Phase=="restore-requested"then return setting.TeleportIssued==true and "restored"or"resume-restore"end
+    if setting.Phase=="restore-requested"then return "restored"end
     if setting.Phase=="token-loaded"then return "wait-token"end
     if setting.Phase=="restore-loaded"then return "reconcile"end
     if setting.Phase=="failed"then
         local reason=tostring(setting.Error or "")
+        -- Delta may surface this notification while its same-server Rejoin is
+        -- already in flight. Treat the live, identity-matched return as loaded;
+        -- never click Rejoin again for the same pending teleport.
+        if setting.TeleportIssued==true and reason=="The previous teleport is in processing"then
+            return type(setting.DiamondAfter)=="number"and"restored"or"loaded"
+        end
         local recoverable=setting.TeleportIssued~=true and
             (reason=="Stop, pause, pending work, or failed cleanup blocked rejoin"
                 or reason:match("^Could not queue Feather resume:")
@@ -221,11 +227,16 @@ local function classifyDiamondTokenRejoin(setting,owner,placeId,jobId)
         local privateInstanceRejected=setting.TeleportIssued==true and setting.DeltaRejoinAttempted~=true
             and reason=="Can't join private instance through specific joins"
         if recoverable or privateInstanceRejected then
-            return type(setting.DiamondAfter)=="number"and"resume-restore"or"resume-load"
+            return type(setting.DiamondAfter)=="number"and"restored"or"resume-load"
         end
         return "failed"
     end
     return "none"
+end
+local function shouldRestoreDiamondTokenHide(setting,action)
+    return type(setting)=="table"and setting.RestoreHideTokens==true
+        and(action=="resume-load"or action=="loaded"or action=="wait-token"
+            or(action=="failed"and type(setting.DiamondAfter)~="number"))
 end
 local function storeDiamondTokenTeleportSetting(value)
     local ok,err=pcall(function()TeleportService:SetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING,value)end)
@@ -239,7 +250,7 @@ local function resolveDiamondTokenTeleportSetting()
     local action=classifyDiamondTokenRejoin(setting,player.UserId,game.PlaceId,game.JobId)
     if action=="resume-load"or action=="resume-restore"then
         env.FullHiveDiamondTokenRejoinPending=nil
-        setting.Phase=action=="resume-load"and"load-requested"or"restore-requested"
+        setting.Phase="load-requested"
         setting.Error=nil;setting.TeleportIssued=nil;setting.DeltaRejoinAttempted=nil;setting.RejoinVia=nil
         env.FullHiveDiamondTokenHideRestore=setting.RestoreHideTokens==true and action=="resume-load"or nil
         env.FullHiveDiamondTokenRejoinState=setting
@@ -262,7 +273,7 @@ local function resolveDiamondTokenTeleportSetting()
         Report.DiamondTokenRejoin="Rejoined the same server with Hide Tokens restored; reconciling pickup"
     elseif action=="wait-token"or action=="reconcile"or action=="failed"then
         env.FullHiveDiamondTokenRejoinPending=nil
-        env.FullHiveDiamondTokenHideRestore=setting.Phase=="token-loaded"and setting.RestoreHideTokens==true or nil
+        env.FullHiveDiamondTokenHideRestore=shouldRestoreDiamondTokenHide(setting,action)and true or nil
         env.FullHiveDiamondTokenRejoinState=setting
         Report.DiamondTokenRejoin=setting.Phase=="failed"and("Same-server rejoin failed: "..tostring(setting.Error))
             or setting.Phase=="token-loaded"and"Waiting for the Diamond Egg token after rejoin"
@@ -275,7 +286,7 @@ local function resolveDiamondTokenTeleportSetting()
     end
 end
 local function requestDiamondTokenRejoin(phase,diamondBefore,diamondAfter)
-    assert(phase=="load-requested"or phase=="restore-requested","Invalid Diamond Egg rejoin phase")
+    assert(phase=="load-requested","Only the pre-collection token reload can rejoin")
     if not player or not game.JobId or game.JobId==""or game.PlaceId~=1537690962 then
         Report.DiamondTokenRejoinError="Cannot verify same-server rejoin destination";return false
     end
@@ -286,7 +297,7 @@ local function requestDiamondTokenRejoin(phase,diamondBefore,diamondAfter)
     local current=env.FullHiveDiamondTokenRejoinState
     if current and current.Phase==phase and current.TeleportIssued==true then return false end
     local state={Owner=player.UserId,Place=game.PlaceId,Job=game.JobId,Phase=phase,
-        RestoreHideTokens=phase=="restore-requested"or env.FullHiveDiamondTokenHideRestore==true,DiamondBefore=diamondBefore,
+        RestoreHideTokens=env.FullHiveDiamondTokenHideRestore==true,DiamondBefore=diamondBefore,
         DiamondAfter=diamondAfter,StartedAt=os.time()}
     if not storeDiamondTokenTeleportSetting(state)then return false end
     env.FullHiveDiamondTokenRejoinState=state
@@ -554,6 +565,11 @@ local function readAtlasState(cell)
         if type(value)=="boolean" then return value end
     end
 end
+local function isDiamondEggTokenCandidate(icon,texture,transparency,dx,dy,dz)
+    return type(icon)=="string" and texture==icon and type(transparency)=="number" and transparency<0.5
+        and type(dx)=="number"and type(dy)=="number"and type(dz)=="number"
+        and dy< -4 and dy> -85 and dx^2+dz^2<80^2
+end
 local function atlasControl(timeout)
     local deadline=os.clock()+(timeout or 30)
     local lastError
@@ -638,8 +654,7 @@ local function findDeltaRejoinButtonRaw()
     for _,label in ipairs(descendants(uiParent(),"TextLabel"))do
         if label.Text=="Rejoin"then
             local row=label.Parent
-            local holder=row and row.Parent
-            local description=holder and holder:FindFirstChild("Desc")
+            local description=row and row:FindFirstChild("Desc")
             local button=row and row:FindFirstChild("Button")
             if description and description:IsA("TextLabel")and description.Text=="Rejoins your current server"
                 and button and button:IsA("ImageButton")and button.Visible and button.Active and button.Interactable then
@@ -671,7 +686,75 @@ local function clickDeltaRejoin(button,callback)
         return true
     end)
 end
+local function finishDiamondTokenWorkflow(s,reason,diamondAfter)
+    local state=env.FullHiveDiamondTokenRejoinState
+    if type(state)~="table"then
+        local read,stored=pcall(function()return TeleportService:GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)end)
+        if read and type(stored)=="table"then state=stored end
+    end
+    local sameSession=type(state)=="table"and state.Owner==player.UserId and state.Place==game.PlaceId and state.Job==game.JobId
+    local restore=env.FullHiveDiamondTokenHideRestore==true or sameSession and state.RestoreHideTokens==true
+    if restore then
+        local ok,why=pcall(setAtlasNamedToggle,"Hide Tokens","tokens",true)
+        if not ok then
+            Report.DiamondTokenVisibility="Could not restore Atlas Hide Tokens: "..tostring(why)
+            Report.DiamondTokenRejoinError=tostring(why)
+            return false
+        end
+    end
+    env.FullHiveDiamondTokenHideRestore=nil
+    env.FullHiveDiamondTokenRejoinPending=nil
+    env.FullHiveDiamondTokenRejoinRequest=nil
+    env.FullHiveDiamondTokenTeleportAfterCleanup=nil
+    if sameSession then
+        state.Phase="complete";state.CompletedAt=os.time();state.DiamondAfter=diamondAfter or(s and s.Eggs and s.Eggs.Diamond)or state.DiamondAfter
+        state.Error=nil;state.TeleportIssued=nil;state.DeltaRejoinAttempted=nil
+        storeDiamondTokenTeleportSetting(state)
+    elseif restore and type(state)~="table"then
+        -- Keep a local same-session completion record when the executor's
+        -- teleport settings do not survive Delta's Rejoin control.
+        state={Owner=player.UserId,Place=game.PlaceId,Job=game.JobId,Phase="complete",
+            RestoreHideTokens=true,DiamondAfter=diamondAfter or(s and s.Eggs and s.Eggs.Diamond),CompletedAt=os.time()}
+        env.FullHiveDiamondTokenRejoinState=state
+        storeDiamondTokenTeleportSetting(state)
+    end
+    env.FullHiveDiamondTokenRejoinState=state
+    Report.DiamondTokenVisibility=restore and"Atlas Hide Tokens restored"or"Atlas Hide Tokens remains off"
+    Report.DiamondTokenRejoin=reason=="collected"and"Diamond Egg and Treasure receipt verified; no second rejoin"
+        or"Diamond Egg treasure already collected; no rejoin needed"
+    Report.DiamondTokenRejoinError=nil
+    return true
+end
+local function reconcileCollectedDiamondToken(s,owner,placeId,jobId)
+    if type(s)~="table"or type(s.Treasures)~="table"or not table.find(s.Treasures,"DiamondDust")then return false end
+    Report.DiamondTokenAlreadyCollected=true
+    -- A fresh server receipt wins over stale queued reload state. Clear only the
+    -- token-rejoin continuation; never touch unrelated spend/request receipts.
+    env.FullHiveDiamondTokenRejoinRequest=nil
+    env.FullHiveDiamondTokenRejoinPending=nil
+    env.FullHiveDiamondTokenTeleportAfterCleanup=nil
+    local unresolved=env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
+    if unresolved then
+        Report.DiamondTokenRejoin="DiamondDust already collected; preserving Atlas preference until pending work settles"
+        return true
+    end
+    local state=env.FullHiveDiamondTokenRejoinState
+    local ownsState=type(state)=="table"and state.Owner==owner and state.Place==placeId and state.Job==jobId
+    local hasWork=env.FullHiveDiamondTokenHideRestore==true
+        or env.FullHiveDiamondTokenRejoinRequest~=nil or env.FullHiveDiamondTokenRejoinPending==true
+        or env.FullHiveDiamondTokenTeleportAfterCleanup~=nil or ownsState and state.Phase~="complete"
+    if hasWork then
+        finishDiamondTokenWorkflow(s,"already-collected",s.Eggs and s.Eggs.Diamond or 0)
+    end
+    Report.DiamondTokenRejoin="DiamondDust treasure present; no rejoin needed"
+    return true
+end
 local function exposeDiamondTokens(s)
+    if type(s)=="table"and type(s.Treasures)=="table"and table.find(s.Treasures,"DiamondDust")then
+        Report.DiamondTokenAlreadyCollected=true
+        Report.DiamondTokenRejoin="DiamondDust treasure present; no rejoin needed"
+        return true
+    end
     local ok,current=pcall(function()
         local row=atlasAccess(atlasNamedToggleRaw,"Hide Tokens","tokens")
         return rawget(row.Cell,row.Key)
@@ -686,9 +769,8 @@ local function exposeDiamondTokens(s)
     if state and state.Phase=="restore-loaded"then
         local after=state.DiamondAfter
         if type(after)=="number"and type(s)=="table"and(s.Eggs.Diamond or 0)>=after then
-            state.Phase="complete";state.CompletedAt=os.time();storeDiamondTokenTeleportSetting(state)
-            env.FullHiveDiamondTokenHideRestore=nil;env.FullHiveDiamondTokenRejoinState=nil
-            Report.DiamondTokenRejoin="Pickup verified after same-server rejoin"
+            finishDiamondTokenWorkflow(s,"collected",after)
+            env.FullHiveDiamondTokenRejoinState=nil
         else
             Report.DiamondTokenRejoin="Waiting for fresh Diamond Egg inventory after rejoin"
             Report.DiamondTokenVisibility="Hide Tokens restored after pickup"
@@ -713,14 +795,11 @@ local function exposeDiamondTokens(s)
     return true
 end
 local function restoreDiamondTokenVisibility(diamondBefore,diamondAfter)
-    if env.FullHiveDiamondTokenHideRestore~=true then return true end
-    local ok,why=pcall(setAtlasNamedToggle,"Hide Tokens","tokens",true)
-    if not ok then Report.DiamondTokenVisibility="Token collected; could not restore Atlas Hide Tokens: "..tostring(why);return false end
-    env.FullHiveDiamondTokenHideRestore=nil
-    Report.DiamondTokenVisibility="Atlas Hide Tokens restored; rejoining same server"
-    local queued=requestDiamondTokenRejoin("restore-requested",diamondBefore,diamondAfter)
-    if not queued then return false end
-    return true
+    local s=Cache and Cache:Get()
+    if type(s)=="table"and type(s.Eggs)=="table"then
+        s.Eggs.Diamond=math.max(s.Eggs.Diamond or 0,diamondAfter or diamondBefore or 0)
+    end
+    return finishDiamondTokenWorkflow(s,"collected",diamondAfter or diamondBefore)
 end
 local function assertAtlasPaused()
     local _,cell=atlasControl(2)
@@ -1525,10 +1604,9 @@ local function initializeProgression()
                         if not seenParts[part] then
                             seenParts[part]=true
                             local front=part:FindFirstChild("FrontDecal")
-                            if front and front:IsA("Decal") and front.Texture==icon
-                                and front.Transparency<0.5 and part:FindFirstChildOfClass("Sparkles") then
+                            if front and front:IsA("Decal")then
                                 local delta=part.Position-origin
-                                if delta.Y < -4 and delta.Y > -85 and delta.X^2+delta.Z^2 < 80^2 then
+                                if isDiamondEggTokenCandidate(icon,front.Texture,front.Transparency,delta.X,delta.Y,delta.Z)then
                                     if token then return facts,catalog end -- Ambiguous token identity.
                                     token=part
                                 end
@@ -2285,13 +2363,14 @@ local function run()
     local s=refresh()
     while not env.FullHiveStop do
         pauseCheckpoint()
+        s=Cache:Get()
+        reconcileCollectedDiamondToken(s,player.UserId,game.PlaceId,game.JobId)
         local rejoinRequested,rejoinReason=processDiamondTokenRejoinRequest()
         if rejoinRequested then
             if rejoinReason then waitFor(rejoinReason)end
             s=refresh();continue
         end
         if Report.Actions>=Config.MaxActions or Report.RoyalJellyUsed>=Config.MaxRoyalJellies then break end
-        s=Cache:Get()
         if background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
         if not Config.DryRun then
             local available,button,state=pcall(atlasToggle)
@@ -2304,6 +2383,14 @@ local function run()
             Report.AtlasControlError=nil
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
+        if type(s.Treasures)=="table"and table.find(s.Treasures,"DiamondDust")
+            and (env.FullHiveDiamondTokenHideRestore==true or env.FullHiveDiamondTokenRejoinState
+                and env.FullHiveDiamondTokenRejoinState.RestoreHideTokens==true)then
+            assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
+                and not env.AutoHiveUncertain,"Cannot restore token hiding while a request is unresolved")
+            finishDiamondTokenWorkflow(s,"already-collected",s.Eggs.Diamond or 0)
+            s=refresh();continue
+        end
         if hiveLandingCheck()then s=refresh();continue end
         if background and background.consumables(s)then s=refresh();continue end
         if progression then
@@ -2757,8 +2844,11 @@ if diamondTokenTeleport then
 local ts=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
 local pending=ts:GetTeleportSetting("FeatherDiamondEggTokenRejoin")
+if type(pending)~="table" then
+    pending={Owner=__OWNER__,Place=__PLACE__,Job="__JOB__",Phase="load-requested",RestoreHideTokens=__RESTORE__}
+end
 if type(pending)~="table" or pending.Owner~=player.UserId or pending.Place~=game.PlaceId
-    or pending.Job~=game.JobId or (pending.Phase~="load-requested" and pending.Phase~="restore-requested") then return end
+    or pending.Job~=game.JobId or pending.Phase~="load-requested" then return end
 local function atlasPresent()
     local roots={game:GetService("CoreGui")}
     if type(gethui)=="function" then local ok,root=pcall(gethui);if ok and root then roots[#roots+1]=root end end
@@ -2795,14 +2885,17 @@ while not atlasClaimedHive() do
     if player.Parent==nil or game.JobId~=pending.Job then return end
     task.wait(0.25)
 end
--- Atlas has claimed this player's hive; let its gameplay controls settle before Feather starts.
-task.wait(30)
+-- Atlas has claimed this player's hive; give its gameplay controls a full minute to settle before Feather starts.
+task.wait(60)
 if player.Parent==nil or game.JobId~=pending.Job or not atlasClaimedHive()then return end
-if pending.Phase=="load-requested"then pending.Phase="token-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
-elseif pending.Phase=="restore-requested"then pending.Phase="restore-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)end
+pending.Phase="token-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
 local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/start.luau?diamondRejoin="..tostring(os.time()),true)
 assert(loadstring(source))()
 ]====]
+            resumeCode=resumeCode:gsub("__OWNER__",tostring(diamondTokenTeleport.Owner))
+                :gsub("__PLACE__",tostring(diamondTokenTeleport.Place))
+                :gsub("__JOB__",tostring(diamondTokenTeleport.Job))
+                :gsub("__RESTORE__",tostring(diamondTokenTeleport.RestoreHideTokens==true))
             local queued,queueError=pcall(queue,resumeCode)
             if not queued or queueError==false then
                 diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Could not queue Feather resume: "..tostring(queueError)
