@@ -111,12 +111,15 @@ return function(runtime)
     assert(loadstring(queuedSource))
     local hiveGate=queuedSource:find("local function atlasClaimedHive()",1,true)
     local hiveWait=queuedSource:find("while not atlasClaimedHive() do",1,true)
+    local delay=queuedSource:find("task.wait(30)",1,true)
+    local recheck=queuedSource:find("not atlasClaimedHive()then return end",1,true)
     local featherStart=queuedSource:find("local source=game:HttpGet",1,true)
     check(queuedSource:find('pending.Job~=game.JobId',1,true)~=nil
         and queuedSource:find('start.luau',1,true)~=nil
         and queuedSource:find('Chris12089/atlasbss/main/script.lua',1,true)~=nil
-        and hiveGate and hiveWait and featherStart and hiveGate<hiveWait and hiveWait<featherStart,
-        "Queued resume validates the same job, claims Atlas hive before Feather, and never substitutes a server")
+        and hiveGate and hiveWait and delay and recheck and featherStart
+        and hiveGate<hiveWait and hiveWait<delay and delay<recheck and recheck<featherStart,
+        "Queued resume verifies same job, waits for Atlas hive, then adds a 30-second settling delay before Feather")
     local setSource=assert(runtime:match("(local function setAtlas%(value%)%s.-)\nlocal function acquire"))
     local set=assert(loadstring("return function(atlasAccess,setAtlasRaw) "..setSource.." return setAtlas end"))()
     local flags={pending={},uncertain={},task={},batch={}}
