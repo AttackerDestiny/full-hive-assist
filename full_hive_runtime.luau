@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.166"
+local SCRIPT_VERSION = "1.8.167"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2360,7 +2360,11 @@ local function hiveLandingCheck()
 end
 local function run()
     pauseCheckpoint()
+    Report.Phase="reading-stats"
+    Report.Activity="Retrieving fresh hive and inventory data"
     local s=refresh()
+    Report.Phase="inspecting"
+    Report.Activity="Planning from fresh server data"
     while not env.FullHiveStop do
         pauseCheckpoint()
         s=Cache:Get()

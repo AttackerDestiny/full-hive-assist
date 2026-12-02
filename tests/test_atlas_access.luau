@@ -113,6 +113,11 @@ return function(runtime)
     local reconcileAt=runtime:find("reconcileCollectedDiamondToken(s,player.UserId,game.PlaceId,game.JobId)",runStart,true)
     local rejoinAt=runtime:find("processDiamondTokenRejoinRequest()",runStart,true)
     check(reconcileAt and rejoinAt and reconcileAt<rejoinAt,"Fresh token receipt reconciliation runs before any queued rejoin")
+    local statsStatusAt=runtime:find('Report.Phase="reading-stats"',runStart,true)
+    local initialStatsReadAt=runtime:find("local s=refresh()",runStart,true)
+    local inspectedAt=runtime:find('Report.Phase="inspecting"',initialStatsReadAt,true)
+    check(statsStatusAt and initialStatsReadAt and inspectedAt and statsStatusAt<initialStatsReadAt and initialStatsReadAt<inspectedAt,
+        "Initial server stats refresh has a truthful loading status until the fresh snapshot returns")
     local tokenMatchSource=assert(runtime:match("(local function isDiamondEggTokenCandidate%(icon,texture,transparency,dx,dy,dz%).-)\nlocal function atlasControl"))
     local tokenMatch=assert(loadstring("return function() "..tokenMatchSource.." return isDiamondEggTokenCandidate end"))()()
     local eggIcon="rbxassetid://1471850677"
