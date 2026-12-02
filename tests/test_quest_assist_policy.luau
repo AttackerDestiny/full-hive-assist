@@ -11,6 +11,21 @@ return function(P)
  check(P.duringSaving({mode="coconut"}),"Field-bound Coconut uses may run during savings")
  check(not P.duringSaving({mode="own"}),"Ticket purchase remains in the paid action queue")
  check(not P.duringSaving({mode="toy"}),"Generator work is not moved into the passive consumable queue")
+ do
+  local function sparkle(current,goal,active,tag,typ)
+   return {name="Quest",active=active~=false,tasks={{index=1,type=typ or"Collect Tokens",tag=tag or"Sparkles",current=current,goal=goal}}}
+  end
+  local target=P.sparklesTokenObjective({sparkle(41,200)})
+  check(target and target.quest=="Quest"and target.current==41 and target.goal==200,
+   "Incomplete active Sparkles token objective requests Fireflies farming")
+  check(P.sparklesTokenObjective({sparkle(200,200)})==nil,"Completed Sparkles token task needs no Fireflies toggle")
+  check(P.sparklesTokenObjective({sparkle(41,200,false)})==nil,"Inactive Sparkles quest does not toggle Fireflies")
+  check(P.sparklesTokenObjective({sparkle(41,200,true,"Honey")})==nil,"Other token tags do not toggle Fireflies")
+  check(P.sparklesTokenObjective({sparkle(41,200,true,"Sparkles","Collect Pollen")})==nil,
+   "Only Collect Tokens Sparkles objective toggles Fireflies")
+  local selected=P.sparklesTokenObjective({sparkle(90,100),sparkle(10,100)})
+  check(selected and selected.current==10,"When multiple Sparkles tasks are active the most incomplete one is selected")
+ end
  a=P.actions(q("Forcefully Friendly","FieldDice","Use Items",6,10));check(a[1].remaining==4,"Only remaining dice requested")
  local reserve;a,reserve=P.actions(q("Hive Minded Bias","MoonCharm","Use Items",12,44))
  check(a[1].mode=="feed"and reserve.MoonCharm==32,"Pending quest food reserved before Moon generator")

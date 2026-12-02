@@ -62,6 +62,25 @@ function P.duringSaving(a)
     return a and(a.mode=="field"or a.mode=="active"or a.mode=="coconut")or false
 end
 
+function P.sparklesTokenObjective(quests)
+    local best
+    for _,q in ipairs(quests or{})do
+        if q.active==true then
+            for _,t in ipairs(q.tasks or{})do
+                if t.type=="Collect Tokens"and t.tag=="Sparkles"
+                    and type(t.current)=="number"and t.current>=0 and t.current<math.huge
+                    and type(t.goal)=="number"and t.goal>0 and t.goal<math.huge
+                    and t.current%1==0 and t.goal%1==0 and t.current<t.goal then
+                    if not best or t.current/t.goal<best.current/best.goal then
+                        best={quest=q.name,index=t.index,current=t.current,goal=t.goal}
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
 function P.motherLevelTarget(quests,cells,levelBond,treatValue,treatMultiplier)
     local objective
     for _,q in ipairs(quests) do

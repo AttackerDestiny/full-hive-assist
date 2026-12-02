@@ -123,6 +123,53 @@ return function(H)
         return list
     end
     local function questActions(s)return Q.actions(questFacts(s))end
+    local function sparklesObjective(s)
+        local rows={}
+        for _,active in ipairs((s.Quests or{}).Active or{})do
+            local ok,q=pcall(function()
+                local def=Quests:Get(active.Name)
+                if not def then return nil end
+                local tasks=Quests.ResolveTasks(def,s)
+                local values=Quests:GetProgression(tasks,s,clone(active.StartValues))
+                local fact={name=active.Name,active=true,tasks={}}
+                for i,t in ipairs(tasks)do
+                    if t.Type=="Collect Tokens"and t.Tag=="Sparkles"then
+                        local value=values[i]
+                        fact.tasks[#fact.tasks+1]={type=t.Type,tag=t.Tag,index=i,
+                            current=type(value)=="table"and value[2]or nil,
+                            goal=type(value)=="table"and value[3]or nil}
+                    end
+                end
+                return fact
+            end)
+            if ok and q and #q.tasks>0 then rows[#rows+1]=q end
+        end
+        return Q.sparklesTokenObjective(rows)
+    end
+    function R.fireflies(s)
+        if not H.Config.AutoQuestAssist or H.Config.DryRun then return false end
+        local objective=sparklesObjective(s)
+        if not objective then
+            state.Fireflies="No incomplete Sparkles token task"
+            return false
+        end
+        state.Fireflies=objective.quest..": Sparkles "..objective.current.."/"..objective.goal
+        if pending()then state.Fireflies=state.Fireflies.." · waiting for pending work";return false end
+        local now=os.clock()
+        if state.FirefliesAttemptAt and now-state.FirefliesAttemptAt<3 then return false end
+        state.FirefliesAttemptAt=now
+        if type(H.setAtlasFireflies)~="function"then
+            state.Fireflies="Atlas Farm Fireflies control unavailable"
+            return false
+        end
+        local ok,before,enabled=pcall(H.setAtlasFireflies,true)
+        if not ok or enabled~=true then
+            state.Fireflies="Could not enable Atlas Farm Fireflies: "..tostring(ok and "state not confirmed"or before)
+            return false
+        end
+        state.Fireflies=objective.quest..": Farm Fireflies ON · "..objective.current.."/"..objective.goal
+        return before~=true
+    end
     function R.goldEggReserve(s)
         for _,action in ipairs(questActions(s)) do
             if action.item=="Gold" and action.mode=="own" then return 1 end
@@ -294,6 +341,7 @@ return function(H)
     end
     function R.consumables(s)
         if pending()or H.Config.DryRun or not H.Config.AutoQuestAssist then return false end
+        if R.fireflies(s)then return true end
         for _,a in ipairs(questActions(s))do if Q.duringSaving(a)and assistQuest(a,s)then return true end end
         return false
     end

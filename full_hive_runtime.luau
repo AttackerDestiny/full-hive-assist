@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.170"
+local SCRIPT_VERSION = "1.8.171"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1703,6 +1703,9 @@ local function initializeProgression()
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
             assertAtlasPaused=assertAtlasPaused,scan=scan,hiveFloor=hiveFloor,
             honeyReserve=hiveHoneyReserve,crabSwitch=crabSwitch,
+            setAtlasFireflies=function(enabled)
+                return setAtlasNamedToggle("Farm Fireflies","farmfireflies",enabled)
+            end,
             moonCharmGearReserve=function(s)
                 if not progression then return 0 end
                 local decision=progression.inspect(s)
@@ -2714,7 +2717,9 @@ local function readUIStatus()
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning),
         jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
-        background="Amulets: "..tostring(bg.Amulet or "Inspecting").."\nQuest assist: "..tostring(bg.Quest or "Inspecting")
+        background="Amulets: "..tostring(bg.Amulet or "Inspecting")
+            .."\nFireflies: "..tostring(bg.Fireflies or "Inspecting Sparkles quests")
+            .."\nQuest assist: "..tostring(bg.Quest or "Inspecting")
             .."\nVicious: "..tostring(bg.Vicious or "Waiting for Mother Bear completion")
             .."\nAtlas Coconut Crab: "..tostring(bg.CoconutCrab or "Waiting for Vicious level 12"),
         slots=slots,jelly=jelly,refill=refill,metrics=slots.."  |  "..jelly.."  |  "..refill,
