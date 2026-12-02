@@ -109,10 +109,14 @@ return function(runtime)
         and runtime:find('RejoinVia="DeltaUI"',1,true)~=nil,"Generic Delta control rejoin uses its exact current-server button when present")
     local queuedSource=assert(runtime:match('local resumeCode=%[%=%=%=%=%[(.-)%]%=%=%=%=%]'))
     assert(loadstring(queuedSource))
+    local hiveGate=queuedSource:find("local function atlasClaimedHive()",1,true)
+    local hiveWait=queuedSource:find("while not atlasClaimedHive() do",1,true)
+    local featherStart=queuedSource:find("local source=game:HttpGet",1,true)
     check(queuedSource:find('pending.Job~=game.JobId',1,true)~=nil
         and queuedSource:find('start.luau',1,true)~=nil
-        and queuedSource:find('Chris12089/atlasbss/main/script.lua',1,true)~=nil,
-        "Queued resume validates the same job and starts Feather with Atlas only when absent")
+        and queuedSource:find('Chris12089/atlasbss/main/script.lua',1,true)~=nil
+        and hiveGate and hiveWait and featherStart and hiveGate<hiveWait and hiveWait<featherStart,
+        "Queued resume validates the same job, claims Atlas hive before Feather, and never substitutes a server")
     local setSource=assert(runtime:match("(local function setAtlas%(value%)%s.-)\nlocal function acquire"))
     local set=assert(loadstring("return function(atlasAccess,setAtlasRaw) "..setSource.." return setAtlas end"))()
     local flags={pending={},uncertain={},task={},batch={}}

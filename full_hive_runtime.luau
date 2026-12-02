@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.155"
+local SCRIPT_VERSION = "1.8.156"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2769,11 +2769,34 @@ local function atlasPresent()
     end
     return false
 end
+local function atlasClaimedHive()
+    local ref=player:FindFirstChild("Honeycomb")
+    local hive=ref and ref.Value
+    local owner=hive and hive:FindFirstChild("Owner")
+    if owner and owner.Value==player then return true end
+    local hives=workspace:FindFirstChild("Honeycombs")
+    for _,candidate in ipairs(hives and hives:GetChildren()or{})do
+        local candidateOwner=candidate:FindFirstChild("Owner")
+        if candidateOwner and candidateOwner.Value==player then return true end
+    end
+    return false
+end
 if not atlasPresent() then
     loadstring(game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua"))()
     local deadline=os.clock()+30
-    repeat task.wait(0.25) until atlasPresent() or os.clock()>=deadline
+    repeat
+        task.wait(0.25)
+        if player.Parent==nil or game.JobId~=pending.Job then return end
+    until atlasPresent() or os.clock()>=deadline
 end
+-- Atlas creates/claims the player's hive asynchronously. Do not start Feather
+-- until that exact owner reference is visible in the same server.
+while not atlasClaimedHive() do
+    if player.Parent==nil or game.JobId~=pending.Job then return end
+    task.wait(0.25)
+end
+if pending.Phase=="load-requested"then pending.Phase="token-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)
+elseif pending.Phase=="restore-requested"then pending.Phase="restore-loaded";pending.ArrivedAt=os.time();ts:SetTeleportSetting("FeatherDiamondEggTokenRejoin",pending)end
 local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/start.luau?diamondRejoin="..tostring(os.time()),true)
 assert(loadstring(source))()
 ]====]
