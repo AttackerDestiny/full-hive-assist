@@ -109,6 +109,15 @@ return function(runtime)
     local reconcileComplete=reconcileFactory(completeEnv,completeReport,function()repeatedFinishes+=1 end)
     check(reconcileComplete({Treasures={"DiamondDust"},Eggs={Diamond=0}},7,1537690962,"same-job")and repeatedFinishes==0,
         "A completed token workflow does not repeat restoration or overwrite its restored status")
+    local tokenRestoreSource=assert(runtime:match("(local function diamondTokenRestorePending%([^%)]*%).-)\nlocal function exposeDiamondTokens"))
+    local tokenRestore=assert(loadstring("return function() "..tokenRestoreSource.." return diamondTokenRestorePending end"))()
+    check(tokenRestore()( {Owner=7,Place=1537690962,Job="same-job",RestoreHideTokens=true,Phase="complete"},nil,7,1537690962,"same-job")==false,
+        "A completed same-session token workflow no longer traps the main loop in restore")
+    check(tokenRestore()({Owner=7,Place=1537690962,Job="same-job",RestoreHideTokens=true,Phase="token-loaded"},nil,7,1537690962,"same-job"),
+        "An unfinished same-session restore still completes after the treasure receipt")
+    check(not tokenRestore()({Owner=7,Place=1537690962,Job="other-job",RestoreHideTokens=true,Phase="token-loaded"},nil,7,1537690962,"same-job"),
+        "A token restore state from a different job cannot gate this session")
+    check(tokenRestore()(nil,true,7,1537690962,"same-job"),"The explicit in-memory restore flag survives lost teleport settings")
     local runStart=assert(runtime:find("local function run()",1,true))
     local reconcileAt=runtime:find("reconcileCollectedDiamondToken(s,player.UserId,game.PlaceId,game.JobId)",runStart,true)
     local rejoinAt=runtime:find("processDiamondTokenRejoinRequest()",runStart,true)

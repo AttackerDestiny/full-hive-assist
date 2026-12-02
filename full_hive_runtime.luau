@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.168"
+local SCRIPT_VERSION = "1.8.169"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -748,6 +748,10 @@ local function reconcileCollectedDiamondToken(s,owner,placeId,jobId)
     end
     Report.DiamondTokenRejoin="DiamondDust treasure present; no rejoin needed"
     return true
+end
+local function diamondTokenRestorePending(state,restoreFlag,owner,placeId,jobId)
+    return restoreFlag==true or (type(state)=="table" and state.Owner==owner and state.Place==placeId
+        and state.Job==jobId and state.RestoreHideTokens==true and state.Phase~="complete")
 end
 local function exposeDiamondTokens(s)
     if type(s)=="table"and type(s.Treasures)=="table"and table.find(s.Treasures,"DiamondDust")then
@@ -2398,8 +2402,8 @@ local function run()
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if type(s.Treasures)=="table"and table.find(s.Treasures,"DiamondDust")
-            and (env.FullHiveDiamondTokenHideRestore==true or env.FullHiveDiamondTokenRejoinState
-                and env.FullHiveDiamondTokenRejoinState.RestoreHideTokens==true)then
+            and diamondTokenRestorePending(env.FullHiveDiamondTokenRejoinState,env.FullHiveDiamondTokenHideRestore,
+                player.UserId,game.PlaceId,game.JobId)then
             assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
                 and not env.AutoHiveUncertain,"Cannot restore token hiding while a request is unresolved")
             finishDiamondTokenWorkflow(s,"already-collected",s.Eggs.Diamond or 0)
