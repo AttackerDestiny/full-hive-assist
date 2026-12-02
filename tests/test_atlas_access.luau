@@ -94,8 +94,14 @@ return function(runtime)
     rejoin.Phase="load-requested";rejoin.TeleportIssued=true
     check(classify(rejoin,8,1537690962,"same-job")=="mismatch"and classify(rejoin,7,1537690963,"same-job")=="mismatch"
         and classify(rejoin,7,1537690962,"other-job")=="mismatch","Different account, place, or job fails closed without server substitution")
-    rejoin.Phase="failed";rejoin.TeleportIssued=nil
-    check(classify(rejoin,7,1537690962,"same-job")=="failed","Failed rejoin is not retried automatically")
+    rejoin.Phase="failed";rejoin.TeleportIssued=nil;rejoin.Error="Stop, pause, pending work, or failed cleanup blocked rejoin"
+    check(classify(rejoin,7,1537690962,"same-job")=="resume-load","Safe pre-teleport stop can resume after fresh cleanup")
+    rejoin.DiamondAfter=5
+    check(classify(rejoin,7,1537690962,"same-job")=="resume-restore","Post-pickup restore hop can resume only after fresh cleanup")
+    rejoin.TeleportIssued=true
+    check(classify(rejoin,7,1537690962,"same-job")=="failed","An issued failed rejoin is never retried blindly")
+    rejoin.TeleportIssued=nil;rejoin.Error="Teleport denied"
+    check(classify(rejoin,7,1537690962,"same-job")=="failed","Unknown rejoin failures require attention")
     check(runtime:find('TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)',1,true)~=nil
         and runtime:find('FullHiveDiamondTokenRejoinPending',1,true)~=nil,"Rejoin targets the verified current job and blocks spends until completion")
     local queuedSource=assert(runtime:match('local resumeCode=%[%=%=%=%=%[(.-)%]%=%=%=%=%]'))

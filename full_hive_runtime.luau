@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.153"
+local SCRIPT_VERSION = "1.8.154"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -212,7 +212,15 @@ local function classifyDiamondTokenRejoin(setting,owner,placeId,jobId)
     if setting.Phase=="restore-requested"then return setting.TeleportIssued==true and "restored"or"resume-restore"end
     if setting.Phase=="token-loaded"then return "wait-token"end
     if setting.Phase=="restore-loaded"then return "reconcile"end
-    if setting.Phase=="failed"then return "failed"end
+    if setting.Phase=="failed"then
+        local reason=tostring(setting.Error or "")
+        local recoverable=setting.TeleportIssued~=true and
+            (reason=="Stop, pause, pending work, or failed cleanup blocked rejoin"
+                or reason:match("^Could not queue Feather resume:")
+                or reason=="Rejoin held until the assist is idle with no pending work")
+        if recoverable then return type(setting.DiamondAfter)=="number"and"resume-restore"or"resume-load"end
+        return "failed"
+    end
     return "none"
 end
 local function storeDiamondTokenTeleportSetting(value)
@@ -225,7 +233,16 @@ local function resolveDiamondTokenTeleportSetting()
     local ok,setting=pcall(function()return TeleportService:GetTeleportSetting(DIAMOND_TOKEN_TELEPORT_SETTING)end)
     if not ok or type(setting)~="table"then return end
     local action=classifyDiamondTokenRejoin(setting,player.UserId,game.PlaceId,game.JobId)
-    if action=="loaded"then
+    if action=="resume-load"or action=="resume-restore"then
+        env.FullHiveDiamondTokenRejoinPending=nil
+        setting.Phase=action=="resume-load"and"load-requested"or"restore-requested"
+        setting.Error=nil;setting.TeleportIssued=nil
+        env.FullHiveDiamondTokenHideRestore=setting.RestoreHideTokens==true and action=="resume-load"or nil
+        env.FullHiveDiamondTokenRejoinState=setting
+        env.FullHiveDiamondTokenRejoinRequest={Phase=setting.Phase,DiamondBefore=setting.DiamondBefore,DiamondAfter=setting.DiamondAfter}
+        storeDiamondTokenTeleportSetting(setting)
+        Report.DiamondTokenRejoin="Queued same-server rejoin after safe runtime handoff"
+    elseif action=="loaded"then
         env.FullHiveDiamondTokenRejoinPending=nil
         setting.Phase="token-loaded";setting.ArrivedAt=os.time()
         env.FullHiveDiamondTokenHideRestore=setting.RestoreHideTokens==true
