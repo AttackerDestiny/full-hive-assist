@@ -70,16 +70,36 @@ return function(runtime)
     local ambiguousFactory=assert(loadstring("return function(atlasAccess,getconnections,uiParent,atlasTabs,descendants,atlasValues,task,os) "..namedSource.." return atlasNamedToggleRaw end"))()
     local ambiguous=ambiguousFactory(function(fn,...)return fn(...)end,function(sig)if sig==secondButton.MouseButton1Click then return{{Function=secondCallback}}end;return{{Function=callback}}end,function()return root end,function()return{}end,function(r,class)if r==root and class=="TextLabel"then return{label,second}end;return{}end,function(fn)if fn==callback then return{binding}end;return{{Text="Hide Tokens",Value1=secondConfig,Value2="tokens",TextButton=secondButton}}end,{wait=function()end},{clock=function()return 1 end})
     check(not pcall(ambiguous,"Hide Tokens","tokens"),"Ambiguous Atlas Hide Tokens controls fail closed")
-    local visibilitySource=assert(runtime:match("(local function exposeDiamondTokens%(%).-)\nlocal function assertAtlasPaused"))
-    local visibilityFactory=assert(loadstring("return function(env,Report,atlasAccess,atlasNamedToggleRaw,setAtlasNamedToggle) "..visibilitySource.." return exposeDiamondTokens,restoreDiamondTokenVisibility end"))()
+    local visibilitySource=assert(runtime:match("(local function exposeDiamondTokens%([^%)]*%).-)\nlocal function assertAtlasPaused"))
+    local visibilityFactory=assert(loadstring("return function(env,Report,atlasAccess,atlasNamedToggleRaw,setAtlasNamedToggle,requestDiamondTokenRejoin) "..visibilitySource.." return exposeDiamondTokens,restoreDiamondTokenVisibility end"))()
     local visEnv={};local visReport={};local visCell={tokens=true};local visCallbackCalls=0
     local function setVis(label,key,value)visCallbackCalls+=1;visCell[key]=value;return not value,value end
-    local expose,restore=visibilityFactory(visEnv,visReport,function(fn,...)return fn(...)end,function()return{Cell=visCell,Key="tokens"}end,setVis)
+    local rejoinCalls=0;local function requestRejoin(phase,before,after)rejoinCalls+=1;return true end
+    local expose,restore=visibilityFactory(visEnv,visReport,function(fn,...)return fn(...)end,function()return{Cell=visCell,Key="tokens"}end,setVis,requestRejoin)
     check(expose()and visEnv.FullHiveDiamondTokenHideRestore==true and visCell.tokens==false and visReport.DiamondTokenVisibility=="Atlas Hide Tokens temporarily disabled","Temporarily disables Atlas token hiding and records restoration state")
     check(expose()and visReport.DiamondTokenVisibility=="Atlas Hide Tokens temporarily disabled"and visCallbackCalls==1,"Repeated hidden-token scans retain temporary status without retoggling")
-    check(restore()and visCell.tokens==true and visEnv.FullHiveDiamondTokenHideRestore==nil and visReport.DiamondTokenVisibility=="Atlas Hide Tokens restored","Verified collection restores the captured Atlas preference")
-    local alreadyOffEnv={};local alreadyOffReport={};local offExpose=visibilityFactory(alreadyOffEnv,alreadyOffReport,function(fn,...)return fn(...)end,function()return{Cell={tokens=false},Key="tokens"}end,setVis)
+    check(restore(4,5)and visCell.tokens==true and visEnv.FullHiveDiamondTokenHideRestore==nil and visReport.DiamondTokenVisibility=="Atlas Hide Tokens restored; rejoining same server"and rejoinCalls==1,"Verified pickup restores the captured Atlas preference and schedules its same-server rejoin")
+    local alreadyOffEnv={};local alreadyOffReport={};local offExpose=visibilityFactory(alreadyOffEnv,alreadyOffReport,function(fn,...)return fn(...)end,function()return{Cell={tokens=false},Key="tokens"}end,setVis,requestRejoin)
     check(offExpose()and alreadyOffReport.DiamondTokenVisibility=="Atlas Hide Tokens already off"and alreadyOffEnv.FullHiveDiamondTokenHideRestore==nil,"Already-off preference stays off after collection")
+    local phaseSource=assert(runtime:match("(local function classifyDiamondTokenRejoin%(setting,owner,placeId,jobId%).-)\nlocal function storeDiamondTokenTeleportSetting"))
+    local classify=assert(loadstring("return function() "..phaseSource.." return classifyDiamondTokenRejoin end"))()()
+    local rejoin={Owner=7,Place=1537690962,Job="same-job",Phase="load-requested"}
+    check(classify(rejoin,7,1537690962,"same-job")=="loaded","First token rejoin accepts only the recorded same account/place/job")
+    rejoin.Phase="restore-requested"
+    check(classify(rejoin,7,1537690962,"same-job")=="restored","Post-pickup rejoin preserves same-server destination")
+    rejoin.Phase="load-requested"
+    check(classify(rejoin,8,1537690962,"same-job")=="mismatch"and classify(rejoin,7,1537690963,"same-job")=="mismatch"
+        and classify(rejoin,7,1537690962,"other-job")=="mismatch","Different account, place, or job fails closed without server substitution")
+    rejoin.Phase="failed"
+    check(classify(rejoin,7,1537690962,"same-job")=="failed","Failed rejoin is not retried automatically")
+    check(runtime:find('TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)',1,true)~=nil
+        and runtime:find('FullHiveDiamondTokenRejoinPending',1,true)~=nil,"Rejoin targets the verified current job and blocks spends until completion")
+    local queuedSource=assert(runtime:match('local resumeCode=%[%=%=%=%=%[(.-)%]%=%=%=%=%]'))
+    assert(loadstring(queuedSource))
+    check(queuedSource:find('pending.Job~=game.JobId',1,true)~=nil
+        and queuedSource:find('start.luau',1,true)~=nil
+        and queuedSource:find('Chris12089/atlasbss/main/script.lua',1,true)~=nil,
+        "Queued resume validates the same job and starts Feather with Atlas only when absent")
     local setSource=assert(runtime:match("(local function setAtlas%(value%)%s.-)\nlocal function acquire"))
     local set=assert(loadstring("return function(atlasAccess,setAtlasRaw) "..setSource.." return setAtlas end"))()
     local flags={pending={},uncertain={},task={},batch={}}

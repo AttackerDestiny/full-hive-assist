@@ -216,7 +216,32 @@ return function(H)
         if a.mode=="toy"then
             return generate(a.item,s,a.item=="Moon Amulet Generator"and{category="Eggs",amount=100}or nil,a)
         elseif a.mode=="own"then
-            if(s.Eggs.Gold or 0)>0 then state.Quest=a.quest..": Gold Egg ready for donation";return false end
+            if a.item=="Basic"then
+                if(s.Eggs.Basic or 0)>0 then state.Quest=a.quest..": Basic Egg ready for donation";return false end
+                if not H.Config.AutoPurchase then return false end
+                local shop="EggDispenser"
+                local found,pkg=pcall(H.fixedShopPackage,"Basic",1,shop)
+                if not found then state.Quest="Basic Egg shop option unavailable; waiting";return false end
+                local cost=H.Packages.GetCost(pkg,s)
+                if not cost or cost.Category~="Honey"or not H.Packages.CanPurchase(pkg,s)
+                    or not H.Packages.CanGive(pkg,s)
+                    or not H.Funds.check({kind="purchase-material"},{reserveHoney=H.honeyReserve(s)},cost,s,H.Config.HoneyReserve)then return false end
+                H.move(H.shopFloor(shop));H.near(H.shopFloor(shop));s=H.refresh()
+                if not matchingQuest(s,a)or(s.Eggs.Basic or 0)>0 then H.release();return false end
+                found,pkg=pcall(H.fixedShopPackage,"Basic",1,shop)
+                if not found then state.Quest="Basic Egg shop option unavailable; waiting";H.release();return false end
+                cost=H.Packages.GetCost(pkg,s)
+                if not cost or cost.Category~="Honey"or not H.Packages.CanPurchase(pkg,s)
+                    or not H.Packages.CanGive(pkg,s)
+                    or not H.Funds.check({kind="purchase-material"},{reserveHoney=H.honeyReserve(s)},cost,s,H.Config.HoneyReserve)then H.release();return false end
+                H.assertAtlasPaused();H.near(H.shopFloor(shop))
+                local n=s.Eggs.Basic or 0;local accepted=H.invoke(H.Events.ItemPackageEvent,"Purchase",pkg);local receipt=env.FullHiveUncertain
+                local fresh=H.refresh();assert(accepted and(fresh.Eggs.Basic or 0)==n+1,"Quest Basic Egg purchase uncertain; do not retry")
+                receipt.Kind,receipt.Quest="quest-buy-basic-egg",a.quest
+                finish(receipt,fresh);state.Quest=a.quest..": Basic Egg ready for donation";H.release();return true
+            elseif a.item=="Gold"then
+                if(s.Eggs.Gold or 0)>0 then state.Quest=a.quest..": Gold Egg ready for donation";return false end
+            else return false end
             if not H.Config.AutoPurchase then return false end
             local found,pkg=pcall(H.fixedShopPackage,"Gold",1,"TicketShop")
             if not found then state.Quest="Gold Egg shop option unavailable; waiting";return false end
@@ -444,7 +469,11 @@ return function(H)
             end
         end
         if H.Config.AutoQuestAssist then
-            for _,a in ipairs(quests)do if a.mode~="own" and assistQuest(a,s)then return true end end
+            -- Basic Egg acquisition is deliberately the final quest action:
+            -- gear/amulet priorities above retain their Honey before it buys.
+            for _,a in ipairs(quests)do
+                if(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end
+            end
         end
         return false
     end

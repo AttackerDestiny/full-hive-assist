@@ -2,12 +2,12 @@
 local P={rules={
  ["Hive Minded Bias"]={MoonCharm="feed",Stinger="active",Enzymes="active",Oil="active"},
  ["Nature's Lessons"]={MagicBean="field"},["Beans Becoming"]={MagicBean="field"},
- ["Forcefully Friendly"]={FieldDice="active"},["A Breath Of Blue"]={BlueExtract="active",FieldDice="active"},
+ ["Forcefully Friendly"]={FieldDice="active"},["A Breath Of Blue"]={BlueExtract="active",FieldDice="active",Basic="own"},
  ["Beeternity"]={RedExtract="active",Coconut="coconut"},
  ["The Ways Of The Winds / The Wind And Its Ways"]={CloudVial="field",Gold="own"},
  ["Do You Bee-lieve In Magic?"]={["Moon Amulet Generator"]="toy",["Sprout Summoner"]="toy",Honeystorm="toy"}
 }}
-local caps={MoonCharm=44,Stinger=4,Enzymes=1,Oil=1,MagicBean=1,FieldDice=10,CloudVial=3,Gold=1,RedExtract=5,BlueExtract=5,Coconut=20,
+local caps={MoonCharm=44,Stinger=4,Enzymes=1,Oil=1,MagicBean=1,FieldDice=10,CloudVial=3,Gold=1,Basic=1,RedExtract=5,BlueExtract=5,Coconut=20,
  ["Moon Amulet Generator"]=1,["Sprout Summoner"]=1,Honeystorm=1}
 P.hiveRules={
  ["Star Journey 1"]={species="Ninja",tag="Haste",goal=2500},

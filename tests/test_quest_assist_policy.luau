@@ -19,6 +19,11 @@ return function(P)
  check(#P.actions(q("Beeternity","RedExtract","Donate To Wind Shrine",0,5))==0,"Donation is not potion use")
  a=P.actions(q("The Ways Of The Winds / The Wind And Its Ways","Gold","Donate To Wind Shrine",0,1))
  check(a[1].mode=="own","Gold objective only acquires egg, does not donate")
+ a=P.actions(q("A Breath Of Blue","Basic","Donate To Wind Shrine",0,1))
+ check(#a==1 and a[1].mode=="own"and a[1].remaining==1,"A Breath Of Blue acquires one Basic Egg for the Wind Shrine")
+ check(#P.actions(q("A Breath Of Blue","Basic","Donate To Wind Shrine",1,1))==0,"Completed Basic Egg donation objective makes no further purchase")
+ check(#P.actions(q("A Breath Of Blue","Basic","Donate To Wind Shrine",0,1,false))==0,"Inactive Basic Egg donation quest cannot purchase")
+ check(#P.actions(q("Unlisted Quest","Basic","Donate To Wind Shrine",0,1))==0,"Basic Egg donation is limited to the requested quest")
  a=P.actions(q("Beeternity",nil,"Catch Falling Coconuts",7,20));check(a[1].mode=="coconut"and a[1].remaining==13,"Coconut catch progress remains actual counter")
  for name,rules in pairs(P.rules)do for item,mode in pairs(rules)do
   local typ=mode=="toy"and"Use Toy"or mode=="own"and"Donate To Wind Shrine"or mode=="coconut"and"Catch Falling Coconuts"or"Use Items"

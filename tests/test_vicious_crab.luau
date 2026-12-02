@@ -95,5 +95,94 @@ return function(Q,createSwitch,source)
     check(ok and acted and fed==1 and finished==1 and switched==0,"Exact owned full deficit sends one feed only")
     ok,acted,fed,switched=fixture("ready")
     check(ok and not acted and fed==0 and switched==1,"Existing level 12 enables Atlas only")
+    -- Exercise the real quest-assist Basic Egg purchase branch with a receipt.
+    check(source:find('if(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end',1,true)~=nil,
+        "Background dispatcher runs the Basic Egg own objective after higher-priority work")
+    local ownSegment=assert(source:match("(    local function assistQuest%(a,s%).-)\n    function R.inspect"))
+    local ownFactory=assert(loadstring("return function(H,Q,env,report,player,pending,matchingQuest,finish) local state={};local function generate()error('unexpected generator')end;local activeNames={};local Actives={};local A={};local function onField()return true end;local function event()error('unexpected active item')end;"..ownSegment.." return assistQuest,state end"))()
+    local function basicPurchase(mode)
+        local env={};local stats={Honey=20000000,Eggs={Basic=mode=="owned"and 1 or 0}}
+        local calls,moves,finished=0,0,0;local active=true;local package={Category="Eggs",Type="Basic",Amount=1}
+        local H={env=env,Report={},Config={DryRun=false,AutoPurchase=mode~="disabled",HoneyReserve=0},
+            fixedShopPackage=function(item,amount,shop)
+                if mode=="option"then error("No verified option")end
+                check(item=="Basic"and amount==1 and shop=="EggDispenser","Only one Basic Egg from EggDispenser is allowed")
+                return package
+            end,
+            Packages={GetCost=function()return{Category="Honey",Amount=10000000}end,
+                CanPurchase=function()return true end,CanGive=function()return true end},
+            Funds={check=function()return mode~="funds"end},honeyReserve=function()return 0 end,
+            move=function()moves+=1;if mode=="quest-changed"then active=false end end,
+            shopFloor=function(name)check(name=="EggDispenser","Use Basic Egg dispenser");return "egg-floor"end,
+            near=function()end,refresh=function()return stats end,release=function()end,assertAtlasPaused=function()end,
+            Events={ItemPackageEvent="ItemPackageEvent"},
+            invoke=function(remote,verb,pkg)
+                calls+=1;check(remote=="ItemPackageEvent"and verb=="Purchase"and pkg==package,"Use the verified package purchase remote")
+                env.FullHiveUncertain={Kind="quest-buy-basic-egg"}
+                if mode=="uncertain"then return false end
+                stats.Eggs.Basic+=1;return true
+            end}
+        local function matching(fresh,a)return active and a.quest=="A Breath Of Blue"and a.item=="Basic"
+            and (fresh.Eggs.Basic or 0)==0 end
+        local function finish(receipt,fresh)
+            check(receipt==env.FullHiveUncertain and fresh.Eggs.Basic==1,"Verify owned Basic Egg receipt")
+            env.FullHiveUncertain=nil;finished+=1
+        end
+        local assist,state=ownFactory(H,{},env,{}, {},function()return false end,matching,finish)
+        local ok,acted=pcall(assist,{quest="A Breath Of Blue",item="Basic",mode="own",remaining=1},stats)
+        return ok,acted,calls,moves,finished,env,stats,state
+    end
+    local ok,acted,calls,moves,finished,ownEnv,ownStats,ownState=basicPurchase("success")
+    check(ok and acted and calls==1 and moves==1 and finished==1 and ownStats.Eggs.Basic==1
+        and ownState.Quest=="A Breath Of Blue: Basic Egg ready for donation","Purchase and verify exactly one quest Basic Egg")
+    for _,mode in ipairs({"disabled","funds","owned","quest-changed","option"})do
+        ok,acted,calls,moves,finished,ownEnv,ownStats=basicPurchase(mode)
+        check(ok and not acted and calls==0 and finished==0,"Do not buy without quest, funds, AutoPurchase, or an exact shop option: "..mode)
+    end
+    ok,acted,calls,moves,finished,ownEnv=basicPurchase("uncertain")
+    check(not ok and calls==1 and finished==0 and ownEnv.FullHiveUncertain,"Uncertain Basic Egg purchase preserves receipt and cannot retry")
+    local ownSegment=assert(source:match("(    local function assistQuest%(a,s%).-)\n    function R.inspect"))
+    local ownFactory=assert(loadstring("return function(H,Q,env,report,player,pending,matchingQuest,finish) local state={};local function generate()error('unexpected generator')end;local activeNames={};local Actives={};local A={};local function onField()return true end;local function event()error('unexpected active item')end;"..ownSegment.." return assistQuest,state end"))()
+    local function basicPurchase(mode)
+        local env={};local stats={Honey=20000000,Eggs={Basic=mode=="owned"and 1 or 0}}
+        local calls,moves,finished=0,0,0;local active=true;local package={Category="Eggs",Type="Basic",Amount=1}
+        local H={env=env,Report={},Config={DryRun=false,AutoPurchase=mode~="disabled",HoneyReserve=0},
+            fixedShopPackage=function(item,amount,shop)
+                if mode=="option"then error("No verified option")end
+                check(item=="Basic"and amount==1 and shop=="EggDispenser","Only one Basic Egg from EggDispenser is allowed")
+                return package
+            end,
+            Packages={GetCost=function()return{Category="Honey",Amount=10000000}end,
+                CanPurchase=function()return true end,CanGive=function()return true end},
+            Funds={check=function()return mode~="funds"end},honeyReserve=function()return 0 end,
+            move=function()moves+=1;if mode=="quest-changed"then active=false end end,
+            shopFloor=function(name)check(name=="EggDispenser","Use Basic Egg dispenser");return "egg-floor"end,
+            near=function()end,refresh=function()return stats end,release=function()end,assertAtlasPaused=function()end,
+            Events={ItemPackageEvent="ItemPackageEvent"},
+            invoke=function(remote,verb,pkg)
+                calls+=1;check(remote=="ItemPackageEvent"and verb=="Purchase"and pkg==package,"Use the verified package purchase remote")
+                env.FullHiveUncertain={Kind="quest-buy-basic-egg"}
+                if mode=="uncertain"then return false end
+                stats.Eggs.Basic+=1;return true
+            end}
+        local function matching(fresh,a)return active and a.quest=="A Breath Of Blue"and a.item=="Basic"
+            and (fresh.Eggs.Basic or 0)==0 end
+        local function finish(receipt,fresh)
+            check(receipt==env.FullHiveUncertain and fresh.Eggs.Basic==1,"Verify owned Basic Egg receipt")
+            env.FullHiveUncertain=nil;finished+=1
+        end
+        local assist,state=ownFactory(H,{},env,{}, {},function()return false end,matching,finish)
+        local ok,acted=pcall(assist,{quest="A Breath Of Blue",item="Basic",mode="own",remaining=1},stats)
+        return ok,acted,calls,moves,finished,env,stats,state
+    end
+    local ok,acted,calls,moves,finished,ownEnv,ownStats,ownState=basicPurchase("success")
+    check(ok and acted and calls==1 and moves==1 and finished==1 and ownStats.Eggs.Basic==1
+        and ownState.Quest=="A Breath Of Blue: Basic Egg ready for donation","Purchase and verify exactly one quest Basic Egg")
+    for _,mode in ipairs({"disabled","funds","owned","quest-changed","option"})do
+        ok,acted,calls,moves,finished,ownEnv,ownStats=basicPurchase(mode)
+        check(ok and not acted and calls==0 and finished==0,"Do not buy without quest, funds, AutoPurchase, or an exact shop option: "..mode)
+    end
+    ok,acted,calls,moves,finished,ownEnv=basicPurchase("uncertain")
+    check(not ok and calls==1 and finished==0 and ownEnv.FullHiveUncertain,"Uncertain Basic Egg purchase preserves receipt and cannot retry")
     return {passed=passed}
 end
