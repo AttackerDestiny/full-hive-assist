@@ -16,6 +16,23 @@ return function(P,T)
     check(P.stage(ctx(49,2))=="blue","49 stays blue")
     check(P.stage(ctx(50,2))=="final","50 final")
     do
+        local bees=hive({{"Spicy",1,false},{"Spicy",1,true},{"Brave",1,false}})
+        local q=P.plan(bees,T,ctx(43,0))
+        local kept,eligible,keptGifted=0,0,false
+        for _,c in ipairs(bees)do if c.bee.Type=="Spicy"then
+            if q.keep[P.key(c)]then kept+=1;keptGifted=keptGifted or P.gifted(c)
+            else eligible+=1;check(not q.protected[P.key(c)],"Mid-stage extra Spicy is not protected")end
+        end end
+        check(kept==1 and eligible==1 and keptGifted,
+            "Mid stage keeps exactly one Spicy and prefers its gifted copy")
+        local zero=P.plan(hive({{"Brave",1,false}}),T,ctx(43,0));local needsSpicy=false
+        for _,n in ipairs(zero.needs)do if n.name=="Spicy"and n.amount==1 then needsSpicy=true end end
+        check(needsSpicy,"Mid stage requests one Spicy when none is owned")
+        local late=P.plan(bees,T,ctx(44,0));local lateProtected=0
+        for _,c in ipairs(bees)do if c.bee.Type=="Spicy"and late.protected[P.key(c)]then lateProtected+=1 end end
+        check(lateProtected==2,"The Spicy quota is limited to Mid stage; later legacy Mythic protection remains")
+    end
+    do
         local history={earned=2,usageKnown=true,used=0}
         check(P.legendaryRoute(history,2)=="eggs" and P.legendaryRoute(history,1)=="waiting","Full route needs both eggs initially")
         history.used=1
@@ -131,8 +148,9 @@ return function(P,T)
         local plan=P.plan(h,T,ctx(slots,2))
         for _,c in ipairs(h) do
             if T[c.bee.Type].Rarity=="Event" or T[c.bee.Type].Rarity=="Mythic" then
-                check((c.bee.Type=="Fuzzy" and not P.gifted(c)) or plan.protected[P.key(c)],"Protected bee released outside explicit Fuzzy cap: "..c.bee.Type)
-                check((c.bee.Type=="Fuzzy" and not P.gifted(c)) or not plan.target or P.key(c)~=P.key(plan.target),"Protected bee targeted outside explicit Fuzzy cap")
+                local midSpicy=c.bee.Type=="Spicy"and slots>=40 and slots<44
+                check((c.bee.Type=="Fuzzy" and not P.gifted(c)) or midSpicy or plan.protected[P.key(c)],"Protected bee released outside explicit Mythic exceptions: "..c.bee.Type)
+                check((c.bee.Type=="Fuzzy" and not P.gifted(c)) or midSpicy or not plan.target or P.key(c)~=P.key(plan.target),"Protected bee targeted outside explicit Mythic exceptions")
             end
         end
     end
@@ -172,12 +190,12 @@ return function(P,T)
     h=hive({{"Baby",4},{"Music",2},{"Looker",1,true},{"Commander",1,true},{"Fire",3},{"Bubble",4},{"Frosty",4},{"Ninja",2}})
     p=P.plan(h,T,ctx(35))
     check(p.target and p.target.bee.Type=="Fire","Unique gifted crit failsafes must survive placeholder upgrades")
-    h=hive({{"Baby",4},{"Music",4},{"Shy",3},{"Bubble",4},{"Frosty",4}})
+        h=hive({{"Baby",4},{"Music",4},{"Shy",3},{"Spicy",1},{"Bubble",4},{"Frosty",4}})
     for _,name in ipairs(P.mid) do h[#h+1]=cell(name,true) end
     p=P.plan(h,T,ctx(40))
     check(p.reason=="convert-flexible","Force flexible can convert after fixed gifts")
     check(not P.gifted(p.target),"Conversion targets a normal")
-    h=hive({{"Baby",4},{"Music",4},{"Shy",3},{"Bubble",4,true},{"Frosty",4,true},{"Ninja",2}})
+        h=hive({{"Baby",4},{"Music",4},{"Shy",3},{"Spicy",1},{"Bubble",4,true},{"Frosty",4,true},{"Ninja",2}})
     for _,name in ipairs(P.mid) do h[#h+1]=cell(name,true) end
     h[#h+1]=cell("Basic",false)
     while #h<35 do h[#h+1]=cell("Tabby",false) end
