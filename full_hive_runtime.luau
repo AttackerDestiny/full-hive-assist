@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.154"
+local SCRIPT_VERSION = "1.8.155"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -218,7 +218,11 @@ local function classifyDiamondTokenRejoin(setting,owner,placeId,jobId)
             (reason=="Stop, pause, pending work, or failed cleanup blocked rejoin"
                 or reason:match("^Could not queue Feather resume:")
                 or reason=="Rejoin held until the assist is idle with no pending work")
-        if recoverable then return type(setting.DiamondAfter)=="number"and"resume-restore"or"resume-load"end
+        local privateInstanceRejected=setting.TeleportIssued==true and setting.DeltaRejoinAttempted~=true
+            and reason=="Can't join private instance through specific joins"
+        if recoverable or privateInstanceRejected then
+            return type(setting.DiamondAfter)=="number"and"resume-restore"or"resume-load"
+        end
         return "failed"
     end
     return "none"
@@ -236,7 +240,7 @@ local function resolveDiamondTokenTeleportSetting()
     if action=="resume-load"or action=="resume-restore"then
         env.FullHiveDiamondTokenRejoinPending=nil
         setting.Phase=action=="resume-load"and"load-requested"or"restore-requested"
-        setting.Error=nil;setting.TeleportIssued=nil
+        setting.Error=nil;setting.TeleportIssued=nil;setting.DeltaRejoinAttempted=nil;setting.RejoinVia=nil
         env.FullHiveDiamondTokenHideRestore=setting.RestoreHideTokens==true and action=="resume-load"or nil
         env.FullHiveDiamondTokenRejoinState=setting
         env.FullHiveDiamondTokenRejoinRequest={Phase=setting.Phase,DiamondBefore=setting.DiamondBefore,DiamondAfter=setting.DiamondAfter}
@@ -626,6 +630,45 @@ local function setAtlasNamedToggle(labelText,key,value)
         local observed=rawget(row.Cell,row.Key)
         assert(observed==value,"Atlas toggle did not synchronize: "..labelText)
         return current,observed
+    end)
+end
+local function findDeltaRejoinButtonRaw()
+    if type(getconnections)~="function"then return nil end
+    local matches={}
+    for _,label in ipairs(descendants(uiParent(),"TextLabel"))do
+        if label.Text=="Rejoin"then
+            local row=label.Parent
+            local holder=row and row.Parent
+            local description=holder and holder:FindFirstChild("Desc")
+            local button=row and row:FindFirstChild("Button")
+            if description and description:IsA("TextLabel")and description.Text=="Rejoins your current server"
+                and button and button:IsA("ImageButton")and button.Visible and button.Active and button.Interactable then
+                local ok,connections=pcall(getconnections,button.MouseButton1Click)
+                if ok and type(connections)=="table"then
+                    for _,connection in ipairs(connections)do
+                        if type(connection.Function)=="function"then
+                            matches[#matches+1]={Button=button,Callback=connection.Function}
+                        end
+                    end
+                end
+            end
+        end
+    end
+    assert(#matches<=1,"Ambiguous Delta Rejoin controls")
+    if #matches==1 then return matches[1]end
+end
+local function clickDeltaRejoin(button,callback)
+    return atlasAccess(function()
+        assert(button and button.Parent and button.Visible and button.Active and button.Interactable,
+            "Delta Rejoin control is not active")
+        if type(firesignal)=="function"then
+            local ok,err=pcall(firesignal,button.MouseButton1Click)
+            assert(ok,"Delta Rejoin click failed: "..tostring(err))
+        else
+            local ok,err=pcall(callback)
+            assert(ok,"Delta Rejoin callback failed: "..tostring(err))
+        end
+        return true
     end)
 end
 local function exposeDiamondTokens(s)
@@ -2741,38 +2784,90 @@ assert(loadstring(source))()
                 Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
                 Report.Activity="Rejoin blocked because Feather resume could not be queued"
             else
-                local initialized=false
-                local ok,err=pcall(function()
-                    diamondTokenTeleport.TeleportIssued=true
-                    storeDiamondTokenTeleportSetting(diamondTokenTeleport)
-                    local signal=TeleportService.TeleportInitFailed
-                    if signal then
-                        signal:Connect(function(failedPlayer,_,message,placeId)
-                            if failedPlayer==player and placeId==diamondTokenTeleport.Place then
-                                diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error=tostring(message)
+                local found,deltaControl=pcall(atlasAccess,findDeltaRejoinButtonRaw)
+                if found and deltaControl then
+                    local hideOk,hideRow=pcall(atlasAccess,atlasNamedToggleRaw,"Hide Tokens","tokens")
+                    if not hideOk or rawget(hideRow.Cell,hideRow.Key)~=false then
+                        diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Hide Tokens is not confirmed off before Delta Rejoin"
+                        storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                        Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
+                        Report.Activity="Delta Rejoin blocked until Hide Tokens is verified off"
+                    else
+                        diamondTokenTeleport.RejoinVia="DeltaUI"
+                        diamondTokenTeleport.DeltaRejoinAttempted=true
+                        diamondTokenTeleport.TeleportIssued=true
+                        local stored=storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                        local queue=queue_on_teleport or queueonteleport
+                        if not stored or type(queue)~="function"then
+                            diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Delta Rejoin resume could not be persisted or queued"
+                            storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                            Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
+                            Report.Activity="Delta Rejoin held because Feather resume is unavailable"
+                        else
+                            local queued,queueError=pcall(queue,resumeCode)
+                            if not queued or queueError==false then
+                                diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Could not queue Feather resume: "..tostring(queueError)
                                 storeDiamondTokenTeleportSetting(diamondTokenTeleport)
-                                Report.DiamondTokenRejoinError="Same-server rejoin failed: "..tostring(message)
-                                Report.Activity="Rejoin failed; no other server was selected"
+                                Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
+                                Report.Activity="Delta Rejoin held because Feather resume could not be queued"
+                            else
+                                local clicked,clickError=pcall(clickDeltaRejoin,deltaControl.Button,deltaControl.Callback)
+                                if not clicked then
+                                    diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error=tostring(clickError)
+                                    storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                                    Report.DiamondTokenRejoinError="Delta Rejoin failed: "..tostring(clickError)
+                                    Report.Activity="Delta Rejoin did not start"
+                                else
+                                    Report.DiamondTokenRejoin="Delta Rejoin clicked for the recorded server"
+                                    local reportBefore=Report
+                                    task.delay(45,function()
+                                        local currentReport=env.FullHiveReport or{}
+                                        if game.JobId==diamondTokenTeleport.Job and player and player.Parent and currentReport==reportBefore then
+                                            diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Delta Rejoin did not start within45 seconds"
+                                            storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                                            Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
+                                            Report.Activity="Delta Rejoin did not start; no other server was selected"
+                                        end
+                                    end)
+                                end
+                            end
+                        end
+                    end
+                else
+                    local initialized=false
+                    local ok,err=pcall(function()
+                        diamondTokenTeleport.RejoinVia="TeleportToPlaceInstance"
+                        diamondTokenTeleport.TeleportIssued=true
+                        storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                        local signal=TeleportService.TeleportInitFailed
+                        if signal then
+                            signal:Connect(function(failedPlayer,_,message,placeId)
+                                if failedPlayer==player and placeId==diamondTokenTeleport.Place then
+                                    diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error=tostring(message)
+                                    storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                                    Report.DiamondTokenRejoinError="Same-server rejoin failed: "..tostring(message)
+                                    Report.Activity="Rejoin failed; no other server was selected"
+                                end
+                            end)
+                        end
+                        TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)
+                        initialized=true
+                    end)
+                    if not ok then
+                        diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error=tostring(err)
+                        storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                        Report.DiamondTokenRejoinError="Same-server rejoin failed: "..tostring(err)
+                        Report.Activity="Rejoin failed; no other server was selected"
+                    elseif initialized then
+                        task.delay(45,function()
+                            if game.JobId==diamondTokenTeleport.Job and player and player.Parent then
+                                diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Same-server rejoin did not start within45 seconds"
+                                storeDiamondTokenTeleportSetting(diamondTokenTeleport)
+                                Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
+                                Report.Activity="Rejoin did not start; no other server was selected"
                             end
                         end)
                     end
-                    TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)
-                    initialized=true
-                end)
-                if not ok then
-                    diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error=tostring(err)
-                    storeDiamondTokenTeleportSetting(diamondTokenTeleport)
-                    Report.DiamondTokenRejoinError="Same-server rejoin failed: "..tostring(err)
-                    Report.Activity="Rejoin failed; no other server was selected"
-                elseif initialized then
-                    task.delay(45,function()
-                        if game.JobId==diamondTokenTeleport.Job and player and player.Parent then
-                            diamondTokenTeleport.Phase="failed";diamondTokenTeleport.Error="Same-server rejoin did not start within45 seconds"
-                            storeDiamondTokenTeleportSetting(diamondTokenTeleport)
-                            Report.DiamondTokenRejoinError=diamondTokenTeleport.Error
-                            Report.Activity="Rejoin did not start; no other server was selected"
-                        end
-                    end)
                 end
             end
         end

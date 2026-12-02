@@ -104,6 +104,9 @@ return function(runtime)
     check(classify(rejoin,7,1537690962,"same-job")=="failed","Unknown rejoin failures require attention")
     check(runtime:find('TeleportService:TeleportToPlaceInstance(diamondTokenTeleport.Place,diamondTokenTeleport.Job,player)',1,true)~=nil
         and runtime:find('FullHiveDiamondTokenRejoinPending',1,true)~=nil,"Rejoin targets the verified current job and blocks spends until completion")
+    check(runtime:find('description.Text=="Rejoins your current server"',1,true)~=nil
+        and runtime:find('pcall(firesignal,button.MouseButton1Click)',1,true)~=nil
+        and runtime:find('RejoinVia="DeltaUI"',1,true)~=nil,"Generic Delta control rejoin uses its exact current-server button when present")
     local queuedSource=assert(runtime:match('local resumeCode=%[%=%=%=%=%[(.-)%]%=%=%=%=%]'))
     assert(loadstring(queuedSource))
     check(queuedSource:find('pending.Job~=game.JobId',1,true)~=nil
