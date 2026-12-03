@@ -647,13 +647,6 @@ local function plan(facts,catalog,selectedGear,selectedMaterials)
             jellyCraft=candidate
         end
     end
-    local diamond=(catalog.sources or {}).Diamond
-    if (materials.missingItems.Diamond or 0)>0 and diamond and diamond.kind=="claim-token"
-        and type(diamond.id)=="string" and type(diamond.readyCondition)=="string"
-        and flag(facts.conditions,diamond.readyCondition,false) then
-        base.action={kind="acquire-material",item="Diamond",sourceId=diamond.id,sourceKind=diamond.kind,amount=1}
-        return base
-    end
     -- A complete recipe can be prepared independently of other gear inputs.
     local fundingRecipeJelly=jellyCraft~=nil and facts.craft==false
     if fundingRecipeJelly then base.nextCraft=jellyCraft end
@@ -748,7 +741,7 @@ local function plan(facts,catalog,selectedGear,selectedMaterials)
         local source=(catalog.sources or {})[item]
         if type(source)=="table"
             and type(source.id)=="string" and type(source.readyCondition)=="string"
-            and ((source.kind=="claim-token" and item=="Diamond") or source.kind=="nectar-vial") then
+            and source.kind=="nectar-vial" then
             local ready=flag(facts.conditions,source.readyCondition,false)
             if ready then base.action={kind="acquire-material",item=item,sourceId=source.id,sourceKind=source.kind,amount=1}; return base end
         end

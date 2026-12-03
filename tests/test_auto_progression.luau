@@ -3,18 +3,6 @@
 return function(P,workerSource,BlenderReceipt)
     local passed=0
     local function check(value,message) assert(value,message);passed+=1 end
-    local rejoinStepSource=assert(workerSource:match("(    function R.step%(s%).-)\n    function R.hatchEvent"))
-    local makeRejoinStep=assert(loadstring("return function(H,read,perform) local R={perform=perform};"..rejoinStepSource.." return R.step end"))()
-    do
-        local calls,reads,actions=0,0,0;local env={FullHiveDiamondTokenRejoinRequest={Phase="load-requested",DiamondBefore=4}}
-        local H={env=env,Config={AutoProgression=false},processDiamondTokenRejoinRequest=function()
-            calls+=1;env.FullHiveDiamondTokenRejoinRequest=nil;return true,"rejoin queued"
-        end}
-        local step=makeRejoinStep(H,function()reads+=1;return{}end,function()actions+=1 end)
-        local did,why=step({})
-        check(did and why=="rejoin queued"and calls==1 and reads==0 and actions==0,
-            "Queued Diamond token rejoin is dispatched on the serialized main progression worker")
-    end
     local function copy(t) local r={};for k,v in pairs(t) do r[k]=type(v)=="table" and copy(v) or v end;return r end
     check(table.find(P.stages[6].gear,"Crimson Guard")==table.find(P.stages[6].gear,"Coconut Canister")+1,
         "Crimson Guard follows Coconut Canister directly in the route")
@@ -316,19 +304,6 @@ return function(P,workerSource,BlenderReceipt)
         c.purchases.Diamond.conditions=nil
         c.purchases.Diamond.cost=nil
         check(P.plan(f,c).action.kind=="wait","Unknown Diamond price does not fall back to guessed 400")
-    end
-    do
-        local f=facts();f.inventory.Ticket=400;f.conditions["diamond-token"]=true
-        local c=catalog("Clippers",0,{Diamond=1});c.purchases={Diamond={amount=1,cost={Ticket=400}}}
-        c.sources={Diamond={id="observed-token",kind="claim-token",readyCondition="diamond-token"}}
-        check(P.plan(f,c).action.kind=="acquire-material","A verified available Diamond token precedes buying the same missing egg")
-        c.gear.Clippers.items.BlueExtract=250
-        check(P.plan(f,c).action.kind=="acquire-material","Other missing ingredients do not block the verified Diamond token")
-        c.gear.Clippers.items.BlueExtract=nil
-        f.conditions["diamond-token"]=false
-        check(P.plan(f,c).action.kind=="purchase-material","An unavailable token leaves the verified purchase route eligible")
-        f.conditions["diamond-token"]=true;f.inventory.Diamond=1
-        check(P.plan(f,c).action.kind=="buy-gear","No extra token trip after the gear's egg requirement is met")
     end
     do
         local f=facts();f.inventory.Glitter=1;f.inventory.MoonCharm=25

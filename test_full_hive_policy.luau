@@ -128,7 +128,7 @@ return function(P,T)
     do
         local amount,pack=P.refill(46)
         check(amount==10000 and pack==10000,"46-slot threshold and refill are10000")
-        for _,case in ipairs({{45,10000},{47,200000},{48,400000},{49,400000},{50,500000}})do
+        for _,case in ipairs({{45,10000},{47,200000},{48,40000},{49,40000},{50,500000}})do
             check(P.refill(case[1])==case[2],"Other stage thresholds retained at "..case[1])
         end
     end

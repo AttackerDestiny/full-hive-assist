@@ -54,7 +54,7 @@ return function(runtime,Policy,Types)
         s.Honey+=Policy.jellyCost(75,100)
         check(refill() and #purchases>0,"Refill may use the exact surplus above gear funds")
     end
-    for _,target in ipairs({100,200,600,1000,2000,4000,10000,100000,200000,400000,500000}) do
+    for _,target in ipairs({100,200,600,1000,2000,4000,10000,40000,100000,200000,400000,500000}) do
         for _,inventory in ipairs({0,1,target-1,target,target+1}) do
             local env,_,s,ready=fixture(target,inventory)
             check(ready(s)==(inventory>=target),'Fresh batch needs at least '..target..', got '..inventory)
