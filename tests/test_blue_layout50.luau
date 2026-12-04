@@ -124,5 +124,11 @@ return function(P,T,runtime,G,M,Q,background)
             if capacity>=45 then check(report.QuestHiveRetirements.Evidence.Shy.reason=='stage-force-reduction',"Stage override is not fabricated quest-completion evidence")end
         end
     end
+    check(P.mythicRollMode({mode="gifted",needs={{name="Tadpole"}}},40000)=="mythic","40k blue Mythic acquisition uses Until Mythic")
+    check(P.mythicRollMode({mode="off",discoveryMythic="Spicy"},40000)=="mythic","40k borrowed Mythic acquisition uses Until Mythic")
+    check(P.mythicRollMode({mode="off"},40000,{DiscoveryMythic="Buoyant"})=="mythic","40k original-species restoration uses Until Mythic")
+    check(P.mythicRollMode({mode="gifted",needs={{name="Diamond",gifted=true},{name="Tadpole"}}},40000)=="gifted","Gifted Legendary work remains Until Gifted")
+    check(P.mythicRollMode({mode="off",discoveryMythic="Spicy"},10000)=="off","Non40k discovery retains single-roll setting")
+    check(P.mythicRollMode({mode="mythic"},500000,{DiscoveryMythic="Tadpole"})=="off","Leaving40k clears inherited Mythic discovery mode")
     return {passed=passed}
 end

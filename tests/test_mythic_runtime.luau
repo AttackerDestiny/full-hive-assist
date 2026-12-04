@@ -68,6 +68,11 @@ return function(runtime,M)
     mode("gifted");check(changes==1,"Repeated gifted rolls skip redundant synchronization")
     s.Settings.RollToMythic=true;mode("gifted");check(changes==2 and not s.Settings.RollToMythic,"Unexpected flags require synchronization")
     s.Settings=nil;mode("off");check(changes==3,"Unknown settings never skip synchronization")
+    mode("mythic");check(s.Settings.RollToMythic and not s.Settings.RollToGifted and not s.Settings.RollToLegendary and not s.Settings.RollToMutation,"Until Mythic enables only the Mythic game setting")
+    local previous=changes;mode("mythic");check(changes==previous,"Stable Until Mythic setting avoids repeated writes")
+    local finite={Eggs={RoyalJelly=10},Settings={RollToMythic=true}}
+    local budgetMode=makeMode({Get=function()return finite end},{MaxRoyalJellies=5},{RoyalJellyUsed=0},function(v)finite.Settings=v end)
+    budgetMode("mythic");check(not finite.Settings.RollToMythic,"Finite spend budget disables server Until Mythic")
     local lease={Owner=1,Job="job",Hive="hive",x=1,y=1,Original="Tadpole",Mythic="Spicy",Phase="acquire"}
     local H={M=M,lease=lease,env={FullHiveDiscoveryLease=lease},Report={Progression={DiscoveryPreparation=true}},cells={{x=1,y=1,bee={Type="Spicy",Traits={"Gifted"}}}}}
     local step=factory(H)

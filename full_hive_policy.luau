@@ -26,6 +26,18 @@ end
 local starterBasicReason="Replacing normal Basic Bee"
 function P.gifted(c) return c.bee and table.find(c.bee.Traits or {}, "Gifted") ~= nil end
 function P.key(c) return c.x .. "," .. c.y end
+function P.mythicRollMode(plan,refill,task)
+    if refill~=40000 then
+        if plan.mode=="mythic"then return (task and task.DiscoveryMythic or plan.discoveryMythic)and "off"or "gifted"end
+        return plan.mode
+    end
+    local mythics={Spicy=true,Vector=true,Precise=true,Tadpole=true,Buoyant=true,Fuzzy=true}
+    local goal=task and task.DiscoveryMythic or plan.discoveryMythic
+    local goals=task and task.Goals or plan.needs
+    goal=goal or goals and goals[1]and (goals[1].name)
+    if goal and mythics[goal] then return "mythic"end
+    return plan.mode
+end
 function P.count(cells, name, giftedOnly)
     local n = 0
     for _, c in ipairs(cells) do

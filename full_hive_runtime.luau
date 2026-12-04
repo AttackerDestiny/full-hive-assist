@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.178"
+local SCRIPT_VERSION = "1.8.179"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -905,7 +905,7 @@ local function mode(name)
     if name~="off" and (Cache:Get().Eggs.RoyalJelly or 0)>Config.MaxRoyalJellies-Report.RoyalJellyUsed then
         name="off" -- A finite per-run budget cannot be delegated to an unbounded server auto-roll.
     end
-    local desired={RollToGifted=name=="gifted",RollToLegendary=name=="legendary",RollToMythic=false,RollToMutation=false}
+    local desired={RollToGifted=name=="gifted",RollToLegendary=name=="legendary",RollToMythic=name=="mythic",RollToMutation=false}
     local current=Cache:Get().Settings
     local matches=type(current)=="table"
     for key,value in pairs(desired) do if not current or (current[key]==true)~=value then matches=false end end
@@ -1131,6 +1131,8 @@ local function plan(s)
         p.mode="off"
         Report.RefillAmount=1;Report.RefillMode="single-jelly"
     end
+    p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
+    if rollTask then rollTask.Mode=p.mode end
     Report.JellyGoal={Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
         MissingFailsafes=Report.StarJellyMissing,FailsafeGoalsActive=p.failsafeGoalsActive,ForceQuotasReady=p.forceQuotasReady,LegendaryHunt=p.legendaryHunt}
@@ -1461,15 +1463,17 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             or settings.RollToMythic or settings.RollToMutation) then
             mode("off");return false
         end
+        if Report.RollMode=="mythic"and p.mode~="mythic"then mode(p.mode);return false end
         -- Recheck fresh inventory after movement: an incidental gift can make
         -- a previously bounded bulk roll exceed the remaining test budget.
         if before>Config.MaxRoyalJellies-Report.RoyalJellyUsed
-            and (settings.RollToGifted or settings.RollToLegendary) then
+            and (settings.RollToGifted or settings.RollToLegendary or settings.RollToMythic) then
             mode("off"); return false -- No request sent; retry with fresh planning.
         end
         assert((settings.RollToGifted==true)==(Report.RollMode=="gifted")
             and (settings.RollToLegendary==true)==(Report.RollMode=="legendary")
-            and not settings.RollToMythic and not settings.RollToMutation,"Roll settings changed before spending")
+            and (settings.RollToMythic==true)==(Report.RollMode=="mythic")
+            and not settings.RollToMutation,"Roll settings changed before spending")
     end
     near(hiveFloor())
     -- A newly rolled surplus normal Fuzzy may sort before the retained copy.
@@ -1923,6 +1927,7 @@ local function mythicDiscoveryStep(s,p)
         -- Ordinary admission, spending and keep rules own these single rolls.
         p.target=target;p.reason="ssa-mythic-acquire";p.mode="off";p.complete=false
         p.discoveryMythic=action.name
+        p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
         ensureRollTask(p)
         return false
     end
