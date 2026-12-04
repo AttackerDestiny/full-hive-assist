@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.177"
+local SCRIPT_VERSION = "1.8.178"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -193,6 +193,7 @@ local leased, previousAtlas, previousSettings, cleanupMove = false, nil, nil, ni
 local legendaryChoice = math.random()
 local basicLock = env.FullHiveBasicLock
 local rollTask = env.FullHiveRollTask
+local discoveryLease = env.FullHiveDiscoveryLease
 -- Drop an old, unowned continuation batch when upgrading from use-all mode.
 if env.FullHiveJellyBatch and not env.FullHiveJellyBatch.Recovery and not rollTask and not basicLock then
     env.FullHiveJellyBatch=nil
@@ -1039,6 +1040,15 @@ local function plan(s)
         ctx.collectorFallback=false
         p=Policy.plan(cells,Types,ctx)
     end
+    local h=hive()
+    local validLease=discoveryLease and discoveryLease.Owner==player.UserId and discoveryLease.Job==game.JobId
+        and discoveryLease.Hive==(h and h.Name)
+    if discoveryLease and not validLease then
+        p.target=nil;p.rollBlocked=true;p.complete=false
+    elseif validLease then
+        MythicDiscovery.applyLease(p,cells,discoveryLease,MythicDiscovery.discovered(s,Types))
+        ctx.collectorFallback=false
+    end
     if not Config.DryRun then env.FullHiveCollectorFallback=p.collectorFallback or nil end
     if rollTask then
         local current
@@ -1507,6 +1517,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     end
     if Report.LastResult.Gifted and (b.Type=="Bubble" or b.Type=="Frosty") then nextFlexible=b.Type end
     if env then env.FullHiveUncertain=nil end -- Response/delta/hive protection verified.
+    if discoveryLease and cell.x==discoveryLease.x and cell.y==discoveryLease.y then discoveryLease.Rolled=true end
     if item=="RoyalJelly" then
         local remainingDelay=Policy.rollWait(requestStarted,os.clock(),Config.RollDelay)
         Report.RollTiming={Elapsed=os.clock()-requestStarted,ExtraWait=remainingDelay,MinimumInterval=math.max(0.3,Config.RollDelay)}
@@ -1854,12 +1865,39 @@ end
 local function discoverySnapshot(s)
     local cells=scan(s)
     local decision=progression and progression.inspect(s) or {}
+    decision.discoveryLease=discoveryLease
     if Config.Layout50 and select(2,scan(s))>=46 and starEggUses(s)>=2 then
         decision.layoutEvents={Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=Policy.count(cells,"Bear")>0}
     end
     return MythicDiscovery.plan(s,cells,Types,decision),cells,decision
 end
 local function mythicDiscoveryStep(s,p)
+    if discoveryLease then
+        local h=hive()
+        if discoveryLease.Owner~=player.UserId or discoveryLease.Job~=game.JobId or discoveryLease.Hive~=(h and h.Name)then
+            return true,"Temporary Mythic slot belongs to another hive/session; reconciliation required"
+        end
+        if p.discoveryBlocked then return true,p.discoveryBlocked end
+        local seen=MythicDiscovery.discovered(s,Types)
+        if discoveryLease.Phase=="acquire"and seen and seen[discoveryLease.Mythic]then
+            if rollTask then return true,"Finishing the active Mythic request before restoration"end
+            discoveryLease.Phase="restore";discoveryLease.Rolled=false
+            return true
+        end
+        if discoveryLease.Phase=="restore"then
+            local cells=scan(s)
+            local c=find(cells,discoveryLease)
+            if c and c.bee.Type==discoveryLease.Original and not rollTask then
+                assert(not env.FullHivePending and not env.FullHiveUncertain and not env.AutoHivePendingRequest and not env.AutoHiveUncertain,"Unresolved request before Mythic restoration completion")
+                Report.LastMythicRestoration={X=c.x,Y=c.y,Type=c.bee.Type,Mythic=discoveryLease.Mythic,At=os.time()}
+                discoveryLease=nil;env.FullHiveDiscoveryLease=nil
+                return true
+            end
+            Report.MythicDiscovery={Action="restore",Type=discoveryLease.Original,X=discoveryLease.x,Y=discoveryLease.y}
+            if not rollTask and p.target then ensureRollTask(p)end
+            return false
+        end
+    end
     if not Report.Progression or not Report.Progression.DiscoveryPreparation then return false end
     local action,cells,decision=discoverySnapshot(s)
     Report.MythicDiscovery={Action=action.kind,Reason=action.reason,Type=action.name,Item=action.item,
@@ -1872,7 +1910,15 @@ local function mythicDiscoveryStep(s,p)
     if action.kind=="complete" then return false end
     if action.kind=="acquire" then
         if rollTask then return false end
-        local target=p.candidates[1]
+        local target=discoveryLease and find(cells,discoveryLease)or MythicDiscovery.borrow(cells)
+        if target and not discoveryLease then
+            assert(not env.FullHivePending and not env.FullHiveUncertain and not env.AutoHivePendingRequest and not env.AutoHiveUncertain,"Unresolved request before borrowing Mythic cell")
+            local h=assert(hive(),"Hive unavailable")
+            discoveryLease={Owner=player.UserId,Job=game.JobId,Hive=h.Name,x=target.x,y=target.y,
+                Original=target.bee.Type,Birth=target.bee.Birth,Mythic=action.name,Phase="acquire",Rolled=false}
+            env.FullHiveDiscoveryLease=discoveryLease
+            return true
+        end
         if not target then return false end
         -- Ordinary admission, spending and keep rules own these single rolls.
         p.target=target;p.reason="ssa-mythic-acquire";p.mode="off";p.complete=false

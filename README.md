@@ -1,5 +1,7 @@
 # Feather — project and GPT handoff
 
+December 4 / v1.8.178: after the existing gifted Mythic discovery prerequisites and combined material preparation are complete, a missing normal Mythic may borrow one randomly selected **ungifted Tadpole or Buoyant**. `FullHiveDiscoveryLease` remembers its account, server, hive, coordinate, original species and discovery target. Acquisition uses the existing Royal Jelly admission/refill and single-roll settings. The same cell is fed using existing fruit/Star Treat rules. Fresh gifted discovery confirmation permits restoration to its original species before another borrowed-cell discovery. Gifted blue Mythics are never selected for borrowing; incidental force keeps block spending safely. Foreign-session leases require reconciliation and never silently move to another coordinate. Ordinary request receipts, human pause and native script-restart handoff remain authoritative.
+
 Feather is a Luau Roblox executor application that coordinates Bee Swarm Simulator hive progression, gear, crafting, quests and amulets with Atlas farming. This is an existing working project; continue its implementation rather than replacing it with a new script.
 
 Repository: https://github.com/AttackerDestiny/full-hive-assist (branch `main`). Bee Swarm Simulator place: `1537690962`.

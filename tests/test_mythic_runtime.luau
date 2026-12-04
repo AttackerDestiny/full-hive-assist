@@ -2,7 +2,7 @@ return function(runtime,M)
     local source=assert(runtime:match("(local function mythicDiscoveryStep%(s,p%).-)\nlocal function starReady"))
     local factory=assert(loadstring("return function(H)\n"..
         "local Report,env,Config,Events,MythicDiscovery=H.Report,H.env,H.Config,{},H.M\n"..
-        "local rollTask,basicLock;local discoverySnapshot=H.snapshot;local acquire,move,near,release=H.acquire,H.move,H.near,H.release\n"..
+        "local rollTask,basicLock;local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return {Name='hive'}end;local function scan()return H.cells end;local function find(cells,k)for _,c in ipairs(cells)do if c.x==k.x and c.y==k.y then return c end end end;local Types={Spicy={ID=1}};local discoverySnapshot=H.snapshot;local acquire,move,near,release=H.acquire,H.move,H.near,H.release\n"..
         "local refresh,invokeRequest=H.refresh,H.invoke;local mode=function(name)assert(name=='off')end\n"..
         "local function hiveFloor()return {}end;local function assertAtlasPaused()assert(H.leased)end\n"..
         "local buy,fixedShopPackage,Packages,Reqs,hiveHoneyReserve=H.buy,H.package,H.Packages,H.Reqs,H.reserve\n"..
@@ -14,7 +14,7 @@ return function(runtime,M)
     for _,scenario in ipairs({"feed","early-gift","reject","changed-decision","tickets","overshoot","treat","unaffordable","acquire"})do
         local H={M=M,Report={Actions=0,Progression={DiscoveryPreparation=true}},env={},Config={AutoPurchase=true,MaxActions=100},calls=0}
         local cell={x=1,y=1,bee={Type="Fuzzy",Traits={},Birth=9}}
-        if scenario=="acquire"then cell.bee.Type="Brave"end
+        if scenario=="acquire"then cell.bee.Type="Tadpole"end
         local s={Honey=1000,UnlockedCells=44,Eggs={Pineapple=2500,Ticket=750},Honeycomb={x1={y1=cell.bee}}}
         local action={kind="feed",name="Fuzzy",item="Pineapple",amount=2000,x=1,y=1}
         if scenario=="tickets" or scenario=="overshoot" or scenario=="treat" or scenario=="unaffordable"then action={kind="fund-star-treat",name="Fuzzy"}end
@@ -55,7 +55,7 @@ return function(runtime,M)
             check(H.Report.LastMythicFeed.Consumed==(scenario=="early-gift"and 5 or 2000),"Actual server consumption recorded")
         elseif scenario=="changed-decision"then check(ok and not did and H.calls==0 and not H.leased,"Changed resource decision aborts unsent feed")
         elseif scenario=="unaffordable"then check(ok and did and not H.bought,"Unaffordable500 pack waits")
-        elseif scenario=="acquire"then check(ok and not did and p.mode=="off"and H.task.DiscoveryMythic=="Spicy"and not p.complete,"Acquisition hands safe coordinate to existing single-roll task")
+        elseif scenario=="acquire"then check(ok and did and H.env.FullHiveDiscoveryLease.Original=="Tadpole"and H.env.FullHiveDiscoveryLease.Mythic=="Spicy"and H.calls==0,"Acquisition durably borrows an ungifted collector before spending")
         else check(ok and did and H.bought,"Funded fallback purchase completes")end
     end
     local modeSource=assert(runtime:match("(local function mode%(name%).-)\nlocal function restoreSettingsDirect"))
@@ -68,5 +68,14 @@ return function(runtime,M)
     mode("gifted");check(changes==1,"Repeated gifted rolls skip redundant synchronization")
     s.Settings.RollToMythic=true;mode("gifted");check(changes==2 and not s.Settings.RollToMythic,"Unexpected flags require synchronization")
     s.Settings=nil;mode("off");check(changes==3,"Unknown settings never skip synchronization")
+    local lease={Owner=1,Job="job",Hive="hive",x=1,y=1,Original="Tadpole",Mythic="Spicy",Phase="acquire"}
+    local H={M=M,lease=lease,env={FullHiveDiscoveryLease=lease},Report={Progression={DiscoveryPreparation=true}},cells={{x=1,y=1,bee={Type="Spicy",Traits={"Gifted"}}}}}
+    local step=factory(H)
+    check(step({DiscGiftTypes={1}},{})==true and lease.Phase=="restore","Fresh confirmed gifted discovery transitions to restoration without a spend")
+    H.cells[1].bee={Type="Tadpole",Traits={}}
+    check(step({DiscGiftTypes={1}},{})==true and H.env.FullHiveDiscoveryLease==nil and H.Report.LastMythicRestoration.Type=="Tadpole","Original species receipt closes lease before another discovery")
+    local wrong={M=M,lease={Owner=2},Report={},env={}}
+    local did,why=factory(wrong)({}, {})
+    check(did and why:find("another hive/session",1,true),"Foreign lease blocks work instead of selecting another coordinate")
     return {passed=passed}
 end

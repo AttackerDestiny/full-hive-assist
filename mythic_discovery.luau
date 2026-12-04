@@ -2,6 +2,37 @@
 local M={}
 M.fruit={Spicy="Strawberry",Vector="SunflowerSeed",Precise="SunflowerSeed",Tadpole="Blueberry",Buoyant="Blueberry",Fuzzy="Pineapple"}
 M.order={"Spicy","Vector","Precise","Tadpole","Buoyant","Fuzzy"}
+function M.borrow(cells,random)
+    local eligible={}
+    for _,c in ipairs(cells)do
+        if (c.bee.Type=="Tadpole"or c.bee.Type=="Buoyant")and not table.find(c.bee.Traits or{},"Gifted")then eligible[#eligible+1]=c end
+    end
+    if #eligible==0 then return nil end
+    return eligible[(random or math.random)(#eligible)]
+end
+-- Release only the borrowed coordinate. Fresh force reservations still win.
+function M.applyLease(p,cells,lease,seen)
+    if not lease then return end
+    local c
+    for _,v in ipairs(cells)do if v.x==lease.x and v.y==lease.y then c=v;break end end
+    p.complete=false;p.discoveryLease=lease;p.target=nil
+    if not c then p.discoveryBlocked="Borrowed Mythic cell is unavailable";return end
+    local gifted=table.find(c.bee.Traits or{},"Gifted")~=nil
+    local goal=lease.Phase=="restore"and lease.Original or lease.Mythic
+    if c.bee.Type==goal then return end
+    local original=lease.Phase=="acquire"and not lease.Rolled and c.bee.Type==lease.Original
+        and not gifted and c.bee.Birth==lease.Birth
+    local giftedTarget=lease.Phase=="restore"and c.bee.Type==lease.Mythic and gifted and seen and seen[lease.Mythic]
+    local blueIntermediate=lease.Rolled and not gifted and (c.bee.Type=="Tadpole"or c.bee.Type=="Buoyant")
+    local k=c.x..","..c.y
+    if (p.keep[k]or p.protected[k])and not original and not giftedTarget and not blueIntermediate then
+        p.discoveryBlocked="Borrowed cell contains a kept bee; waiting safely";return
+    end
+    p.keep[k]=nil;p.protected[k]=nil;p.temporary[k]=nil
+    p.target=c;p.mode="off";p.collectorFallback=false
+    p.reason=lease.Phase=="restore"and "ssa-mythic-restore"or "ssa-mythic-acquire"
+    p.discoveryMythic=goal
+end
 function M.unlocked(history,stats,cells,capacity,child,layout50,giftedHistory)
     if not history or history.earned~=2 or capacity<44 or type(stats.Eggs)~="table" or (stats.Eggs.Star or 0)~=0 then return false end
     if child and child.Phase~="complete" then return false end
@@ -35,7 +66,8 @@ function M.plan(stats,cells,types,decision)
     local seen=M.discovered(stats,types)
     if not seen then return {kind="wait",reason="discovery history unavailable"} end
     local missing,first={}
-    for _,name in ipairs(M.order) do if not seen[name] then
+    local order=decision.discoveryLease and {decision.discoveryLease.Mythic}or M.order
+    for _,name in ipairs(order) do if not seen[name] then
         missing[#missing+1]=name;first=first or name
         for _,c in ipairs(cells) do if c.bee.Type==name and table.find(c.bee.Traits or {},"Gifted") then
             return {kind="wait",reason="waiting for gifted discovery history to synchronize",name=name}

@@ -68,5 +68,29 @@ return function(M)
     s.Honeycomb.x1.y1.Birth=99;check(not M.validateFeed(b,0,true,s.Honeycomb,s),"Same-coordinate replacement cannot validate a feed")
     check(M.eventsGifted({{bee={Type="Cobalt",Traits={}}}},{Cobalt={Rarity="Event"}}),"Excluded Cobalt cannot stall Mythic Star Treat fallback")
     check(not M.eventsGifted({{bee={Type="Tabby",Traits={}}}},{Tabby={Rarity="Event"}}),"Other Events retain first priority for Star Treats")
+    local borrowed={{x=1,y=1,bee={Type="Tadpole",Traits={},Birth=12}},
+        {x=2,y=1,bee={Type="Buoyant",Traits={"Gifted"},Birth=13}},
+        {x=3,y=1,bee={Type="Buoyant",Traits={},Birth=14}}}
+    check(M.borrow(borrowed,function(n)check(n==2,"Only ungifted blue Mythics enter random pool");return 2 end)==borrowed[3],"Random choice may select either species")
+    check(M.borrow({borrowed[2]})==nil,"Never borrow a gifted blue Mythic")
+    local lease={x=1,y=1,Original="Tadpole",Birth=12,Mythic="Spicy",Phase="acquire",Rolled=false}
+    local function lp()return {keep={["1,1"]=true,["2,1"]=true},protected={["1,1"]=true,["2,1"]=true},temporary={},complete=true}end
+    local p=lp();M.applyLease(p,borrowed,lease,{})
+    check(p.target==borrowed[1]and not p.keep["1,1"]and p.protected["2,1"]and p.mode=="off","Release only exact normal borrowed cell")
+    borrowed[1].bee.Traits={"Gifted"};p=lp();M.applyLease(p,borrowed,lease,{})
+    check(p.target==nil and p.discoveryBlocked~=nil,"Gifted initial collector cannot be sacrificed")
+    borrowed[1].bee={Type="Spicy",Traits={"Gifted"},Birth=19};lease.Phase="restore"
+    p=lp();M.applyLease(p,borrowed,lease,{})
+    check(not p.target,"No restoration overwrite without discovery confirmation")
+    p=lp();M.applyLease(p,borrowed,lease,{Spicy=true})
+    check(p.target==borrowed[1]and p.discoveryMythic=="Tadpole"and p.mode=="off","Confirmed discovery restores original species at same cell")
+    borrowed[1].bee={Type="Tadpole",Traits={},Birth=20};p=lp();M.applyLease(p,borrowed,lease,{Spicy=true})
+    check(not p.target and p.keep["1,1"],"Restored collector stays kept")
+    borrowed[1].bee={Type="Baby",Traits={"Gifted"}};p=lp();M.applyLease(p,borrowed,lease,{Spicy=true})
+    check(not p.target and p.discoveryBlocked~=nil,"Incidental force keep blocks further spending")
+    borrowed[1].bee={Type="Buoyant",Traits={}};lease.Rolled=true;p=lp();M.applyLease(p,borrowed,lease,{Spicy=true})
+    check(p.target==borrowed[1]and p.discoveryMythic=="Tadpole","Other normal blue Mythic remains an intermediate while restoring original species")
+    borrowed[1].bee.Traits={"Gifted"};p=lp();M.applyLease(p,borrowed,lease,{Spicy=true})
+    check(not p.target and p.discoveryBlocked~=nil,"Intermediate gifted blue Mythic remains protected")
     return {passed=passed}
 end

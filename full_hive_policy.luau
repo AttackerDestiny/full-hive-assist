@@ -196,6 +196,11 @@ function P.startRollTask(target, cells, plan)
 end
 -- The task belongs to one coordinate. Candidate sorting never ends a task.
 function P.rollTaskDone(task, cell, cells, types, plan)
+    if plan.discoveryLease and task.DiscoveryMythic and cell and cell.bee
+        and P.key(task)==P.key(plan.discoveryLease)then
+        if cell.bee.Type==task.DiscoveryMythic then return true,"discovery-target"end
+        if plan.discoveryBlocked then return false end
+    end
     if plan.layout50 then
         if not cell or not cell.bee then return true,"slot-unavailable"end
         if(plan.keep or{})[P.key(cell)]then
