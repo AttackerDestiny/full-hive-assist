@@ -623,7 +623,7 @@ function P.plan(cells, types, ctx)
     reserve("Baby", babyGoal, false)
     reserve("Music", 4, false)
     if not questRetired.Shy then reserve("Shy",3,false)end
-    if stage=="mid"then reserve("Spicy",1,false);need("Spicy",1,false)end
+    if stage=="mid"then reserve("Spicy",1,false)end
     if post then
         -- The final roll guard requires four OTHER collectors and another
         -- gifted copy before a fixed task may consume a gifted collector.

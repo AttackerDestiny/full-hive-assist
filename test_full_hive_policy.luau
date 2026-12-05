@@ -27,7 +27,7 @@ return function(P,T)
             "Mid stage keeps exactly one Spicy and prefers its gifted copy")
         local zero=P.plan(hive({{"Brave",1,false}}),T,ctx(43,0));local needsSpicy=false
         for _,n in ipairs(zero.needs)do if n.name=="Spicy"and n.amount==1 then needsSpicy=true end end
-        check(needsSpicy,"Mid stage requests one Spicy when none is owned")
+        check(not needsSpicy,"Mid stage keeps an incidental Spicy but never hunts a missing one")
         local late=P.plan(bees,T,ctx(44,0));local lateProtected=0
         for _,c in ipairs(bees)do if c.bee.Type=="Spicy"and late.protected[P.key(c)]then lateProtected+=1 end end
         check(lateProtected==2,"The Spicy quota is limited to Mid stage; later legacy Mythic protection remains")
