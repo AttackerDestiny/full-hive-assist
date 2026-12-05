@@ -1,6 +1,6 @@
 -- Account-scoped preferences only; request receipts and progression are never serialized.
 local S={}
-local booleans={UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true}
+local booleans={UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true}
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end

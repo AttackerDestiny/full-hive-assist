@@ -13,6 +13,10 @@ $wind = Read-Source 'vendor/windui/main.lua'
 $wind = [regex]::Replace($wind,'\A--\[\[.*?\]\]',{param($banner) $banner.Value -replace '(?m)[ \t]+$',''},'Singleline')
 $icons = Read-Source 'vendor/windui/icons.luau'
 $adapter = Read-Source 'feather_wind_ui.luau'
+foreach ($iconMatch in [regex]::Matches($adapter,'\bIcon\s*=\s*"([a-z][a-z0-9-]*)"')) {
+    $iconName=$iconMatch.Groups[1].Value
+    if (-not $icons.Contains('["'+$iconName+'"]')) { throw "Feather UI icon is not bundled: $iconName" }
+}
 $notice = (Read-Source 'vendor/windui/LICENSE')+"`n"+(Read-Source 'vendor/windui/ICONS-LICENSE')
 $bootstrap = @'
 local l="https://raw.githubusercontent.com/Footagesus/Icons/main/Main-v2.lua"

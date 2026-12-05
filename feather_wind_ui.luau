@@ -250,7 +250,7 @@ function UI.mount(parent,overlay,version,callbacks)
         window:DisableTopbarButtons({"Minimize","Close","Fullscreen"})
         local overview=window:Tab({Title="Overview",Icon="activity"})
         local progression=window:Tab({Title="Progression",Icon="hexagon"})
-        local statsTab=window:Tab({Title="Stats",Icon="chart-column"})
+        local statsTab=window:Tab({Title="Stats",Icon="activity"})
         local routeTab,routeSummary,routeRows
         local function showRoute()
             local snapshot=callbacks.routeSnapshot and callbacks.routeSnapshot()
@@ -260,9 +260,9 @@ function UI.mount(parent,overlay,version,callbacks)
             if type(setIdentity)=="function" then setIdentity(8) end
             if not routeTab then
                 routeRows={}
-                routeTab=window:Tab({Title="Route",Icon="route"})
-                routeTab:Button({Title="Back to Stats",Icon="arrow-left",Callback=function()statsTab:Select()end})
-                routeTab:Button({Title="Refresh route",Icon="refresh-cw",Callback=function()showRoute()end})
+                routeTab=window:Tab({Title="Route",Icon="hexagon"})
+                routeTab:Button({Title="Back to Stats",Icon="log-out",Callback=function()statsTab:Select()end})
+                routeTab:Button({Title="Refresh route",Icon="repeat",Callback=function()showRoute()end})
                 routeSummary=routeTab:Paragraph({Title="Progression route",Desc="Waiting for progression data..."})
             end
             if snapshot then
@@ -286,14 +286,14 @@ function UI.mount(parent,overlay,version,callbacks)
             else routeSummary:SetDesc("Waiting for progression data. Use Refresh route once the game has loaded.") end
             routeTab:Select()
         end
-        statsTab:Button({Title="Progression route",Icon="route",Callback=function()
+        statsTab:Button({Title="Progression route",Icon="hexagon",Callback=function()
             if callbacks.viewRoute then callbacks.viewRoute() else showRoute() end
         end})
         local giftedTypes=statsTab:Paragraph({Title="Different Gifted type",Desc="Waiting for discovery data..."})
         local mythicProgress=statsTab:Paragraph({Title="SSA discovery",Desc="Waiting for post-Star preparation"})
         local controls=window:Tab({Title="Controls",Icon="settings"})
         local restarting=false
-        controls:Button({Title="Re-execute script",Icon="refresh-cw",Desc="Reload the latest source after a safe stop. Keeps paused accounts paused.",
+        controls:Button({Title="Re-execute script",Icon="repeat",Desc="Reload the latest source after a safe stop. Keeps paused accounts paused.",
             Callback=function()
                 if restarting then return end
                 restarting=true
@@ -322,6 +322,15 @@ function UI.mount(parent,overlay,version,callbacks)
                 Desc="Farm crafting fruit in the background. Return to Blue Flower below 5 bees, Bamboo at 5–14, Pine Tree from 15.",
                 Value=callbacks.materialFarmEnabled(),Callback=callbacks.setMaterialFarm})
         end
+        local hideTokens,renderingHideTokens
+        if callbacks.setHideTokens then
+            renderingHideTokens=true
+            hideTokens=controls:Toggle({Title="Hide Tokens",Icon="eye",Value=callbacks.hideTokensEnabled(),
+                Desc="Use Atlas token hiding. Previously hidden tokens may need a rejoin to reappear.",
+                Callback=function(value)if not renderingHideTokens then callbacks.setHideTokens(value)end end})
+            renderingHideTokens=false
+        end
+        local hideTokensStatus=hideTokens and controls:Paragraph({Title="Token visibility",Desc="Reading Atlas Hide Tokens..."})
         -- The viewer sits in its own layer. Its close button restores the window.
         local camera=workspace.CurrentCamera
         if camera and (camera.ViewportSize.X>=1100 or camera.ViewportSize.Y>=800) then
@@ -349,6 +358,11 @@ function UI.mount(parent,overlay,version,callbacks)
             openRouteList=showRoute,
             syncVisibility=syncVisibility,
             render=function(state)
+                if hideTokens and type(state.hideTokensEnabled)=="boolean"and last.hideTokensValue~=state.hideTokensEnabled then
+                    renderingHideTokens=true;hideTokens:Set(state.hideTokensEnabled);renderingHideTokens=false
+                    last.hideTokensValue=state.hideTokensEnabled
+                end
+                if hideTokensStatus then update(hideTokensStatus,"SetDesc","hideTokensStatus",state.hideTokensStatus or "Reading Atlas Hide Tokens...")end
                 update(status,"SetTitle","phase",state.phase)
                 update(status,"SetDesc","activity",state.activity)
                 update(hive,"SetDesc","hive",state.metrics.."\n"..state.progress.."\n"..(state.nextSlot or ""))

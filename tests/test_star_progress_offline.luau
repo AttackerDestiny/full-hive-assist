@@ -51,6 +51,8 @@ return function(source)
         check(Progress.read(one).ready==(recorded==1),"After one verified hatch rebuild uses actual recorded history, never invented earlier use")
     end
     check(Progress.budget(stats(nil,1),2)==1,"Sparse zero counter still permits exactly the one owned egg")
-    check(Progress.budget(stats(2,1),2)==0,"One held egg cannot exceed the existing two recorded-use ceiling")
+    check(Progress.budget(stats(2,1),2)==1,"Both quests plus one held egg authorize the final owned egg despite older recorded uses")
+    check(Progress.budget(stats(3,1),2)==1,"One held egg never becomes a two-egg request")
+    check(Progress.budget(stats(2,1,{['Seven To Seven']=true}),2)==0,"Single-egg historical-use exception requires both quests")
     return {passed=passed}
 end

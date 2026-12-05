@@ -39,6 +39,8 @@ function Progress.budget(stats,limit)
     if not integer(inventory) then return 0,"unknown-star-inventory" end
     if limit~=nil and limit~=math.huge and not integer(limit) then return 0,"invalid-star-budget" end
     local remaining=math.max(0,2-usage.used)
+    -- A held final quest egg is explicitly authorized even after older recorded uses.
+    if inventory==1 and Progress.read(stats).earned==2 then remaining=1 end
     if remaining==0 then return 0,"two-recorded-uses" end
     return math.min(remaining,inventory,math.max(0,limit or 2))
 end

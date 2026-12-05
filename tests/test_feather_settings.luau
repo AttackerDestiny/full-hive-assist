@@ -33,5 +33,9 @@ return function(S)
     check(next(s.load())==nil and s.error~=nil,"Missing executor filesystem is graceful")
     h=host(10);h.exists=function()error("filesystem failure")end
     check(next(S.new(h).load())==nil,"Filesystem errors are contained")
+    local pref=S.new(host(12));pref.save({HideTokens=true},true)
+    check(S.new(host(12)).load().HideTokens==true,"Hide Tokens enabled preference survives restart")
+    pref.save({HideTokens=false},true)
+    check(S.new(host(12)).load().HideTokens==false,"Hide Tokens disabled preference survives restart")
     return {passed=passed}
 end

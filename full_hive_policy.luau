@@ -397,12 +397,14 @@ end
 function P.legendaryRoute(history,owned)
     if history.earned~=2 then return "waiting" end
     if owned==0 then return "six" end
+    if owned==1 and history.usageKnown then return "eggs"end
     if history.usageKnown and type(owned)=="number" and owned%1==0 and history.used<2 and owned>=1 then
         return "eggs"
     end
     return "waiting"
 end
 function P.stage(ctx)
+    if ctx.slots>=44 and ctx.legendaryRoute=="eggs"then return "late"end
     if ctx.slots >= 50 and ctx.starUsed >= 2 then return "final" end
     if ctx.slots >= 46 and ctx.starUsed >= 2 then return "blue" end
     if ctx.slots >= 44 then return "late" end

@@ -38,6 +38,15 @@ return function(P,T)
         history.used=1
         check(P.legendaryRoute(history,1)=="eggs","A verified first hatch leaves a one-egg continuation")
         history.used=2
+        check(P.legendaryRoute(history,1)=="eggs","One held egg remains on preparation route after earlier recorded uses")
+        check(P.stage({slots=46,starUsed=2,legendaryRoute="eggs"})=="late","Held Star Egg preparation precedes blue layout")
+        for _,slots in ipairs({44,46,50})do
+            local c=ctx(slots,2);c.legendaryRoute="eggs";c.layout50=true
+            local q=P.plan(hive({{"Bubble",5,true},{"Frosty",5,true}}),T,c)
+            local missing={};for _,need in ipairs(q.needs)do if need.gifted then missing[need.name]=true end end
+            check(q.stage=="late"and not q.layout50,"Held egg prevents premature blue layout even with older hatch history")
+            for _,name in ipairs(P.legendary)do check(missing[name],"Held egg requires missing gifted Legendary "..name)end
+        end
         check(P.legendaryRoute(history,0)=="six" and P.legendaryRoute(history,2)=="waiting","No-egg route does not spend beyond the existing two-hatch budget")
         history.earned=1
         check(P.legendaryRoute(history,2)=="waiting" and P.legendaryRoute(history,0)=="waiting","Both quest completions are required")

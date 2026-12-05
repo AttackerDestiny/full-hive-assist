@@ -1,5 +1,9 @@
 # Feather — project and GPT handoff
 
+December 5 / v1.8.184: **Controls → Hide Tokens** mirrors Atlas's native token-hiding setting and saves it per account. First run adopts the current Atlas state. Turning it off cannot recreate visuals that Atlas already removed; rejoining may be needed, and Feather does not rejoin automatically. Literal UI icons are validated against the bundled icons at build time.
+
+With both reward quests complete and **one Star Egg still held**, the script stays in gifted Legendary preparation from44 slots even when older Star Egg use counters would otherwise select the blue layout. It obtains missing gifted Legendary copies, then saves the100B entry fund and uses only that one egg. Actual recorded history is preserved; no earlier hatch is invented. The held-one-egg exception explicitly supersedes182's old total-use ceiling for that remaining egg.
+
 December 5 / v1.8.182: after both Star Egg reward quests are complete, **one remaining Star Egg** can enter the existing Star Egg route, with a one-egg budget. The100B entry saving and other prerequisites still apply. The script uses actual inventory and recorded hatch history; it does not assume or invent an earlier hatch from inventory alone.
 
 December 5 / v1.8.181: a Star Egg workflow ready except for its 100B honey fund now saves before optional hive growth/background spending. The status shows held honey versus100B. A funded workflow gets its entry attempt before another slot purchase, using the existing fresh entry checks; gear reservations, active tasks and unresolved receipts retain priority. Altear1 has been observed saving at45slots with Atlas farming; the actual100B handoff is covered by isolated runtime tests and awaits natural funding.

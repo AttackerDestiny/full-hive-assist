@@ -41,6 +41,8 @@ return function(runtime)
     s.Eggs.Star=1;R.budget=1;R.used=1
     check(readyFactory(R)(s,{},true),"One remaining egg with both quests may save the normal entry fund")
     s.Honey=1e11;check(readyFactory(R)(s,{}),"Funded one-egg continuation qualifies for the existing Star workflow")
+    R.used=2;check(readyFactory(R)(s,{},true),"One held egg retains entry eligibility despite older recorded uses")
+    R.legend=0;check(not readyFactory(R)(s,{},true),"Missing gifted Legendary copies are required before saving100B")
     s.Eggs.Star=0;check(not readyFactory(R)(s,{},true),"Absent Star Egg inventory cannot reserve honey")
     return {passed=passed}
 end

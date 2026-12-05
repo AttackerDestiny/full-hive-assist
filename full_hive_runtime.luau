@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.182"
+local SCRIPT_VERSION = "1.8.184"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -142,13 +142,16 @@ local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=false}
+    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=false,HideTokens=false}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
     encode=function(value) return settingsHttp:JSONEncode(value) end,
     decode=function(value) return settingsHttp:JSONDecode(value) end})
 local savedPreferences=settingsStore.load()
+local hideTokensKnown=type(savedPreferences.HideTokens)=="boolean"or type((env.FullHiveConfig or{}).HideTokens)=="boolean"
+local hideTokensDirty=hideTokensKnown
+local hideTokensBusy=false
 for k,v in pairs(savedPreferences) do if k~="AssistEnabled" then Config[k]=v end end
 for k,v in pairs(env.FullHiveConfig or {}) do
     if k~="StartupDelaySeconds" then
@@ -175,7 +178,9 @@ Report.MovementSpeed=Config.Speed
 Report.PauseRequested=savedPreferences.AssistEnabled==false
 if env.FullHiveStartPaused~=nil then Report.PauseRequested=env.FullHiveStartPaused==true end
 local function saveSettings()
-    settingsStore.save(Config,not Report.PauseRequested)
+    local preferences=table.clone(Config)
+    if not hideTokensKnown then preferences.HideTokens=nil end
+    settingsStore.save(preferences,not Report.PauseRequested)
     Report.SettingsError=settingsStore.error
     Report.SettingsFile=settingsStore.path
 end
@@ -520,6 +525,38 @@ local function setAtlasNamedToggle(labelText,key,value)
         assert(observed==value,"Atlas toggle did not synchronize: "..labelText)
         return current,observed
     end)
+end
+local function syncHideTokens()
+    if hideTokensBusy then return end
+    hideTokensBusy=true
+    local ok,why=pcall(function()
+        local actual=atlasAccess(function()
+            local row=atlasNamedToggleRaw("Hide Tokens","tokens")
+            local value=rawget(row.Cell,row.Key)
+            assert(type(value)=="boolean","Atlas Hide Tokens state unavailable")
+            assert((row.Button.Text==utf8.char(10003))==value,"Atlas Hide Tokens checkbox does not match its setting")
+            return value
+        end)
+        if hideTokensKnown and hideTokensDirty and actual~=Config.HideTokens then
+            if Config.DryRun then
+                Report.HideTokens={Enabled=actual,Requested=Config.HideTokens,Status="Dry run; Atlas setting unchanged"}
+                return
+            end
+            setAtlasNamedToggle("Hide Tokens","tokens",Config.HideTokens)
+            actual=atlasAccess(function()
+                local row=atlasNamedToggleRaw("Hide Tokens","tokens")
+                local v=rawget(row.Cell,row.Key)
+                assert(v==Config.HideTokens and (row.Button.Text==utf8.char(10003))==v,"Atlas Hide Tokens change unconfirmed")
+                return v
+            end)
+        end
+        Config.HideTokens=actual;hideTokensKnown=true;hideTokensDirty=false
+        if env.FullHiveConfig then env.FullHiveConfig.HideTokens=actual end
+        Report.HideTokens={Enabled=actual,Requested=actual,Status=actual and "Enabled in Atlas"or "Off; previously hidden tokens may require a rejoin"}
+        saveSettings()
+    end)
+    if not ok then Report.HideTokens={Requested=hideTokensKnown and Config.HideTokens or nil,Status="Waiting for Atlas Hide Tokens control",Error=tostring(why)}end
+    hideTokensBusy=false
 end
 local function assertAtlasPaused()
     local _,cell=atlasControl(2)
@@ -2001,7 +2038,7 @@ local function starReady(s,cells,ignoreHoney)
     local budget,budgetReason=StarState.budget(s,2)
     if budget==0 then Report.StarEggDeferred=budgetReason;return false end
     local used=starEggUses(s)
-    if used>=2 then return false end
+    if used>=2 and (s.Eggs.Star or 0)~=1 then return false end
     local missing={}
     -- Honor the requested handoff trigger; the existing script owns its preparation rules.
     for _,name in ipairs(Policy.legendary) do
@@ -2451,6 +2488,8 @@ local function readUIStatus()
         gearQueues=FeatherWindUI.describeQueues(pg),
         materialFarm=FeatherWindUI.describeMaterialFarm(Report.SuperMaterialFarm,
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning),
+        hideTokensEnabled=Config.HideTokens,
+        hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Waiting for Atlas Hide Tokens control",
         jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
         background="Amulets: "..tostring(bg.Amulet or "Inspecting")
@@ -2524,6 +2563,12 @@ local function makeUI()
         setTickets=setBlenderTickets,
         materialFarmEnabled=function() return Config.SuperMaterialFarm end,
         setMaterialFarm=setSuperMaterialFarm,
+        hideTokensEnabled=function()return Config.HideTokens end,
+        setHideTokens=function(value)
+            Config.HideTokens=value==true;hideTokensKnown=true;hideTokensDirty=true
+            env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.HideTokens=Config.HideTokens
+            saveSettings();task.spawn(syncHideTokens)
+        end,
         tweenSpeed=function() return Config.Speed/10 end,
         setTweenSpeed=function(value)
             value=tonumber(value)
@@ -2555,6 +2600,7 @@ local function startMaterialFarmBackground()
         local setIdentity=setthreadidentity or setidentity
         if type(setIdentity)=="function" then pcall(setIdentity,8) end
         while env.FullHiveRunning and not env.FullHiveStop do
+            syncHideTokens()
             Report.MaterialFarmBackgroundAt=os.time()
             if not Report.PauseRequested and progression
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
