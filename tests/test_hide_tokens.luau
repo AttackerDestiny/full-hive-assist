@@ -1,26 +1,48 @@
-return function(runtime)
+return function(runtime,M)
     local n=0;local function check(v,m)assert(v,m);n+=1 end
-    local body=assert(runtime:match("(local function syncHideTokens%(%).-)\nlocal function assertAtlasPaused"))
-    local make=assert(loadstring("return function(H)local Config,Report,env=H.config,H.report,H.env;local hideTokensKnown,hideTokensDirty,hideTokensBusy=H.known,H.known,false;local function atlasAccess(f)return f()end;local function atlasNamedToggleRaw(label,key)assert(label=='Hide Tokens'and key=='tokens');assert(not H.missing,'missing');return H.row end;local function setAtlasNamedToggle(label,key,v)H.writes+=1;if not H.reject then H.row.Cell.tokens=v;H.row.Button.Text=v and utf8.char(10003)or ''end end;local function saveSettings()H.saves+=1 end;"..body.." return {step=syncHideTokens,request=function(v)Config.HideTokens=v;hideTokensKnown=true;hideTokensDirty=true end}end"))()
-    local function host(actual,known,desired)
-        return {config={HideTokens=desired},report={},env={FullHivePending={Name='unchanged'}},known=known,writes=0,saves=0,row={Cell={tokens=actual},Key='tokens',Button={Text=actual and utf8.char(10003)or ''}}}
+    local world=Instance.new("Folder");local folder=Instance.new("Folder");folder.Name="Collectibles";folder.Parent=world
+    local state,wrappers,hooks,calls=nil,{},0,{}
+    local animator={};for _,name in ipairs({"Spawn","AnimateCollect","Destroy","Update"})do
+        local k=name;animator[name]=function(...)calls[k]=(calls[k]or 0)+1;return "original",nil,42 end
     end
-    local H=host(true,false,false);local c=make(H);c.step()
-    check(H.writes==0 and H.config.HideTokens and H.report.HideTokens.Enabled,"First run adopts existing Atlas setting without toggling")
-    c.request(false);c.step()
-    check(H.writes==1 and H.row.Cell.tokens==false and H.report.HideTokens.Enabled==false,"Off uses native Atlas callback and confirms its checkbox")
-    c.step();check(H.writes==1,"Stable setting is idempotent")
-    H.row.Cell.tokens=true;H.row.Button.Text=utf8.char(10003);c.step()
-    check(H.config.HideTokens and H.writes==1,"External Atlas change syncs back without fighting user")
-    check(H.env.FullHivePending.Name=='unchanged',"Visibility never clears an item or stats request")
-    H=host(false,true,true);c=make(H);c.step()
-    check(H.writes==1 and H.report.HideTokens.Enabled,"Saved preference applies once at startup")
-    H=host(false,true,true);H.missing=true;c=make(H);c.step()
-    check(H.writes==0 and H.report.HideTokens.Error and H.report.HideTokens.Enabled==nil,"Missing control reports unavailable without claiming success")
-    H.missing=false;c.step();check(H.report.HideTokens.Enabled==true,"Pending preference retries when Atlas becomes available")
-    H=host(false,true,true);H.reject=true;c=make(H);c.step()
-    check(H.report.HideTokens.Error and H.report.HideTokens.Enabled==nil,"Rejected switch never claims confirmed state")
-    H=host(false,true,true);H.config.DryRun=true;c=make(H);c.step()
-    check(H.writes==0 and H.report.HideTokens.Enabled==false,"Dry run preserves actual Atlas state")
+    local seen={};local tracked={tokens={old=true},tokenlink={old=true}}
+    local fail=false
+    local filter={TokenSpawn=function(data)if fail then error("tracker failed")end;seen[#seen+1]=data;tracked.tokens[data]=true end}
+    local H={world=world,animator=function()return animator end,bridge=function()return filter,tracked end,
+        hook=function(original,replacement)hooks+=1;wrappers[original]=replacement;return original end,
+        getHookState=function()return state end,setHookState=function(v)state=v end}
+    local c=M.new(H)
+    local ok,why=pcall(function()
+        c.set(false);check(hooks==0,"Default off installs no hooks")
+        c.set(true)
+        check(hooks==4 and folder.Parent==nil,"Atlas-equivalent four animator hooks remove existing Collectibles")
+        check(next(tracked.tokens)==nil and next(tracked.tokenlink)==nil,"Reset the existing token lists only when visuals were removed")
+        local data={Icon="test",Pos=Vector3.new(),Dur=1}
+        wrappers[animator.Spawn](data)
+        check(seen[1]==data and tracked.tokens[data]and not calls.Spawn,"Enabled Spawn tracks data without creating a token visual")
+        for _,name in ipairs({"AnimateCollect","Destroy","Update"})do
+            check(wrappers[animator[name]](data)==nil and not calls[name],"Enabled animator method is suppressed: "..name)
+        end
+        local a,b,d=wrappers[animator.Spawn](nil)
+        check(a=="original"and b==nil and d==42,"Missing spawn payload preserves original function and return arity")
+        c.set(false)
+        for _,name in ipairs({"Spawn","AnimateCollect","Destroy","Update"})do
+            local before=calls[name]or 0;local x,y,z=wrappers[animator[name]](data)
+            check(x=="original"and y==nil and z==42 and calls[name]==before+1,"Off forwards original animator behavior: "..name)
+        end
+        check(state.Owner==nil,"Off releases only Feather handler ownership")
+        c.set(true);check(hooks==4,"Re-enable does not stack four more hooks")
+        fail=true;local result=wrappers[animator.Spawn](data)
+        check(result=="original"and not c.snapshot().Enabled and c.snapshot().Error,"Tracker failure falls back to original renderer instead of breaking listener")
+        fail=false;c.set(true);c.destroy()
+        local nextController=M.new(H);nextController.set(true)
+        check(hooks==4 and state.Owner==nextController,"Maintenance reuses the existing owned hooks")
+        nextController.destroy();check(state.Owner==nil,"Cleanup disables Feather suppression")
+        local bad=M.new({world=world,hook=H.hook,bridge=function()return nil,nil end})
+        check(not pcall(bad.set,true)and not bad.Enabled,"Unavailable tracking fails closed before installing suppression")
+    end)
+    c.destroy();world:Destroy();assert(ok,why)
+    local source=assert(runtime:match("(local function syncHideTokens%(%).-)\nlocal function assertAtlasPaused"))
+    check(not source:find("setAtlasNamedToggle",1,true)and not source:find("atlasNamedToggleRaw",1,true),"Production controller never calls Atlas Hide Tokens switch")
     return {passed=n}
 end

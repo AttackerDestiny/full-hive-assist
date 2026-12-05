@@ -97,10 +97,11 @@ if ($mythicSource) {
 $settingsSource=[regex]::Match($bundle,'local FeatherSettings = \(function\(\)\n(.*?)\nend\)\(\)\n',[Text.RegularExpressions.RegexOptions]::Singleline).Groups[1].Value
 $starFundingTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_star_funding_runtime.luau') -Raw
 $hideTokensTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_hide_tokens.luau') -Raw
+$tokenVisibilitySource=[regex]::Match($bundle,'local FeatherTokenVisibility = \(function\(\)\n(.*?)\nend\)\(\)\n',[Text.RegularExpressions.RegexOptions]::Singleline).Groups[1].Value
 $shyStatusTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_shy_status.luau') -Raw
 $shyAdapter=Get-Content -LiteralPath (Join-Path $project 'feather_wind_ui.luau') -Raw
 $code+='local shyStatusTests=[======['+$shyStatusTests+']======];local shyAdapter=[======['+$shyAdapter+']======];'
-$code+='local hideTokensOK,hideTokensResult=pcall(assert(loadstring([======['+$hideTokensTests+']======]))(),runtime);'
+$code+='local hideTokensOK,hideTokensResult=pcall(assert(loadstring([======['+$hideTokensTests+']======]))(),runtime,assert(loadstring([======['+$tokenVisibilitySource+']======]))());'
 $code+='local starFundingOK,starFundingResult=pcall(assert(loadstring([======['+$starFundingTests+']======]))(),runtime);'
 if ($settingsSource) {
     $settingsTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_feather_settings.luau') -Raw

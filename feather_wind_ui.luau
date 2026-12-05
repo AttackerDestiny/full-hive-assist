@@ -328,11 +328,11 @@ function UI.mount(parent,overlay,version,callbacks)
         if callbacks.setHideTokens then
             renderingHideTokens=true
             hideTokens=controls:Toggle({Title="Hide Tokens",Icon="eye",Value=callbacks.hideTokensEnabled(),
-                Desc="Use Atlas token hiding. Previously hidden tokens may need a rejoin to reappear.",
+                Desc="Suppress token rendering to reduce load. Removed visuals may need a rejoin to reappear.",
                 Callback=function(value)if not renderingHideTokens then callbacks.setHideTokens(value)end end})
             renderingHideTokens=false
         end
-        local hideTokensStatus=hideTokens and controls:Paragraph({Title="Token visibility",Desc="Reading Atlas Hide Tokens..."})
+        local hideTokensStatus=hideTokens and controls:Paragraph({Title="Token visibility",Desc="Starting Feather token renderer..."})
         -- The viewer sits in its own layer. Its close button restores the window.
         local camera=workspace.CurrentCamera
         if camera and (camera.ViewportSize.X>=1100 or camera.ViewportSize.Y>=800) then
@@ -364,7 +364,7 @@ function UI.mount(parent,overlay,version,callbacks)
                     renderingHideTokens=true;hideTokens:Set(state.hideTokensEnabled);renderingHideTokens=false
                     last.hideTokensValue=state.hideTokensEnabled
                 end
-                if hideTokensStatus then update(hideTokensStatus,"SetDesc","hideTokensStatus",state.hideTokensStatus or "Reading Atlas Hide Tokens...")end
+                if hideTokensStatus then update(hideTokensStatus,"SetDesc","hideTokensStatus",state.hideTokensStatus or "Starting Feather token renderer...")end
                 update(status,"SetTitle","phase",state.phase)
                 update(status,"SetDesc","activity",state.activity)
                 update(hive,"SetDesc","hive",state.metrics.."\n"..state.progress.."\n"..(state.nextSlot or ""))

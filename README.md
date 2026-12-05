@@ -1,5 +1,7 @@
 # Feather — project and GPT handoff
 
+December 5 / v1.8.186: **Hide Tokens is Feather-owned**, replacing the earlier Atlas-toggle mirror. Adapted from the supplied Atlas source, it hooks CollectiblesAnimator Spawn/AnimateCollect/Destroy/Update, suppresses rendering/animation, removes existing token visuals and keeps spawn data in the farming tracker. The saved toggle never operates Atlas's Hide Tokens switch. Turning it off releases Feather's suppression; removed visuals may require a rejoin, and another script's separate suppression remains independent. No automatic rejoin is performed.
+
 December 5 / v1.8.185: the Jelly rolling status uses the current Shy quota: three below45 unlocked cells and one gifted Shy from45 onward in the production layout, including the Late Star Egg preparation path. The previous generic “Fill…3 Shy” line was stale UI wording.
 
 December 5 / v1.8.184: **Controls → Hide Tokens** mirrors Atlas's native token-hiding setting and saves it per account. First run adopts the current Atlas state. Turning it off cannot recreate visuals that Atlas already removed; rejoining may be needed, and Feather does not rejoin automatically. Literal UI icons are validated against the bundled icons at build time.

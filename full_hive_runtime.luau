@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.185"
+local SCRIPT_VERSION = "1.8.186"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -149,9 +149,7 @@ local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readf
     encode=function(value) return settingsHttp:JSONEncode(value) end,
     decode=function(value) return settingsHttp:JSONDecode(value) end})
 local savedPreferences=settingsStore.load()
-local hideTokensKnown=type(savedPreferences.HideTokens)=="boolean"or type((env.FullHiveConfig or{}).HideTokens)=="boolean"
-local hideTokensDirty=hideTokensKnown
-local hideTokensBusy=false
+local hideTokensVisuals
 for k,v in pairs(savedPreferences) do if k~="AssistEnabled" then Config[k]=v end end
 for k,v in pairs(env.FullHiveConfig or {}) do
     if k~="StartupDelaySeconds" then
@@ -178,9 +176,7 @@ Report.MovementSpeed=Config.Speed
 Report.PauseRequested=savedPreferences.AssistEnabled==false
 if env.FullHiveStartPaused~=nil then Report.PauseRequested=env.FullHiveStartPaused==true end
 local function saveSettings()
-    local preferences=table.clone(Config)
-    if not hideTokensKnown then preferences.HideTokens=nil end
-    settingsStore.save(preferences,not Report.PauseRequested)
+    settingsStore.save(Config,not Report.PauseRequested)
     Report.SettingsError=settingsStore.error
     Report.SettingsFile=settingsStore.path
 end
@@ -527,36 +523,45 @@ local function setAtlasNamedToggle(labelText,key,value)
     end)
 end
 local function syncHideTokens()
-    if hideTokensBusy then return end
-    hideTokensBusy=true
     local ok,why=pcall(function()
-        local actual=atlasAccess(function()
-            local row=atlasNamedToggleRaw("Hide Tokens","tokens")
-            local value=rawget(row.Cell,row.Key)
-            assert(type(value)=="boolean","Atlas Hide Tokens state unavailable")
-            assert((row.Button.Text==utf8.char(10003))==value,"Atlas Hide Tokens checkbox does not match its setting")
-            return value
-        end)
-        if hideTokensKnown and hideTokensDirty and actual~=Config.HideTokens then
-            if Config.DryRun then
-                Report.HideTokens={Enabled=actual,Requested=Config.HideTokens,Status="Dry run; Atlas setting unchanged"}
-                return
-            end
-            setAtlasNamedToggle("Hide Tokens","tokens",Config.HideTokens)
-            actual=atlasAccess(function()
-                local row=atlasNamedToggleRaw("Hide Tokens","tokens")
-                local v=rawget(row.Cell,row.Key)
-                assert(v==Config.HideTokens and (row.Button.Text==utf8.char(10003))==v,"Atlas Hide Tokens change unconfirmed")
-                return v
-            end)
+        if not hideTokensVisuals then
+            hideTokensVisuals=FeatherTokenVisibility.new({world=workspace,
+                hook=function(target,handler)
+                    local get=getthreadidentity or getidentity
+                    local set=setthreadidentity or setidentity
+                    local before=type(get)=="function"and get()or nil
+                    if before and type(set)=="function"then set(8)end
+                    local ok,previous=pcall(hookfunction,target,handler)
+                    if before and type(set)=="function"then set(before)end
+                    assert(ok,previous);return previous
+                end,
+                animator=function()return require(assert(game.ReplicatedStorage:FindFirstChild("CollectiblesAnimator"),"CollectiblesAnimator unavailable"))end,
+                bridge=function()
+                    assert(type(filtergc)=="function","Token tracker discovery unavailable")
+                    local filter,tracked
+                    for _,v in ipairs(filtergc("table",{Keys={"TokenSpawn","DupedTokenSpawn","list"}},false))do
+                        if type(rawget(v,"TokenSpawn"))=="function"and type(rawget(v,"list"))=="table"then
+                            assert(not filter or filter==v,"Ambiguous token spawn tracker");filter=v
+                        end
+                    end
+                    for _,v in ipairs(filtergc("table",{Keys={"tokens","tokenlink","dupedtokens"}},false))do
+                        if type(rawget(v,"tokens"))=="table"and type(rawget(v,"tokenlink"))=="table"then
+                            assert(not tracked or tracked==v,"Ambiguous token farming data");tracked=v
+                        end
+                    end
+                    return filter,tracked
+                end,
+                getHookState=function()return env.FullHiveTokenVisualHook end,
+                setHookState=function(state)env.FullHiveTokenVisualHook=state end})
         end
-        Config.HideTokens=actual;hideTokensKnown=true;hideTokensDirty=false
-        if env.FullHiveConfig then env.FullHiveConfig.HideTokens=actual end
-        Report.HideTokens={Enabled=actual,Requested=actual,Status=actual and "Enabled in Atlas"or "Off; previously hidden tokens may require a rejoin"}
-        saveSettings()
+        hideTokensVisuals.set(Config.HideTokens and not Config.DryRun)
+        local status=hideTokensVisuals.snapshot()
+        status.Requested=Config.HideTokens
+        status.Status=Config.DryRun and "Dry run; token visuals unchanged"or status.Enabled and
+            "Hidden by Feather"or "Off; removed visuals may require a rejoin"
+        Report.HideTokens=status
     end)
-    if not ok then Report.HideTokens={Requested=hideTokensKnown and Config.HideTokens or nil,Status="Waiting for Atlas Hide Tokens control",Error=tostring(why)}end
-    hideTokensBusy=false
+    if not ok then Report.HideTokens={Requested=Config.HideTokens,Status="Token renderer unavailable",Error=tostring(why)}end
 end
 local function assertAtlasPaused()
     local _,cell=atlasControl(2)
@@ -2491,7 +2496,7 @@ local function readUIStatus()
         materialFarm=FeatherWindUI.describeMaterialFarm(Report.SuperMaterialFarm,
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning),
         hideTokensEnabled=Config.HideTokens,
-        hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Waiting for Atlas Hide Tokens control",
+        hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
         jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
         background="Amulets: "..tostring(bg.Amulet or "Inspecting")
@@ -2567,9 +2572,9 @@ local function makeUI()
         setMaterialFarm=setSuperMaterialFarm,
         hideTokensEnabled=function()return Config.HideTokens end,
         setHideTokens=function(value)
-            Config.HideTokens=value==true;hideTokensKnown=true;hideTokensDirty=true
+            Config.HideTokens=value==true
             env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.HideTokens=Config.HideTokens
-            saveSettings();task.spawn(syncHideTokens)
+            saveSettings();syncHideTokens()
         end,
         tweenSpeed=function() return Config.Speed/10 end,
         setTweenSpeed=function(value)
@@ -2624,6 +2629,7 @@ local ok,err=xpcall(function()
     runWithCharacterRecovery()
 end,function(e) return tostring(e) end)
 release()
+if hideTokensVisuals then pcall(hideTokensVisuals.destroy)end
 if materialFarmThread then pcall(task.cancel,materialFarmThread);materialFarmBusy=false end
 if materialFarm then pcall(materialFarm.restore) end
 if not ok then
