@@ -309,6 +309,7 @@ return function(H)
     function R.step(s)
         if not H.Config.AutoProgression then return false end
         local d,f,c=read(s)
+        if H.collectDiamond and H.collectDiamond(s,d.gear)then return true end
         if d.action.kind=="wait" and (d.saveCraftingJelly or
             type(d.action.reason)=="string" and d.action.reason:match("^saving%-")) and f.occupied and f.capacity
             and f.occupied<f.capacity and R.grow(s,f.capacity) then return true end

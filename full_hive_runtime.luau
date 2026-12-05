@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.187"
+local SCRIPT_VERSION = "1.8.190"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1378,7 +1378,35 @@ local function initializeProgression()
         end
         return facts,catalog
     end
+    local diamondPickup=DiamondPickup.new({env=env,report=Report,owner=player.UserId,job=game.JobId,
+        disabled=function()return Config.DryRun or not Config.AutoProgression or env.FullHiveStop or Report.PauseRequested end,
+        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
+            or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
+        allowed=function(s)
+            local gates=workspace:FindFirstChild("Gates")
+            local gate=gates and gates:FindFirstChild("30 Bee Gate")
+            local req=gate and gate:FindFirstChild("Requirements")
+            if not req then return false end
+            local ok,result=pcall(function()return Reqs.Check(s,loadModule(req))end)
+            return ok and result==true
+        end,
+        find=function()
+            local folder=workspace:FindFirstChild("Collectibles")
+            local icon=tostring(EggTypes.Get("Diamond").Icon):match("%d+")
+            local found
+            for _,decal in ipairs(folder and folder:QueryDescendants("Decal")or {})do
+                local part=decal.Parent
+                if part:IsA("BasePart")and part.Transparency<0.5
+                    and tostring(decal.Texture):match("%d+")==icon then
+                    if found and found~=part then return nil end
+                    found=part
+                end
+            end
+            return found
+        end,
+        move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
     progression=createProgression({
+        collectDiamond=function(s,gear)return diamondPickup.step(s,gear)end,
         Policy=ProgressionPolicy,Funds=ProgressionFunds,HatchReceipt=ProgressionHatchReceipt,
         BlenderReceipt=ProgressionBlenderReceipt,
         env=env,Report=Report,Config=Config,Events=Events,
