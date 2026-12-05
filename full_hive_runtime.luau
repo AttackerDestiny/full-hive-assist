@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.180"
+local SCRIPT_VERSION = "1.8.181"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1981,7 +1981,7 @@ local function mythicDiscoveryStep(s,p)
     Report.LastMythicFeed={Type=action.name,Item=action.item,Consumed=consumed,Gifted=gifted,At=os.time()}
     release();return true
 end
-local function starReady(s,cells)
+local function starReady(s,cells,ignoreHoney)
     Report.StarEggDeferred=nil
     local history=StarState.read(s)
     if Policy.legendaryRoute(history,s.Eggs.Star or 0)~="eggs" or Policy.hasCollectorUpgrade(cells) then return false end
@@ -1997,7 +1997,7 @@ local function starReady(s,cells)
         return false
     end
     local _,slots=scan(s)
-    if slots<44 or s.Honey<Config.StarEggHoney or (s.Eggs.Star or 0)==0 then return false end
+    if slots<44 or not ignoreHoney and s.Honey<Config.StarEggHoney or (s.Eggs.Star or 0)==0 then return false end
     local budget,budgetReason=StarState.budget(s,2)
     if budget==0 then Report.StarEggDeferred=budgetReason;return false end
     local used=starEggUses(s)
@@ -2069,6 +2069,30 @@ local function useStarScript(s)
     release()
     return delta>0
 end
+-- Reserve the entire entry fund before optional hive growth or background spending.
+-- The embedded Star workflow owns spending once its normal entry gate is funded.
+local function starFundingStep(s)
+    Report.SavingStarEggHoney=nil;Report.StarEggFunding=nil
+    if rollTask or basicLock or discoveryLease or env.FullHivePending or env.FullHiveUncertain
+        or env.AutoHivePendingRequest or env.AutoHiveUncertain
+        or env.FullHiveStarRunning or env.AutoGiftedStarRunning then return false end
+    local cells,slots=scan(s)
+    if not starReady(s,cells,true)then return false end
+    -- Existing gear reservations retain their established priority.
+    if progression and(not progression.allowsHive(s)or hiveHoneyReserve(s)>Config.HoneyReserve)then return false end
+    local p=plan(s)
+    Report.Stage=p.stage;Report.Slots=slots;Report.Bees=#cells;Report.Needs=p.needs
+    Report.Honey=s.Honey;Report.RoyalJelly=s.Eggs.RoyalJelly or 0
+    local target=Config.StarEggHoney
+    Report.StarEggFunding={Honey=s.Honey,Target=target,Missing=math.max(0,target-s.Honey),ReservedHoney=target}
+    if s.Honey<target then
+        Report.SavingStarEggHoney=true
+        return true,string.format("Saving honey for Star Eggs: %.2fB / %.0fB",s.Honey/1e9,target/1e9)
+    end
+    if Config.DryRun then return true,"Star Egg entry funded (dry run)"end
+    if useStarScript(s)then return true end
+    return true,"Rechecking Star Egg entry after travel"
+end
 local function waitFor(reason,seconds)
     Report.Phase="waiting"; Report.Activity=reason
     release(); task.wait(seconds or Config.PollSeconds)
@@ -2129,6 +2153,12 @@ local function run()
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if hiveLandingCheck()then s=refresh();continue end
+        local starFundingDid,starFundingWhy=starFundingStep(s)
+        if starFundingDid then
+            if Config.DryRun then Report.Phase="dry-run";return end
+            if starFundingWhy then waitFor(starFundingWhy)end
+            s=refresh();continue
+        end
         if background and background.consumables(s)then s=refresh();continue end
         if progression then
             local did,why=progression.step(s)
