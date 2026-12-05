@@ -1,5 +1,7 @@
 # Feather — project and GPT handoff
 
+December 5 / v1.8.182: after both Star Egg reward quests are complete, **one remaining Star Egg** can enter the existing Star Egg route, with a one-egg budget. The100B entry saving and other prerequisites still apply. The script uses actual inventory and recorded hatch history; it does not assume or invent an earlier hatch from inventory alone.
+
 December 5 / v1.8.181: a Star Egg workflow ready except for its 100B honey fund now saves before optional hive growth/background spending. The status shows held honey versus100B. A funded workflow gets its entry attempt before another slot purchase, using the existing fresh entry checks; gear reservations, active tasks and unresolved receipts retain priority. Altear1 has been observed saving at45slots with Atlas farming; the actual100B handoff is covered by isolated runtime tests and awaits natural funding.
 
 December 4 / v1.8.179: at the 40,000 Royal Jelly refill, Mythic goals (including borrowed-cell acquisition and original Tadpole/Buoyant restoration) use the game's **Until Mythic** setting. Until Gifted, Until Legendary and Until Mutation are off for these requests. Non-Mythic goals keep their normal setting, and other refill stages keep their prior rules. A finite remaining spend budget still disables bulk server rolling. This overrides v1.8.178's off-only setting for the 40k Mythic path.

@@ -43,5 +43,14 @@ return function(source)
     local after = Progress.read(stats(0, 0))
     check(before.used == after.used and not before.ready and not after.ready,
         "Donation or depletion does not prove hatching")
+    for _,recorded in ipairs({0,1})do
+        local one=stats(recorded,1)
+        check(Progress.budget(one,2)==1,"One held egg caps the workflow budget at one")
+        check(Progress.budget(one,1)==1,"Explicit one-egg host budget is accepted")
+        one.Eggs.Star=0;one.Totals.EggUses.Star=recorded+1
+        check(Progress.read(one).ready==(recorded==1),"After one verified hatch rebuild uses actual recorded history, never invented earlier use")
+    end
+    check(Progress.budget(stats(nil,1),2)==1,"Sparse zero counter still permits exactly the one owned egg")
+    check(Progress.budget(stats(2,1),2)==0,"One held egg cannot exceed the existing two recorded-use ceiling")
     return {passed=passed}
 end

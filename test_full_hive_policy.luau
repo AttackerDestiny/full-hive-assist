@@ -34,7 +34,7 @@ return function(P,T)
     end
     do
         local history={earned=2,usageKnown=true,used=0}
-        check(P.legendaryRoute(history,2)=="eggs" and P.legendaryRoute(history,1)=="waiting","Full route needs both eggs initially")
+        check(P.legendaryRoute(history,2)=="eggs" and P.legendaryRoute(history,1)=="eggs","Both quests permit the Star route with one or two held eggs")
         history.used=1
         check(P.legendaryRoute(history,1)=="eggs","A verified first hatch leaves a one-egg continuation")
         history.used=2

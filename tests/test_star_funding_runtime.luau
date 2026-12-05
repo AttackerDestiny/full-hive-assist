@@ -38,6 +38,9 @@ return function(runtime)
         local old=R[case[1]];R[case[1]]=case[2]
         check(not readyFactory(R)(s,{},true),"Other Star prerequisite remains enforced: "..case[1]);R[case[1]]=old
     end
+    s.Eggs.Star=1;R.budget=1;R.used=1
+    check(readyFactory(R)(s,{},true),"One remaining egg with both quests may save the normal entry fund")
+    s.Honey=1e11;check(readyFactory(R)(s,{}),"Funded one-egg continuation qualifies for the existing Star workflow")
     s.Eggs.Star=0;check(not readyFactory(R)(s,{},true),"Absent Star Egg inventory cannot reserve honey")
     return {passed=passed}
 end

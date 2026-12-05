@@ -397,7 +397,7 @@ end
 function P.legendaryRoute(history,owned)
     if history.earned~=2 then return "waiting" end
     if owned==0 then return "six" end
-    if history.usageKnown and type(owned)=="number" and owned%1==0 and history.used<2 and owned>=2-history.used then
+    if history.usageKnown and type(owned)=="number" and owned%1==0 and history.used<2 and owned>=1 then
         return "eggs"
     end
     return "waiting"
