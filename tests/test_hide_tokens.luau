@@ -8,21 +8,31 @@ return function(runtime,M)
     local seen={};local tracked={tokens={old=true},tokenlink={old=true}}
     local fail=false
     local filter={TokenSpawn=function(data)if fail then error("tracker failed")end;seen[#seen+1]=data;tracked.tokens[data]=true end}
-    local H={world=world,animator=function()return animator end,bridge=function()return filter,tracked end,
+    local H={world=world,keepIcons={["123"]=true,["456"]=true,["789"]=true},animator=function()return animator end,bridge=function()return filter,tracked end,
         hook=function(original,replacement)hooks+=1;wrappers[original]=replacement;return original end,
         getHookState=function()return state end,setHookState=function(v)state=v end}
     local c=M.new(H)
     local ok,why=pcall(function()
         c.set(false);check(hooks==0,"Default off installs no hooks")
         c.set(true)
-        check(hooks==4 and folder.Parent==nil,"Atlas-equivalent four animator hooks remove existing Collectibles")
-        check(next(tracked.tokens)==nil and next(tracked.tokenlink)==nil,"Reset the existing token lists only when visuals were removed")
+        check(hooks==4 and folder.Parent==world,"Keep renderer folder alive")
+        check(tracked.tokens.old and tracked.tokenlink.old,"Keep existing farming tracker data")
+        local treasure={ID=99,TreasureID="hidden",Icon="rbxassetid://123"}
+        check(wrappers[animator.Spawn](treasure)=="original","Allow selected treasure spawn")
+        check(wrappers[animator.AnimateCollect](treasure)=="original","Allow selected treasure collection")
+        for _,icon in ipairs({"123","456","789"})do
+            check(c.Keep({TreasureID="fixed",Icon="rbxassetid://"..icon}),"Each configured hidden treasure is exempt")
+            check(not c.Keep({Icon="rbxassetid://"..icon}),"Ordinary drops retain hiding")
+        end
+        check(not c.Keep({TreasureID="other",Icon="rbxassetid://999"}),"Other hidden treasures retain hiding")
+        calls={}
         local data={Icon="test",Pos=Vector3.new(),Dur=1}
         wrappers[animator.Spawn](data)
         check(seen[1]==data and tracked.tokens[data]and not calls.Spawn,"Enabled Spawn tracks data without creating a token visual")
-        for _,name in ipairs({"AnimateCollect","Destroy","Update"})do
-            check(wrappers[animator[name]](data)==nil and not calls[name],"Enabled animator method is suppressed: "..name)
+        for _,name in ipairs({"AnimateCollect","Destroy"})do
+            check(wrappers[animator[name]](data)=="original","Native cleanup remains available: "..name)
         end
+        check(wrappers[animator.Update]() == "original","Keep native visual lifetime updates")
         local a,b,d=wrappers[animator.Spawn](nil)
         check(a=="original"and b==nil and d==42,"Missing spawn payload preserves original function and return arity")
         c.set(false)

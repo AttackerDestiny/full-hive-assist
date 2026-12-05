@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.186"
+local SCRIPT_VERSION = "1.8.187"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -525,7 +525,13 @@ end
 local function syncHideTokens()
     local ok,why=pcall(function()
         if not hideTokensVisuals then
-            hideTokensVisuals=FeatherTokenVisibility.new({world=workspace,
+            local keepIcons={}
+            local eggs=require(game.ReplicatedStorage.EggTypes)
+            for _,name in ipairs({"Diamond","Gold","StarJelly"})do
+                local icon=assert(eggs.Get(name).Icon,"Treasure icon unavailable")
+                keepIcons[assert(tostring(icon):match("%d+"))]=true
+            end
+            hideTokensVisuals=FeatherTokenVisibility.new({world=workspace,keepIcons=keepIcons,
                 hook=function(target,handler)
                     local get=getthreadidentity or getidentity
                     local set=setthreadidentity or setidentity
