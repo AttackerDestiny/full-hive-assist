@@ -181,7 +181,9 @@ function UI.describeJelly(goal)
     local item=goal.Item=="StarJelly" and "Star Jelly" or goal.Item=="RoyalJelly" and "Royal Jelly"
     local text=stage.." | "..objective..(item and " ("..item..")" or "")
     if #missing>0 then
-        text..=goal.ForceQuotasReady==false and "\nFill 4 Baby, 4 Music and 3 Shy before gifted failsafes"
+        local shy=goal.ShyQuota or 3
+        local force="\nFill 4 Baby, 4 Music"..(shy>0 and (" and "..shy..(goal.ShyGiftedQuota and " gifted"or "").." Shy")or "").." before gifted failsafes"
+        text..=goal.ForceQuotasReady==false and force
             or goal.FailsafeGoalsActive==false and "\nGifted failsafe goals unlock with Bubble Mask"
             or "\nGifted failsafes missing: "..table.concat(missing,", ")
     end

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.184"
+local SCRIPT_VERSION = "1.8.185"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1171,6 +1171,8 @@ local function plan(s)
     p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
     if rollTask then rollTask.Mode=p.mode end
     Report.JellyGoal={Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
+        ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
+        ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
         MissingFailsafes=Report.StarJellyMissing,FailsafeGoalsActive=p.failsafeGoalsActive,ForceQuotasReady=p.forceQuotasReady,LegendaryHunt=p.legendaryHunt}
     p._cells=cells

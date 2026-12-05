@@ -1,5 +1,7 @@
 # Feather — project and GPT handoff
 
+December 5 / v1.8.185: the Jelly rolling status uses the current Shy quota: three below45 unlocked cells and one gifted Shy from45 onward in the production layout, including the Late Star Egg preparation path. The previous generic “Fill…3 Shy” line was stale UI wording.
+
 December 5 / v1.8.184: **Controls → Hide Tokens** mirrors Atlas's native token-hiding setting and saves it per account. First run adopts the current Atlas state. Turning it off cannot recreate visuals that Atlas already removed; rejoining may be needed, and Feather does not rejoin automatically. Literal UI icons are validated against the bundled icons at build time.
 
 With both reward quests complete and **one Star Egg still held**, the script stays in gifted Legendary preparation from44 slots even when older Star Egg use counters would otherwise select the blue layout. It obtains missing gifted Legendary copies, then saves the100B entry fund and uses only that one egg. Actual recorded history is preserved; no earlier hatch is invented. The held-one-egg exception explicitly supersedes182's old total-use ceiling for that remaining egg.
