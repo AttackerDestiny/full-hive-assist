@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.192"
+local SCRIPT_VERSION = "1.8.193"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1124,6 +1124,7 @@ local function plan(s)
                 env.FullHiveJellyBatch=nil; Report.JellyBatch=nil
             end
             Report.LastCompletedTarget={X=rollTask.x,Y=rollTask.y,Reason=invalid and "hive-or-stage-changed" or why}
+            if rollTask.LegendaryHunt then legendaryChoice=math.random()end
             if invalid or not Policy.isRecoveryTask(rollTask) then
                 env.FullHiveJellyBatch=nil; Report.JellyBatch=nil
             end

@@ -337,6 +337,10 @@ function P.rollTaskSafe(task, cell, cells, types, plan)
     if(plan.questRetired or{})[name]then return not P.gifted(cell)or P.count(cells,name,true)>1 end
     local limit = P.giftedLimit(name, plan.stage, plan.babyGoal,plan.legendaryRoute,plan.starPrepare,(plan.questRetired or{}).Shy)
     -- Fixed goals can consume a planner-selected surplus gifted collector.
+    if plan.starLegendaryCollectors and task.LegendaryHunt and task.LegendaryRoute=="eggs"
+        and P.key(task)==P.key(cell) and P.gifted(cell) and (name=="Bubble"or name=="Frosty")
+        and not plan.keep[P.key(cell)] and P.count(cells,name,true)>1
+        and (task.Rolled or task.InitialFingerprint==name..":true")then return true end
     -- Revalidate the original unrolled coordinate, the four reserved force
     -- copies and a reserved gifted copy before bypassing the result shield.
     if task.Reason=="fixed-targets" and plan.reason=="fixed-targets"
@@ -562,6 +566,9 @@ function P.plan(cells, types, ctx)
     local sixOnly=ctx.legendaryRoute=="six"
     local legendaryReady=(stage=="late" and (ctx.legendaryRoute==nil or ctx.legendaryRoute=="eggs" or sixOnly)
         or post and sixOnly) and (post or not P.hasCollectorUpgrade(cells))
+    local starLegendaryCollectors=ctx.legendaryRoute=="eggs" and ctx.slots>=44
+        and (legendaryReady or ctx.activeRollTask and ctx.activeRollTask.LegendaryHunt==true
+            and ctx.activeRollTask.LegendaryRoute=="eggs")
     local legendaryMissing=false
     local keep, needs, protected, temporary = {}, {}, {}, {}
     local function reserve(name, amount, giftedOnly)
@@ -668,7 +675,7 @@ function P.plan(cells, types, ctx)
                 end
             end
         end
-        reserve("Bubble", 4, false); reserve("Frosty", 4, false)
+        if not starLegendaryCollectors then reserve("Bubble",4,false);reserve("Frosty",4,false)end
         -- Ninja has two collector force slots, but only one gifted Ninja is a
         -- failsafe copy. Fill the second force slot with a normal Ninja when
         -- possible, leaving any extra gifted copy eligible for reroll.
@@ -842,7 +849,7 @@ function P.plan(cells, types, ctx)
         for _,c in ipairs(candidates) do
             local name=c.bee.Type
             if P.gifted(c) and not protected[P.key(c)] and (name=="Bubble" or name=="Frosty")
-                and P.count(cells,name)>4 and P.count(cells,name,true)>1 then
+                and P.count(cells,name)>(starLegendaryCollectors and 1 or 4) and P.count(cells,name,true)>1 then
                 surplus[#surplus+1]=c
             end
         end
@@ -908,6 +915,7 @@ function P.plan(cells, types, ctx)
         fallbackCandidates=fallbackCandidates, collectorFallback=not basicOnly and collectorFallback and #fallbackCandidates>0,
         recoveryGifted=recoveryMode=="gifted",
         target=target, mode=mode, reason=reason, babyGoal=babyGoal,legendaryHunt=legendaryHunt,legendaryRoute=ctx.legendaryRoute,
+        starLegendaryCollectors=starLegendaryCollectors==true,
         complete=stage == "final" and ctx.slots == 50 and growth.Occupied == 50
             and #needs == 0 and not cleanupTarget and not capacityStatus.Conflict}
 end

@@ -34,6 +34,27 @@ return function(P,T)
     end
     do
         local history={earned=2,usageKnown=true,used=0}
+        do
+            local bees=hive({{"Bubble",4,true},{"Frosty",4,true},{"Baby",4,true},{"Music",4,true},
+                {"Shy",1,true},{"Diamond",1,true},{"Lion",1,true},{"Ninja",1,true},{"Carpenter",1,true},{"Tabby",25,false}})
+            for _,used in ipairs({0,1,2})do
+                local c=ctx(46,used);c.legendaryRoute="eggs";c.layout50=true;c.legendaryChoice=0
+                local q=P.plan(bees,T,c)
+                check(q.starLegendaryCollectors and q.legendaryHunt and q.target,"Held egg Legendary preparation releases four-copy collector forces")
+                local kept={Bubble=0,Frosty=0}
+                for _,b in ipairs(bees)do if kept[b.bee.Type]and q.keep[P.key(b)]then kept[b.bee.Type]+=1 end end
+                check(kept.Bubble==1 and kept.Frosty==1,"Keep one gifted collector of each type for Star coverage")
+                local task=P.startRollTask(q.target,bees,q)
+                check(P.rollTaskSafe(task,q.target,bees,T,q),"Final guard accepts the selected fourth-copy collector")
+                c.legendaryChoice=.999
+                check(P.plan(bees,T,c).target.bee.Type~=q.target.bee.Type,"Random choice can select either collector species")
+                local held=bees[1]
+                check(not P.rollTaskSafe(P.startRollTask(held,bees,q),held,bees,T,q),"The reserved gifted coverage copy remains protected")
+            end
+            local waiting=ctx(46,0);waiting.legendaryRoute="waiting"
+            local q=P.plan(bees,T,waiting)
+            check(not q.starLegendaryCollectors,"No collector-force release without held-egg route")
+        end
         check(P.legendaryRoute(history,2)=="eggs" and P.legendaryRoute(history,1)=="eggs","Both quests permit the Star route with one or two held eggs")
         history.used=1
         check(P.legendaryRoute(history,1)=="eggs","A verified first hatch leaves a one-egg continuation")
