@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.193"
+local SCRIPT_VERSION = "1.8.194"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1986,6 +1986,21 @@ local function giftedBasic(s,cells,p)
     end
     return true
 end
+local function supremeStarFundingStopped(s)
+    local saved=env.FullHiveSSAFundingStop
+    if saved and saved.Owner==player.UserId then return true end
+    local current=AmuletPolicy.read((s.Amulets or {}).Star)
+    local toy=workspace.Toys:FindFirstChild("Supreme Star Amulet Generator")
+    local requirements=toy and toy:FindFirstChild("Requirements")
+    local ok,ready=pcall(function()
+        return requirements~=nil and Reqs.Check(s,loadModule(requirements))==true
+    end)
+    if current and current.rank==5 or ok and ready==true then
+        env.FullHiveSSAFundingStop={Owner=player.UserId,At=os.time(),Reason="Supreme Star Amulet available"}
+        return true
+    end
+    return false
+end
 local function discoverySnapshot(s)
     local cells=scan(s)
     local decision=progression and progression.inspect(s) or {}
@@ -2053,8 +2068,14 @@ local function mythicDiscoveryStep(s,p)
     end
     if rollTask then return false end
     if action.kind=="fund-star-treat" then
+        if supremeStarFundingStopped(s)then
+            Report.MythicDiscovery.Action="wait"
+            Report.MythicDiscovery.Reason="Supreme Star Amulet available; discovery Star Treat funding stopped"
+            return false
+        end
         if not Config.AutoPurchase then return true,"Star Treat purchasing is disabled" end
         local function eligible(fresh)
+            if supremeStarFundingStopped(fresh)then return nil end
             local a,_,d=discoverySnapshot(fresh)
             if a.kind~="fund-star-treat" or a.name~=action.name or d.saveCraftingJelly or d.savingGearHoney then return nil end
             return progression and progression.eventCurrency(fresh,"Ticket") or fresh.Eggs.Ticket or 0

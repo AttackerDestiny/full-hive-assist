@@ -7,17 +7,34 @@ return function(runtime,M)
         "local function hiveFloor()return {}end;local function assertAtlasPaused()assert(H.leased)end\n"..
         "local buy,fixedShopPackage,Packages,Reqs,hiveHoneyReserve=H.buy,H.package,H.Packages,H.Reqs,H.reserve\n"..
         "local AmuletPolicy={starTarget=function()end};local progression={eventCurrency=function(s)return s.Eggs.Ticket or 0 end}\n"..
+        "local supremeStarFundingStopped=H.ssaReady or function()return false end\n"..
         "local function ensureRollTask(p)H.task={x=p.target.x,y=p.target.y,DiscoveryMythic=p.discoveryMythic}end\n"..
         source.."\nreturn mythicDiscoveryStep\nend"))()
     local passed=0
     local function check(v,m)assert(v,m);passed+=1 end
-    for _,scenario in ipairs({"feed","early-gift","reject","changed-decision","tickets","overshoot","treat","unaffordable","acquire"})do
+    do
+        local part=assert(runtime:match("(local function supremeStarFundingStopped%(s%).-)\nlocal function discoverySnapshot"))
+        local make=assert(loadstring("return function(env,player,AmuletPolicy,workspace,Reqs,loadModule) "..part.." return supremeStarFundingStopped end"))()
+        local requirements={};local present=true;local env={};local ready=false;local fail=false
+        local worker=make(env,{UserId=1},{read=function(a)return a end},
+            {Toys={FindFirstChild=function()return {FindFirstChild=function()if present then return requirements end end}end}},
+            {Check=function(s,r)check(r==requirements,"Use actual SSA generator requirements");if fail then error("unavailable")end;return ready end},function(v)return v end)
+        check(not worker({}),"Unmet actual SSA requirements retain funding")
+        fail=true;check(not worker({}),"Unknown SSA requirement result never fabricates eligibility");fail=false
+        present=false;check(not worker({}),"Missing generator requirements do not unlock SSA");present=true
+        ready=true;check(worker({})and env.FullHiveSSAFundingStop.Owner==1,"Verified actual eligibility stops funding")
+        ready=false;check(worker({}),"Once available, later honey spending cannot resume discovery funding")
+        env.FullHiveSSAFundingStop=nil
+        check(worker({Amulets={Star={rank=5}}}),"Owned Supreme Star Amulet proves access")
+    end
+    for _,scenario in ipairs({"feed","early-gift","reject","changed-decision","tickets","overshoot","treat","unaffordable","acquire","ssa-ready","ssa-final-guard"})do
         local H={M=M,Report={Actions=0,Progression={DiscoveryPreparation=true}},env={},Config={AutoPurchase=true,MaxActions=100},calls=0}
         local cell={x=1,y=1,bee={Type="Fuzzy",Traits={},Birth=9}}
         if scenario=="acquire"then cell.bee.Type="Tadpole"end
         local s={Honey=1000,UnlockedCells=44,Eggs={Pineapple=2500,Ticket=750},Honeycomb={x1={y1=cell.bee}}}
         local action={kind="feed",name="Fuzzy",item="Pineapple",amount=2000,x=1,y=1}
-        if scenario=="tickets" or scenario=="overshoot" or scenario=="treat" or scenario=="unaffordable"then action={kind="fund-star-treat",name="Fuzzy"}end
+        if scenario=="tickets" or scenario=="overshoot" or scenario=="treat" or scenario=="unaffordable"or scenario=="ssa-ready"or scenario=="ssa-final-guard"then action={kind="fund-star-treat",name="Fuzzy"}end
+        local readyChecks=0;H.ssaReady=function()readyChecks+=1;return scenario=="ssa-ready"or scenario=="ssa-final-guard"and readyChecks>=4 end
         if scenario=="overshoot"then s.Eggs.Ticket=999 end
         if scenario=="treat"then s.Eggs.Ticket=1250 end
         if scenario=="unaffordable"then s.Honey=99 end
@@ -42,6 +59,7 @@ return function(runtime,M)
         H.Packages={GetCost=function()return {Category="Honey",Amount=100}end,CanPurchase=function()return true end,CanGive=function()return true end,PurchaseRequirements=function()end}
         H.Reqs={Check=function()return true end}
         H.buy=function(item,amount,shop,_,validate)
+            if scenario=="ssa-final-guard"then check(not validate(s),"Post-travel SSA readiness cancels the pending funding purchase");return false end
             check(validate(s),"Fresh purchase validator passes")
             if scenario=="treat"then check(item=="StarTreat"and amount==1 and shop=="TicketShop","Funded tickets buy exactly one Star Treat")
             else check(item=="Ticket"and amount==500 and shop=="TicketDispenser","Ticket funding uses only500 even near1000")end
@@ -49,7 +67,8 @@ return function(runtime,M)
         end
         local worker=factory(H);local p={candidates={cell},complete=true}
         local ok,did=pcall(worker,s,p)
-        if scenario=="reject"then check(not ok and H.env.FullHiveUncertain~=nil and H.calls==1,"Rejected feed stays unresolved and is never replayed")
+        if scenario=="ssa-ready"or scenario=="ssa-final-guard"then check(ok and not did and not H.bought and H.calls==0,"SSA eligibility stops discovery funding before any purchase")
+        elseif scenario=="reject"then check(not ok and H.env.FullHiveUncertain~=nil and H.calls==1,"Rejected feed stays unresolved and is never replayed")
         elseif scenario=="feed"or scenario=="early-gift"then
             check(ok and did and H.env.FullHiveUncertain==nil and not H.leased,"Verified feed clears only its own receipt and releases Atlas")
             check(H.Report.LastMythicFeed.Consumed==(scenario=="early-gift"and 5 or 2000),"Actual server consumption recorded")
