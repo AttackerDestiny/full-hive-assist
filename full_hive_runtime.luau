@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.190"
+local SCRIPT_VERSION = "1.8.192"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1405,7 +1405,48 @@ local function initializeProgression()
             return found
         end,
         move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
+    local gatedPickup=GatedTreasurePickup.new({env=env,report=Report,owner=player.UserId,job=game.JobId,
+        disabled=function()return Config.DryRun or not Config.AutoProgression or env.FullHiveStop or Report.PauseRequested end,
+        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
+            or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
+        allowed=function(route,s)
+            for _,name in ipairs(route.gates)do
+                local gate=workspace.Gates:FindFirstChild(name)
+                local req=gate and gate:FindFirstChild("Requirements")
+                if not req then return false end
+                local ok,result=pcall(function()return Reqs.Check(s,loadModule(req))end)
+                if not ok or result~=true then return false end
+            end
+            -- Supplied Atlas source uses Goo rank2 plus the15 Bee Gate for this lair.
+            if route.goo and not(type(s.Badges)=="table"and type(s.Badges.Goo)=="number"and s.Badges.Goo>=2)then return false end
+            return true
+        end,
+        find=function(route,collectedOnly)
+            local folder=workspace:FindFirstChild("Collectibles")
+            local icon=tostring(EggTypes.Get(route.item).Icon):match("%d+")
+            local found
+            for _,d in ipairs(folder and folder:QueryDescendants("Decal")or {})do
+                local p=d.Parent
+                if p:IsA("BasePart")and (collectedOnly and p.Transparency>=0.5 or not collectedOnly and p.Transparency<0.5) and tostring(d.Texture):match("%d+")==icon
+                    and (p.Position-route.pos).Magnitude<4 then
+                    if found and found~=p then return nil end
+                    found=p
+                end
+            end
+            return found
+        end,
+        collected=function(route)
+            local folder=workspace:FindFirstChild("Collectibles")
+            local icon=tostring(EggTypes.Get(route.item).Icon):match("%d+")
+            for _,d in ipairs(folder and folder:QueryDescendants("Decal")or {})do
+                local p=d.Parent
+                if p:IsA("BasePart")and p.Transparency>=0.5 and tostring(d.Texture):match("%d+")==icon
+                    and (p.Position-route.pos).Magnitude<4 then return true end
+            end
+            return false
+        end,clock=os.clock,move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
     progression=createProgression({
+        collectTreasures=function(s)return gatedPickup.step(s)end,
         collectDiamond=function(s,gear)return diamondPickup.step(s,gear)end,
         Policy=ProgressionPolicy,Funds=ProgressionFunds,HatchReceipt=ProgressionHatchReceipt,
         BlenderReceipt=ProgressionBlenderReceipt,

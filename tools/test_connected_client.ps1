@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][string]$ClientId,[string]$BundlePath,[switch]$CheckFinalBabyQuota,[string]$TestFilePath)
+param([Parameter(Mandatory=$true)][string]$ClientId,[string]$BundlePath,[switch]$CheckFinalBabyQuota,[string]$TestFilePath)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 if (-not $BundlePath) { $BundlePath=Join-Path $project 'core.luau' }
@@ -98,6 +98,9 @@ $settingsSource=[regex]::Match($bundle,'local FeatherSettings = \(function\(\)\n
 $starFundingTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_star_funding_runtime.luau') -Raw
 $hideTokensTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_hide_tokens.luau') -Raw
 $diamondTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_diamond_pickup.luau') -Raw
+$gatedTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_gated_treasure_pickup.luau') -Raw
+$gatedSource=Get-Content -LiteralPath (Join-Path $project 'gated_treasure_pickup.luau') -Raw
+$code+='local gatedOK,gatedResult=pcall(assert(loadstring([======['+$gatedTests+']======]))(),assert(loadstring([======['+$gatedSource+']======]))());assert(gatedOK,gatedResult);'
 $diamondSource=Get-Content -LiteralPath (Join-Path $project 'diamond_pickup.luau') -Raw
 $code+='local diamondOK,diamondResult=pcall(assert(loadstring([======['+$diamondTests+']======]))(),assert(loadstring([======['+$diamondSource+']======]))());assert(diamondOK,diamondResult);'
 $tokenVisibilitySource=[regex]::Match($bundle,'local FeatherTokenVisibility = \(function\(\)\n(.*?)\nend\)\(\)\n',[Text.RegularExpressions.RegexOptions]::Singleline).Groups[1].Value
@@ -194,7 +197,7 @@ local blenderReceiptOK,blenderReceiptResult=true,{notApplicable=true}
 if hasBlenderReceipt then blenderReceiptOK,blenderReceiptResult=pcall(assert(loadstring(blenderReceiptTests))(),assert(loadstring(blenderReceipt))()) end
 local amuletOK,amuletResult,questOK,questResult=true,{notApplicable=true},true,{notApplicable=true}
 if hasBackground then amuletOK,amuletResult=pcall(assert(loadstring(amuletTests))(),assert(loadstring(amulets))());questOK,questResult=pcall(assert(loadstring(questTests))(),assert(loadstring(quests))()) end
-return {diamondPickup={ok=diamondOK,result=diamondResult},shyStatus={ok=shyStatusOK,result=shyStatusResult},hideTokens={ok=hideTokensOK,result=hideTokensResult},allPassed=diamondOK and shyStatusOK and hideTokensOK and starFundingOK and layout50OK and shyBoundaryOK and atlasProgressionOK and atlasAccessOK and viciousOK and dashboardOK and restartOK and rollLeaseOK and mythicRuntimeOK and mythicOK and settingsOK and atlasValuesOK and materialFarmOK and main~=nil and star~=nil and policyOK and recoveryOK and collectorOK and batchOK and starJellyOK
+return {gatedPickups={ok=gatedOK,result=gatedResult},diamondPickup={ok=diamondOK,result=diamondResult},shyStatus={ok=shyStatusOK,result=shyStatusResult},hideTokens={ok=hideTokensOK,result=hideTokensResult},allPassed=diamondOK and shyStatusOK and hideTokensOK and starFundingOK and layout50OK and shyBoundaryOK and atlasProgressionOK and atlasAccessOK and viciousOK and dashboardOK and restartOK and rollLeaseOK and mythicRuntimeOK and mythicOK and settingsOK and atlasValuesOK and materialFarmOK and main~=nil and star~=nil and policyOK and recoveryOK and collectorOK and batchOK and starJellyOK
     and starPreflightOK and starProgressOK and finalOccupancyOK and connectedReviewOK and failsafeOnlyOK and finalBabyOK and progressionOK and progressionFactsOK and fundsOK and hatchReceiptOK and blenderReceiptOK and amuletOK and questOK,
     starFunding={ok=starFundingOK,result=starFundingResult},layout50={ok=layout50OK,result=layout50Result},shyBoundary={ok=shyBoundaryOK,result=shyBoundaryResult},atlasProgression={ok=atlasProgressionOK,result=atlasProgressionResult},atlasAccess={ok=atlasAccessOK,result=atlasAccessResult},viciousCrab={ok=viciousOK,result=viciousResult},dashboard={ok=dashboardOK,result=dashboardResult},restart={ok=restartOK,result=restartResult},rollLease={ok=rollLeaseOK,result=rollLeaseResult},mythicRuntime={ok=mythicRuntimeOK,result=mythicRuntimeResult},mythic={ok=mythicOK,result=mythicResult},settings={ok=settingsOK,result=settingsResult},atlasValues={ok=atlasValuesOK,result=atlasValuesResult},materialFarm={ok=materialFarmOK,result=materialFarmResult},main=main~=nil,mainError=mainError,embeddedStar=star~=nil,starError=starError,
     policy={ok=policyOK,result=policyResult},recovery={ok=recoveryOK,result=recoveryResult},collector={ok=collectorOK,result=collectorResult},batch={ok=batchOK,result=batchResult},starJelly={ok=starJellyOK,result=starJellyResult},

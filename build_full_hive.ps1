@@ -26,6 +26,7 @@ try {
     $settingsSource = Get-Content -LiteralPath feather_settings.luau -Raw
     $tokenVisibilitySource = Get-Content -LiteralPath feather_token_visibility.luau -Raw
     $diamondPickupSource = Get-Content -LiteralPath diamond_pickup.luau -Raw
+    $gatedPickupSource = Get-Content -LiteralPath gated_treasure_pickup.luau -Raw
     $mythicSource = Get-Content -LiteralPath mythic_discovery.luau -Raw
     $atlasCallbackValues = Get-Content -LiteralPath atlas_callback_values.luau -Raw
     $atlasProgressionControl = Get-Content -LiteralPath atlas_progression_control.luau -Raw
@@ -66,6 +67,7 @@ try {
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
     $progressionSources="local DiamondPickup = (function()`n$diamondPickupSource`nend)()`n"+$progressionSources
+    $progressionSources="local GatedTreasurePickup = (function()`n$gatedPickupSource`nend)()`n"+$progressionSources
     $progressionSources="local MythicDiscovery = (function()`n$mythicSource`nend)()`n"+$progressionSources
     $progressionSources="local atlasCallbackValues = (function()`n$atlasCallbackValues`nend)()`n"+$progressionSources
     $progressionSources="local FeatherRestart = (function()`n$restartSource`nend)()`n"+$progressionSources
