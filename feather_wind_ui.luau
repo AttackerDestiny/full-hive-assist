@@ -149,6 +149,7 @@ end
 
 local jellyObjectives={
     ["layout50-targets"]="Building the 50-slot blue layout",
+    ["post-star-honey-rebuild"]="Post-Star rebuild: keeping gifted Bubble/Frosty; blue quotas wait for equipped SSA",
     ["layout50-surplus"]="Replacing a surplus Baby or Music",
     ["Replacing normal Basic Bee"]="Replacing normal Basic bees",
     ["collector"]="Building the collector lineup",

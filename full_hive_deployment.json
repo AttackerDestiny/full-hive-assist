@@ -3289,27 +3289,30 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.201",
-    "sha256": "5A393CC4E7389D447685FD59C3040961052D77136A27AD602533AADA5F8430EA",
+    "version": "1.8.203",
+    "sha256": "479EAE0A7C253F9713AC8232D0E8FA95C5C9E34DF6EC4D0DE27DB0F3EA325214",
     "accounts": [
       {
         "account": "QuackAltear1",
         "executor": "Potassium",
         "jobId": "104ae27d-bc2e-4f94-acd2-3913a7b82690",
-        "startedAt": 1796626954,
+        "startedAt": 1796627742,
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
-        "paused": false
+        "paused": false,
+        "blueQuotaActive": false,
+        "honeyRebuild": true,
+        "actualAtlasStopped": false
       }
     ],
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "rebuildObserved": true,
-    "rebuildComplete": false,
-    "gummyPortalNaturalLiveVerified": false
+    "newGiftedBubbleNaturalResultObserved": false,
+    "existingGiftedCollectorsPreserved": true,
+    "newGiftedBubbleSwitchIsolatedTests": true
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6157,10 +6160,10 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.201",
+    "version": "1.8.203",
     "date": "2026-12-07",
-    "sha256": "5A393CC4E7389D447685FD59C3040961052D77136A27AD602533AADA5F8430EA",
-    "validation": "10056 offline checks; connected allPassed=true; main/embedded compile;42 markers",
-    "liveDeployment": "QuackAltear1 Potassium runtime/report/UI201 StartedAt1796626954; rebuild rolling observed; Gummy portal isolated only"
+    "sha256": "479EAE0A7C253F9713AC8232D0E8FA95C5C9E34DF6EC4D0DE27DB0F3EA325214",
+    "validation": "10068 offline; connected allPassed=true;42 markers/main/embedded compile",
+    "liveDeployment": "QuackAltear1 Potassium runtime/report/UI203 StartedAt1796627742"
   }
 }

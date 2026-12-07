@@ -473,8 +473,22 @@ P.layoutEvents={"Tabby","Gummy","Vicious","Festive","Puppy"}
 function P.layoutShyReduced(capacity)
     return type(capacity)=="number"and capacity%1==0 and capacity>=45 and capacity<=50
 end
+function P.blueQuotaReady(stats)
+    local star=type(stats.Amulets)=="table"and stats.Amulets.Star
+    if type(star)~="table"or star.Type~="Supreme Star Amulet"or type(star.Mods)~="table"then return false end
+    if type(stats.DiscGiftTypes)~="table"then return false end
+    local found,n={},0
+    for k,v in pairs(stats.DiscGiftTypes)do
+        local id=v==true and k or v
+        if(type(id)=="number"and id>0 and id%1==0 or type(id)=="string"and #id>0)and not found[id]then
+            found[id]=true;n+=1
+        end
+    end
+    return n>=40
+end
 function P.planLayout50(cells,types,ctx)
     local stage=P.stage(ctx)
+    local huntBlue=ctx.blueQuotaActive~=false
     local keep,protected,temporary,needs,candidates={},{},{},{},{}
     local bear=P.count(cells,"Bear")>0
     local base=47+(bear and 1 or 0)
@@ -495,19 +509,33 @@ function P.planLayout50(cells,types,ctx)
         for i=1,math.min(amount,#ranked)do local k=P.key(ranked[i]);keep[k]=true;protected[k]=true end
     end
     local goals={}
-    local function goal(name,amount,gifted)
+    local function goal(name,amount,gifted,hunt)
         goals[name]={amount=amount,gifted=gifted==true}
         reserve(name,amount,gifted)
         local count=P.count(cells,name,gifted)
-        if count<amount then needs[#needs+1]={name=name,amount=amount-count,gifted=gifted==true}end
+        if hunt~=false and count<amount then needs[#needs+1]={name=name,amount=amount-count,gifted=gifted==true}end
     end
     goal("Baby",4,false);goal("Music",4,false);goal("Shy",1,true)
-    for _,name in ipairs(P.layoutSingles)do goal(name,name=="Diamond"and diamondGoal or 1,true)end
+    for _,name in ipairs(P.layoutSingles)do
+        goal(name,name=="Diamond"and diamondGoal or 1,true,name~="Diamond"or huntBlue)
+        if name=="Diamond"and not huntBlue and P.count(cells,name,true)<1 then
+            needs[#needs+1]={name=name,amount=1,gifted=true}
+        end
+    end
     for _,name in ipairs(P.layoutEvents)do goal(name,1,false)end
     if bear then goal("Bear",1,false)end
-    goal("Tadpole",10,false);goal("Buoyant",15,false)
+    goal("Tadpole",10,false,huntBlue);goal("Buoyant",15,false,huntBlue)
+    if not huntBlue then
+        -- Original post-egg rebuild: gifted flexible fillers finish their cells.
+        -- Blue Mythics remain opportunistic keeps until SSA is equipped.
+        for _,c in ipairs(cells)do
+            if P.gifted(c)and(c.bee.Type=="Bubble"or c.bee.Type=="Frosty")then
+                keep[P.key(c)],protected[P.key(c)]=true,true
+            end
+        end
+    end
     -- Event gifting remains the existing Star Treat workflow, without extra cells.
-    if stage=="final"then for _,name in ipairs(P.layoutEvents)do
+    if huntBlue and stage=="final"then for _,name in ipairs(P.layoutEvents)do
         if P.count(cells,name,true)==0 then needs[#needs+1]={name=name,amount=1,gifted=true}end
     end end
     local frosties={}
@@ -528,24 +556,31 @@ function P.planLayout50(cells,types,ctx)
         if priority(a)~=priority(b)then return priority(a)<priority(b)end
         return P.key(a)<P.key(b)
     end)
+    if not huntBlue then
+        local fixedDemand=0
+        for _,n in ipairs(needs)do if types[n.name].Rarity~="Event"then fixedDemand+=n.amount end end
+        local filler=math.max(0,#candidates-fixedDemand)
+        if filler>0 then needs[#needs+1]={name="Bubble",amount=filler,gifted=true,filler=true,flexible=true}end
+    end
     local fallback={}
     for _,c in ipairs(candidates)do if not P.isUsableCollector(c,cells,{questRetired={Shy=true}})then fallback[#fallback+1]=c end end
     local recovery=ctx.collectorFallback==true and #fallback>0
     local royalNeed=false
     for _,n in ipairs(needs)do if n.name~="Basic"and types[n.name].Rarity~="Event"then royalNeed=true end end
     local target=royalNeed and candidates[1]or nil
-    local reason=target and "layout50-targets"or nil
+    local reason=target and(huntBlue and "layout50-targets"or "post-star-honey-rebuild")or nil
     if candidates[1]and priority(candidates[1])==0 then target=candidates[1];reason="layout50-surplus"end
     local mode="gifted"
     if recovery and target then mode,reason=P.recoveryMode(ctx.honey);target=fallback[1]end
     local capacity=P.capacityStatus(cells,keep,needs,ctx.slots)
-    return {layout50=true,stage=stage,keep=keep,protected=protected,temporary=temporary,needs=needs,candidates=candidates,
+    return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=not huntBlue and not target and #candidates==0,
+        stage=stage,keep=keep,protected=protected,temporary=temporary,needs=needs,candidates=candidates,
         target=target,reason=reason,mode=mode,legendaryHunt=false,legendaryRoute=ctx.legendaryRoute,
         questRetired={Shy=true,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=4,
         forceQuotasReady=P.count(cells,"Baby")>=4 and P.count(cells,"Music")>=4 and P.count(cells,"Shy",true)>=1,
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
         capacityStatus=capacity,fallbackCandidates=fallback,collectorFallback=recovery,recoveryGifted=mode=="gifted",
-        complete=stage=="final"and ctx.slots==50 and #cells==50 and #needs==0 and #candidates==0,
+        complete=huntBlue and stage=="final"and ctx.slots==50 and #cells==50 and #needs==0 and #candidates==0,
         layout={Bear=bear,FixedSlots=22+(bear and 1 or 0),Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
 end
 function P.plan(cells, types, ctx)

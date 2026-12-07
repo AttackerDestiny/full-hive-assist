@@ -72,7 +72,9 @@ return function(P,T,runtime,G,M,Q,background)
     local make=assert(loadstring("return function(Policy,Types,env,s) local Config={Layout50=true,HoneyReserve=0,DryRun=false,AutoPurchase=true}; local Report={};local Packages={PlayerHas=function()return true end};local rollTask=env.FullHiveRollTask;local player={UserId=7};local game={JobId='test'};local function hive()return {Name='TestHive'}end;local function starEggUses(s)return s.Totals.EggUses.Star or 0 end;"..source.." local p=plan(s);return p,Report,env end"))()
     local function stats(cells)
         local comb={};for _,cell in ipairs(cells)do local col='x'..cell.x;comb[col]=comb[col]or{};comb[col]['y'..cell.y]=cell.bee end
-        return {Honey=1e15,UnlockedCells=50,Eggs={RoyalJelly=1000000},Honeycomb=comb,Totals={Purchases={Eggs={RoyalJelly=75}},EggUses={Star=2}}}
+        local discovered={};for i=1,40 do discovered[i]=i end
+        return {Amulets={Star={Type='Supreme Star Amulet',Mods={}}},DiscGiftTypes=discovered,
+            Honey=1e15,UnlockedCells=50,Eggs={RoyalJelly=1000000},Honeycomb=comb,Totals={Purchases={Eggs={RoyalJelly=75}},EggUses={Star=2}}}
     end
     local c=fixture(true);local p,r=make(P,T,{},stats(c))
     check(p.layout50 and p.complete and r.Layout50.Required==50,"Actual runtime context enables the new profile")

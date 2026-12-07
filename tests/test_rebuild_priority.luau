@@ -30,5 +30,42 @@ return function(P,T,runtime,Star)
     add('Tadpole',10);add('Buoyant',15)
     local final,done=make({Layout50=true},T,Star,P,full,50)
     check(#full==50 and not final(s).complete and not done(s),'Event-only gifting cannot deadlock behind rebuild')
+    local d={};for i=1,40 do d[i]=i end
+    s.DiscGiftTypes=d
+    check(not P.blueQuotaReady(s),'Discovery unlock alone cannot hunt blue quotas')
+    s.Amulets={Star={Type='Diamond Star Amulet',Mods={}}}
+    check(not P.blueQuotaReady(s),'Diamond Star is not equipped SSA')
+    s.Amulets.Star.Type='Supreme Star Amulet'
+    check(P.blueQuotaReady(s),'Forty discovered and actual equipped SSA enables hunting')
+    s.DiscGiftTypes[40]=nil;check(not P.blueQuotaReady(s),'Unknown or insufficient unlock evidence fails closed')
+    s.DiscGiftTypes[40]=1;check(not P.blueQuotaReady(s),'Duplicates cannot fabricate40 discoveries')
+    s.DiscGiftTypes[40]=40
+    local c={}
+    local function cell(name,gifted)local i=#c+1;local a={x=(i-1)%5+1,y=math.floor((i-1)/5)+1,bee={Type=name,Traits=gifted and {'Gifted'}or{}}};c[i]=a;return a end
+    for _=1,4 do cell('Baby');cell('Music')end
+    cell('Shy',true)
+    for _,name in ipairs(P.layoutSingles)do cell(name,true)end
+    for _,name in ipairs(P.layoutEvents)do cell(name,true)end
+    cell('Tadpole');cell('Buoyant')
+    local first=cell('Bubble',true);local second=cell('Bubble',true);cell('Frosty',true)
+    while #c<46 do cell('Shocked')end
+    local x={layout50=true,slots=46,starUsed=2,jelly=10000,honey=7e10,blueQuotaActive=false}
+    local q=P.plan(c,T,x)
+    for _,n in ipairs(q.needs)do check(n.name~='Tadpole'and n.name~='Buoyant','Pre-SSA never hunts blue quota')end
+    check(q.keep[P.key(first)]and q.keep[P.key(second)],'Every gifted flexible filler kept before SSA')
+    local target=q.target;local task=P.startRollTask(target,c,q);task.Rolled=true
+    target.bee={Type='Bubble',Traits={'Gifted'}};q=P.plan(c,T,x)
+    check(P.rollTaskDone(task,target,c,T,q)and not P.rollTaskSafe(task,target,c,T,q),'New gifted Bubble finishes exact task and cannot be rolled again')
+    check(q.target and P.key(q.target)~=P.key(target),'Next target is a different cell')
+    x.blueQuotaActive=true;q=P.plan(c,T,x)
+    local blueNeed=false;for _,n in ipairs(q.needs)do if n.name=='Tadpole'or n.name=='Buoyant'then blueNeed=true end end
+    check(blueNeed,'SSA explicitly enables missing blue quota hunts')
+    x.blueQuotaActive=false
+    for _,v in ipairs(c)do if not q.keep[P.key(v)]then v.bee={Type='Frosty',Traits={'Gifted'}}end end
+    q=P.plan(c,T,x)
+    check(q.honeyRebuildComplete and not q.complete,'Filled honey rebuild releases priority without claiming endgame')
+    x.slots=50;q=P.plan(c,T,x)
+    local extraDiamond=false;for _,n in ipairs(q.needs)do if n.name=='Diamond'then extraDiamond=true end end
+    check(not extraDiamond,'Pre-SSA does not hunt extra blue-layout Diamonds')
     return {passed=passed}
 end

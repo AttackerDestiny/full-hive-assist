@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.201"
+local SCRIPT_VERSION = "1.8.203"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1036,11 +1036,12 @@ local function postStarRebuildPlan(s)
     local cells,slots=scan(s)
     if slots<44 then return nil end
     return Policy.plan(cells,Types,{slots=slots,starUsed=starEggUses(s),layout50=true,rebuildPriority=true,
+        blueQuotaActive=Policy.blueQuotaReady(s),
         eggs=s.Eggs,jelly=s.Eggs.RoyalJelly or 0,honey=s.Honey or 0,activeRollTask=rollTask})
 end
 local function postStarRebuild(s)
     local p=postStarRebuildPlan(s)
-    return p~=nil and not p.complete and (p.target~=nil or p.growth.Empty>0 or p.capacityStatus.Capacity<50)
+    return p~=nil and not p.honeyRebuildComplete and not p.complete and (p.target~=nil or p.growth.Empty>0 or p.capacityStatus.Capacity<50)
 end
 local function hiveHoneyReserve(s)
     local reserve=Config.HoneyReserve
@@ -1085,7 +1086,7 @@ local function context(s,slots)
         or (env.FullHiveCollectorFallback~=true and jelly>=normalRefill) then
         collectorFallback=false
     end
-    return {rebuildPriority=postStarRebuild(s),quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
+    return {blueQuotaActive=Policy.blueQuotaReady(s),rebuildPriority=postStarRebuild(s),quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
         questRetired=retirements,bubbleMaskOwned=bubbleMaskOwned,
         collectorFallback=collectorFallback,enforceGrowth=true,eggs=s.Eggs,
         canRefill30k=Config.AutoPurchase and usable>=Policy.jellyCost(bought.RoyalJelly or 0,30000)}
@@ -1095,6 +1096,9 @@ local function plan(s)
     local ctx=context(s,slots)
     local p=Policy.plan(cells,Types,ctx)
     Report.Layout50=p.layout
+    Report.BlueQuotaActive=p.blueQuotaActive
+    Report.PostStarHoneyRebuild=p.layout50 and p.blueQuotaActive==false and not p.honeyRebuildComplete or false
+    Report.PostStarHoneyRebuildComplete=p.honeyRebuildComplete==true
     Report.StarEggRoute=ctx.legendaryRoute
     -- The exception activates only when the actual Star handoff is funded,
     -- has a verified egg budget and still has a missing gifted Mythic outcome.
