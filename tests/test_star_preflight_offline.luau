@@ -34,6 +34,15 @@ return function(source, types)
             c.bee.Traits={"Gifted"}
             local protected=name=="Tadpole"or name=="Buoyant";check(P.permanent(c,types)==protected and P.prepSafe(c,{c},types)==not protected,"Only gifted blue Mythics remain protected in funded preparation: "..name)
         end end
+        P.refreshStarSafety({Amulets={Star={Type="Supreme Star Amulet",Mods={}}}})
+        for name,info in pairs(types)do if info.Rarity=="Mythic"then
+            for _,gifted in ipairs({false,true})do
+                local c={x=1,y=1,bee={Type=name,Traits=gifted and {"Gifted"}or{}}}
+                check(not P.prepSafe(c,{c},types)and not P.starSafe(c,{c},types,required),"Equipped SSA disables Mythic preparation exception: "..name)
+            end
+        end end
+        P.refreshStarSafety({Amulets={Star={Type="Diamond Star Amulet",Mods={}}}})
+        check(not P.starSSAEquipped,"Diamond Star does not disable the qualified exception")
         P.ignoreNormalMythics=false
         local c={x=1,y=1,bee={Type="Fuzzy",Traits={}}}
         check(P.permanent(c,types)and not P.prepSafe(c,{c},types),"Outside funded Star preparation normal Mythics retain existing protection")

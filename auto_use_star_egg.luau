@@ -352,6 +352,11 @@ Policy.optionalMythics = {Spicy=true, Vector=true}
 Policy.giftedDiscovered = {}
 Policy.postEgg = false
 Policy.ignoreNormalMythics = false
+Policy.starSSAEquipped = false
+function Policy.refreshStarSafety(stats)
+    local star=type(stats.Amulets)=="table"and stats.Amulets.Star
+    Policy.starSSAEquipped=type(star)=="table"and star.Type=="Supreme Star Amulet"and type(star.Mods)=="table"
+end
 -- Early-game fail-safe targets. Bubble/Frosty are quantity-flexible and are
 -- handled as permanent species below; Baby/Music are four-slot fallbacks.
 local giftedSingles = {"Bomber", "Bumble", "Cool", "Looker", "Bucko",
@@ -365,7 +370,7 @@ local function isGifted(bee)
 end
 local function key(cell) return cell.x .. "," .. cell.y end
 function Policy.normalStarMythic(cell,types)
-    return Policy.ignoreNormalMythics and cell.bee and types[cell.bee.Type].Rarity=="Mythic"
+    return Policy.ignoreNormalMythics and not Policy.starSSAEquipped and cell.bee and types[cell.bee.Type].Rarity=="Mythic"
         and not (isGifted(cell.bee)and(cell.bee.Type=="Tadpole"or cell.bee.Type=="Buoyant"))
 end
 function Policy.permanent(cell, types)
@@ -420,6 +425,7 @@ function Policy.stageMissing(cells, types, includeLegendary)
     return missing
 end
 function Policy.starSafe(cell, cells, types, required)
+    if Policy.starSSAEquipped and cell.bee and types[cell.bee.Type].Rarity=="Mythic"then return false end
     if Policy.ignoreNormalMythics and Policy.flexible(cell)then
         return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
     end
@@ -463,6 +469,7 @@ function Policy.starSpace(cells,types)
     return space
 end
 function Policy.prepSafe(cell,cells,types)
+    if Policy.starSSAEquipped and cell.bee and types[cell.bee.Type].Rarity=="Mythic"then return false end
     if cell.bee and types[cell.bee.Type].Rarity=="Mythic"then
         if Policy.ignoreNormalMythics then return Policy.normalStarMythic(cell,types)==true end
         return Policy.starSpace(cells,types).released[key(cell)]==true
@@ -841,6 +848,7 @@ local function deferStars(reason)
 end
 local function updateReport()
     local stats, cells, counts, missing = scan()
+    Policy.refreshStarSafety(stats)
     Report.Missing = missing
     Report.RoyalJelly = stats.Eggs.RoyalJelly or 0
     Report.StarEggs = stats.Eggs.Star or 0
@@ -930,6 +938,7 @@ local function useItem(target, item, phase)
     assert(ownsHive(), "No claimed hive")
     refreshStats()
     local stats, cells = scan()
+    Policy.refreshStarSafety(stats)
     if item == "RoyalJelly" then
         local settings = stats.Settings or {}
         assert((settings.RollToGifted == true) == (Report.RollMode == "gifted")
