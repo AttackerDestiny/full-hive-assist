@@ -9,8 +9,15 @@ return function(H)
         if not H.allowed(s)or (s.Eggs.Gumdrops or 0)<1 then return false end
         local part=H.part();if not part then return false end
         H.move(part);H.near(part)
+        H.land(part)
+        local ready=false
+        for _=1,40 do
+            H.wait(0.25)
+            if H.ready(part)then ready=true;break end
+        end
+        if not ready then H.release();return false end
         s=H.refresh()
-        if not H.allowed(s)or (s.Eggs.Gumdrops or 0)<1 or H.pending()or not H.canActivate()then H.release();return false end
+        if not H.allowed(s)or (s.Eggs.Gumdrops or 0)<1 or H.pending()or not H.canActivate()or not H.ready(part)then H.release();return false end
         H.near(part)
         local receipt={Kind="gummy-lair-entry",Owner=H.owner,Job=H.job,Before=s.Eggs.Gumdrops,State="pending"}
         H.env.FullHiveGummyEntryReceipt=receipt

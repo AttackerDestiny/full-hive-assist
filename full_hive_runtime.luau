@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.204"
+local SCRIPT_VERSION = "1.8.205"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1440,6 +1440,20 @@ local function initializeProgression()
         end,
         move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
     local enterGummy=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,
+        land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
+        ready=function(part)
+            checkStop();assertAtlasPaused()
+            local r=root();local h=r.Parent:FindFirstChildOfClass("Humanoid")
+            if not h or h.FloorMaterial==Enum.Material.Air or math.abs(r.AssemblyLinearVelocity.Y)>1 then return false end
+            local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={part}
+            if not workspace:Raycast(r.Position,Vector3.new(0,-8,0),params)then return false end
+            local gui=loadModule(RS.ScreenInfo):GetScreenGui();local alerts=gui and gui:FindFirstChild("Alerts")
+            local expected=loadModule(RS.Translate)("The Gummy Bee wants Gumdrops")
+            for _,label in ipairs(alerts and alerts:GetChildren()or{})do
+                if label:IsA("TextLabel")and label.Visible and label.Text==expected and label.TextTransparency<1 then return true end
+            end
+            return false
+        end,
         inside=function()return (root().Position-Vector3.new(272,25294,-871)).Magnitude<500 end,
         pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain end,
         allowed=function(s)
