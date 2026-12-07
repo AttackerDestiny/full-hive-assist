@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.195"
+local SCRIPT_VERSION = "1.8.200"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -242,8 +242,10 @@ local function initializeModules()
     EggTypes=loadModule(waitForChild(RS,"EggTypes"))
     if ProgressionPolicy and createProgressionFacts and createProgression then
         Packages=loadModule(waitForChild(RS,"ItemPackages"))
+        Packages=packageReadCompat(Packages,getthreadidentity or getidentity,setthreadidentity or setidentity)
         Recipes=loadModule(waitForChild(RS,"BlenderRecipes"))
         Reqs=loadModule(waitForChild(RS,"StatReqs"))
+        Reqs=packageReadCompat(Reqs,getthreadidentity or getidentity,setthreadidentity or setidentity)
         Accessories=loadModule(waitForChild(RS,"Accessories"))
         CellTools=loadModule(waitForChild(RS,"CellTools"))
         OsTime=loadModule(waitForChild(RS,"OsTime"))
@@ -662,13 +664,17 @@ local function move(part,pickup)
     local attachment=Instance.new("Attachment"); attachment.Name="FullHiveAttachment"; attachment.Parent=r
     local align=Instance.new("AlignPosition")
     align.Name="FullHiveAlign"; align.Mode=Enum.PositionAlignmentMode.OneAttachment
-    align.Attachment0=attachment; align.MaxForce=1000000; align.MaxVelocity=Config.Speed
+    align.Attachment0=attachment; align.MaxForce=math.huge; align.MaxVelocity=Config.Speed
     align.ApplyAtCenterOfMass=true
-    align.Responsiveness=45; align.Position=r.Position; align.Parent=r
+    align.Responsiveness=20; align.Position=r.Position; align.Parent=r
     local orientation=Instance.new("AlignOrientation")
     orientation.Name="FullHiveOrientation"; orientation.Attachment0=attachment
     orientation.Mode=Enum.OrientationAlignmentMode.OneAttachment
     orientation.RigidityEnabled=true; orientation.CFrame=r.CFrame; orientation.Parent=r
+    if typeof(r.CFrame)=="CFrame"then
+        local _,yaw=r.CFrame:ToOrientation()
+        orientation.CFrame=CFrame.Angles(0,yaw,0)
+    end
     local movingHumanoid=r.Parent:FindFirstChildOfClass("Humanoid")
     local previousHumanoidState=movingHumanoid and type(movingHumanoid.GetState)=="function" and movingHumanoid:GetState()
     local collision={}
@@ -676,7 +682,7 @@ local function move(part,pickup)
     local map=workspace:FindFirstChild("Map")
     local fences=map and map:FindFirstChild("Fences")
     local connections={}
-    local tween,cleaned
+    local cleaned
     local function enroll(p)
         if cleaned or not p:IsA("BasePart") then return end
         if collision[p]==nil then collision[p]=p.CanCollide end
@@ -686,7 +692,6 @@ local function move(part,pickup)
         if cleaned then return end
         cleaned=true
         if cleanupMove==cleanup then cleanupMove=nil end
-        if tween then tween:Cancel() end
         for _,connection in ipairs(connections) do connection:Disconnect() end
         -- Restore physical support while the owned position hold still exists.
         for p,v in pairs(collision) do if p.Parent then p.CanCollide=v end end
@@ -696,13 +701,25 @@ local function move(part,pickup)
         end
         if previousHumanoidState and movingHumanoid.Parent and movingHumanoid.Health>0
             and type(movingHumanoid.ChangeState)=="function" then
-            movingHumanoid:ChangeState(previousHumanoidState)
+            movingHumanoid:ChangeState(previousHumanoidState==Enum.HumanoidStateType.Physics
+                and Enum.HumanoidStateType.Freefall or previousHumanoidState)
         end
         align:Destroy(); orientation:Destroy(); attachment:Destroy()
         if r.Parent then r.AssemblyLinearVelocity=Vector3.zero end
     end
     cleanupMove=cleanup
     local ok,err=pcall(function()
+        if movingHumanoid and type(movingHumanoid.MoveTo)=="function"then movingHumanoid:MoveTo(r.Position)end
+        local function stopLocomotion(track)
+            local name=string.lower(track.Name or "")
+            if name=="walkanim"or name=="runanim"or name=="walk"or name=="run"then track:Stop(0.1)end
+        end
+        if movingHumanoid and type(movingHumanoid.GetPlayingAnimationTracks)=="function"then
+            for _,track in ipairs(movingHumanoid:GetPlayingAnimationTracks())do stopLocomotion(track)end
+            if movingHumanoid.AnimationPlayed then
+                connections[#connections+1]=movingHumanoid.AnimationPlayed:Connect(stopLocomotion)
+            end
+        end
         if movingHumanoid and type(movingHumanoid.ChangeState)=="function" then
             movingHumanoid:ChangeState(Enum.HumanoidStateType.Physics)
         end
@@ -831,7 +848,6 @@ local function move(part,pickup)
             waypoints=flightTo(target)
         end
         local movement=Report.Movement
-        local tweenService=game:GetService("TweenService")
         local function checkTravel()
             pauseCheckpoint()
             if characterRoot()~=r then error(CHARACTER_UNAVAILABLE,0) end
@@ -843,15 +859,13 @@ local function move(part,pickup)
                 local tolerance=i==#points and (pickup and 0.75 or hivePad and 0.75 or grounded and 1.5 or 4) or 2
                 local segmentSpeed,deadline
                 local function startSegment()
-                    if tween then tween:Cancel() end
                     segmentSpeed=Config.Speed
                     align.MaxVelocity=segmentSpeed
-                    align.Position=r.Position
                     local duration=math.max(0.2,(point-r.Position).Magnitude/segmentSpeed)
                     deadline=os.clock()+duration+15
                     movement.Speed=segmentSpeed
-                    tween=tweenService:Create(align,TweenInfo.new(duration,Enum.EasingStyle.Linear),{Position=point})
-                    tween:Play()
+                    -- Atlas tweenTo drives AlignPosition directly at its velocity cap.
+                    align.Position=point
                 end
                 startSegment()
                 local reached
@@ -863,8 +877,6 @@ local function move(part,pickup)
                     if Config.Speed~=segmentSpeed then startSegment() end
                     task.wait(0.1)
                 until false
-                tween:Cancel()
-                tween=nil
                 if not reached then return false end
                 align.Position=point
             end

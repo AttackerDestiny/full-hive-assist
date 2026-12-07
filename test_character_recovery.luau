@@ -217,6 +217,18 @@ return function(runtime)
     -- Run the actual movement function against fake Instances/services. Killing
     -- the fake character during Tween:Play must restore collisions/constraints.
     local movement=assert(runtime:match("(local function move%(part,pickup%).-)\nlocal function setSettings"))
+    check(not movement:find('GetService("TweenService")',1,true),"Atlas movement drives AlignPosition directly without a target-property TweenService tween")
+    check(movement:find('align.MaxForce=math.huge',1,true)and movement:find('align.Responsiveness=20',1,true),"Atlas force and response settings are preserved")
+    check(movement:find('orientation.CFrame=CFrame.Angles(0,yaw,0)',1,true),"Orientation keeps yaw while removing inherited pitch and roll")
+    do
+        local body=assert(movement:match("local function stopLocomotion%(track%)(.-)\n        end"))
+        local stop=assert(loadstring("return function(track)"..body.." end"))()
+        for _,name in ipairs({"WalkAnim","RunAnim","walk","run","idle","tool"})do
+            local stopped=false
+            stop({Name=name,Stop=function()stopped=true end})
+            check(stopped==(name~="idle"and name~="tool"),"Only locomotion animations stop: "..name)
+        end
+    end
     local movementFactory=assert(loadstring("return function(player,game,workspace,Instance,descendants,Report,clock)\n"..
         "local os={clock=clock or os.clock,time=os.time}\n"..
         "local RaycastParams={new=function() return {} end}\n"..
@@ -251,7 +263,7 @@ return function(runtime)
         local state=Enum.HumanoidStateType.Running
         function humanoid:GetState() return state end
         function humanoid:ChangeState(value) state=value end
-        function humanoid:MoveTo() error("Movement must never walk") end
+        function humanoid:MoveTo(point)check(point==r.Position,"Atlas cancellation only resets MoveTo at the current position; it never walks to the destination")end
         function humanoid:Move(direction) assert(direction==Vector3.zero,"Movement must never walk") end
         if grounded or hivePad or failure=="speed-change" then c.FindFirstChildOfClass=function() return humanoid end end
         local floorProbes=0
@@ -350,12 +362,27 @@ return function(runtime)
             end}
         local fakeInstance={new=function(class)
             local obj={Destroy=function()
+                if class=="AlignPosition"then cancelled=true end
                 if hivePad and class=="AlignPosition"then
                     check(obstacle.CanCollide==true,"Hive collision support restores before position hold is removed")
                     check(state==Enum.HumanoidStateType.Running,"Hive humanoid state restores before position hold is removed")
                 end
                 destroyed+=1
-            end};objects[class]=obj;return obj
+            end}
+            if class=="AlignPosition"then
+                local position,lastVelocity
+                setmetatable(obj,{__index=function(_,k)if k=="Position"then return position end end,
+                    __newindex=function(t,k,v)
+                        if k~="Position"then rawset(t,k,v);return end
+                        local previous=position;position=v
+                        if callbacks.stepped and (previous~=v or lastVelocity~=t.MaxVelocity)then
+                            lastVelocity=t.MaxVelocity
+                            local info={Time=math.max(0.2,(v-r.Position).Magnitude/t.MaxVelocity)}
+                            services.TweenService:Create(t,info,{Position=v}):Play()
+                        end
+                    end})
+            end
+            objects[class]=obj;return obj
         end}
         local calls=0;local report={}
         local move,token,pendingCleanup,timeoutToken,config=movementFactory(player,fakeGame,fakeWorkspace,fakeInstance,

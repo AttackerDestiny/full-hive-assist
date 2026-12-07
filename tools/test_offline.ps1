@@ -26,6 +26,7 @@ try {
     $code+='local bundle='+$bundle+"`n"
     $code+='local starSource=assert(bundle:match("local StarEggSource = %[%=%=%=%=%[(.-)%]%=%=%=%=%]")); compile(bundle); compile(starSource)'+"`n"
     $code+='local total=0'+"`n"
+    $code+='do local m=compile('+(Literal 'package_read_compat.luau')+')();local t=compile('+(Literal 'tests/test_package_read_compat.luau')+')();local r=t(m);total+=r.passed;print("packageReadCompat",r.passed)end'+"`n"
     $code+='local Progression=compile('+(Literal 'progression_policy.luau')+')();local Facts=compile('+(Literal 'progression_facts.luau')+')()'+"`n"
     $code+='local Funds=compile('+(Literal 'progression_funds.luau')+')()'+"`n"
     $code+='local HatchReceipt=compile('+(Literal 'progression_hatch_receipt.luau')+')()'+"`n"

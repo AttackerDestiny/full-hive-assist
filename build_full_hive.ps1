@@ -9,6 +9,7 @@ try {
     if (-not $RuntimePath) { $RuntimePath=Join-Path $PSScriptRoot 'full_hive_runtime.luau' }
     $policy = Get-Content -LiteralPath $PolicyPath -Raw
     $runtime = Get-Content -LiteralPath $RuntimePath -Raw
+    $packageReadSource=Get-Content -LiteralPath package_read_compat.luau -Raw
     $restartSource = Get-Content -LiteralPath feather_restart.luau -Raw
     $routeDashboard = Get-Content -LiteralPath route_dashboard.luau -Raw
     $hiveView = Get-Content -LiteralPath hive_view_ui.luau -Raw
@@ -63,6 +64,7 @@ try {
     if ([version]$version -ge [version]'1.6.6') { $progressionSources="local ProgressionBlenderReceipt = (function()`n$progressionBlenderReceipt`nend)()`n"+$progressionSources }
     if ([version]$version -ge [version]'1.7.0') { $progressionSources="local AmuletPolicy = (function()`n$amuletPolicy`nend)()`nlocal QuestAssistPolicy = (function()`n$questPolicy`nend)()`nlocal createBackground = (function()`n$backgroundRuntime`nend)()`n"+$progressionSources }
     $windSources = ''
+    $progressionSources="local packageReadCompat = (function()`n$packageReadSource`nend)()`n"+$progressionSources
     $progressionSources="local MaterialFarm = (function()`n$materialFarm`nend)()`n"+$progressionSources
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources

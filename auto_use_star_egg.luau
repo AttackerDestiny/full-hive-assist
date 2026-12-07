@@ -420,6 +420,9 @@ function Policy.stageMissing(cells, types, includeLegendary)
     return missing
 end
 function Policy.starSafe(cell, cells, types, required)
+    if Policy.ignoreNormalMythics and Policy.flexible(cell)then
+        return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
+    end
     if cell.bee and types[cell.bee.Type].Rarity=="Mythic"then
         if Policy.ignoreNormalMythics then return Policy.normalStarMythic(cell,types)==true end
         return Policy.starSpace(cells,types).released[key(cell)]==true
@@ -439,6 +442,9 @@ function Policy.starSafe(cell, cells, types, required)
     return true
 end
 local function ordinaryPrepSafe(cell, cells, types)
+    if Policy.ignoreNormalMythics and Policy.flexible(cell)then
+        return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
+    end
     if not cell.bee or Policy.permanent(cell, types) or Policy.flexible(cell) then return false end
     if cell.bee.Type == "Baby" or cell.bee.Type == "Music" then
         if Policy.honeyPlan(cells, types).keep[key(cell)] then return false end
@@ -939,10 +945,10 @@ local function useItem(target, item, phase)
     assert(current and isSafe(current, cells, phase), "Target became protected; stopping")
     if(phase=="prepare"or phase=="eggs")and current.bee and Types[current.bee.Type].Rarity=="Mythic"then
         local space=Policy.starSpace(cells,Types)
-        assert(Policy.normalStarMythic(current,Types)or space.released[key(current)],"Mythic pressure permission changed before spending")
+        assert(Policy.normalStarMythic(current,Types)or space.released[current.x..","..current.y],"Mythic pressure permission changed before spending")
         -- Original baseline was verified above. Only this freshly authorized
         -- coordinate can change in this request; every other baseline remains.
-        permanentBaseline[key(current)]=nil
+        permanentBaseline[current.x..","..current.y]=nil
         Report.StarSlotPressure={Needed=space.needed,Shortfall=space.shortfall,Target={X=current.x,Y=current.y,Type=current.bee.Type}}
     end
     assert((item == "Star" and phase == "eggs") or (item == "RoyalJelly" and phase ~= "eggs"),

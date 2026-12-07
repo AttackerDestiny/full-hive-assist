@@ -16,8 +16,16 @@ return function(source, types)
     local P = assert(loadstring("return function(StarProgress)\n"..body.."\nend"))()(Progress)
     local required = P.starRequirements(types)
     check(not source:find('Bee Hive',1,true)and not source:find('Instance.new("ScreenGui")',1,true),"Star worker never creates the retired standalone UI")
+    check(not source:find('key(current)',1,true),"Outer Star worker coordinate guards never call the policy-private key helper")
     do
         P.ignoreNormalMythics=true
+        for _,name in ipairs({"Bubble","Frosty"})do
+            local a={x=1,y=1,bee={Type=name,Traits={"Gifted"}}}
+            local b={x=2,y=1,bee={Type=name,Traits={"Gifted"}}}
+            check(P.prepSafe(b,{a,b},types),"Funded Star preparation can use an extra gifted "..name)
+            check(P.starSafe(b,{a,b},types,required),"Extra gifted collector can also provide the Star Egg cell")
+            check(not P.prepSafe(a,{a},types)and not P.starSafe(a,{a},types,required),"Last gifted collector remains for coverage")
+        end
         for name,info in pairs(types)do if info.Rarity=="Mythic"then
             local c={x=1,y=1,bee={Type=name,Traits={}}}
             local safe=name~="Tadpole"and name~="Buoyant"

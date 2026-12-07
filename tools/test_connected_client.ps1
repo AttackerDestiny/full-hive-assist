@@ -97,6 +97,9 @@ if ($mythicSource) {
 $settingsSource=[regex]::Match($bundle,'local FeatherSettings = \(function\(\)\n(.*?)\nend\)\(\)\n',[Text.RegularExpressions.RegexOptions]::Singleline).Groups[1].Value
 $starFundingTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_star_funding_runtime.luau') -Raw
 $hideTokensTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_hide_tokens.luau') -Raw
+$packageReadTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_package_read_compat.luau') -Raw
+$packageReadSource=Get-Content -LiteralPath (Join-Path $project 'package_read_compat.luau') -Raw
+$code+='local packageOK,packageResult=pcall(assert(loadstring([======['+$packageReadTests+']======]))(),assert(loadstring([======['+$packageReadSource+']======]))());assert(packageOK,packageResult);'
 $diamondTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_diamond_pickup.luau') -Raw
 $gatedTests=Get-Content -LiteralPath (Join-Path $project 'tests/test_gated_treasure_pickup.luau') -Raw
 $gatedSource=Get-Content -LiteralPath (Join-Path $project 'gated_treasure_pickup.luau') -Raw
