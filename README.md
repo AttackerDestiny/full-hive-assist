@@ -1,5 +1,9 @@
 # Feather — project and GPT handoff
 
+December 7 / v1.8.195: The embedded Star Egg worker is headless: its separate Bee Hive status window, controls and updater were removed. Its activity/errors appear in Feather, and Feather startup removes a leftover AutoHiveStatus window. During a host-authorized Star Egg preparation entered with100B honey, normal Spicy/Vector/Precise/Fuzzy results remain rerollable; normal Tadpole/Buoyant and all gifted Mythics stay protected. This permission remains active through that preparation after honey is spent, then resets before rebuilding. Uncertain requests and per-coordinate baseline checks remain mandatory.
+
+Repository cleanup removed old generated release copies, an obsolete v1.5.1 validation fixture and the one-off Star patch script. Historical versions remain in Git history; archive paths recorded in older deployment logs are historical, not current working-tree files. Current builds use core.luau and the live source modules/tests. A local backup of removed artifacts is outside the repository.
+
 December 5 / v1.8.186: **Hide Tokens is Feather-owned**, replacing the earlier Atlas-toggle mirror. Adapted from the supplied Atlas source, it hooks CollectiblesAnimator Spawn/AnimateCollect/Destroy/Update, suppresses rendering/animation, removes existing token visuals and keeps spawn data in the farming tracker. The saved toggle never operates Atlas's Hide Tokens switch. Turning it off releases Feather's suppression; removed visuals may require a rejoin, and another script's separate suppression remains independent. No automatic rejoin is performed.
 
 December 5 / v1.8.185: the Jelly rolling status uses the current Shy quota: three below45 unlocked cells and one gifted Shy from45 onward in the production layout, including the Late Star Egg preparation path. The previous generic “Fill…3 Shy” line was stale UI wording.

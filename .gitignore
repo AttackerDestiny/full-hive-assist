@@ -1,0 +1,3 @@
+# Obsolete generated archives and one-off embedded validation fixtures.
+/releases/
+/validate_full_hive_bundle.luau

@@ -6216,5 +6216,12 @@
       "target": 500
     },
     "naturalTropical50OrderObserved": false
+  },
+  "latestBuild": {
+    "liveDeployment": "Not verified: no Roblox MCP clients connected",
+    "sha256": "EE43C6CA74BAA0C8C367D377590CBFF2757EE81969EEC47A7994771E965A6CE1",
+    "validation": "9995 offline checks; main and embedded compile;42 compatibility markers",
+    "version": "1.8.195",
+    "date": "2026-12-07"
   }
 }

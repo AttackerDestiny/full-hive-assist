@@ -15,6 +15,21 @@ return function(source, types)
     local Progress=assert(loadstring(progressBody))()
     local P = assert(loadstring("return function(StarProgress)\n"..body.."\nend"))()(Progress)
     local required = P.starRequirements(types)
+    check(not source:find('Bee Hive',1,true)and not source:find('Instance.new("ScreenGui")',1,true),"Star worker never creates the retired standalone UI")
+    do
+        P.ignoreNormalMythics=true
+        for name,info in pairs(types)do if info.Rarity=="Mythic"then
+            local c={x=1,y=1,bee={Type=name,Traits={}}}
+            local safe=name~="Tadpole"and name~="Buoyant"
+            check(P.prepSafe(c,{c},types)==safe,"Funded Star rolling normal Mythic rule: "..name)
+            check(P.permanent(c,types)==not safe,"Baseline protection agrees with normal Mythic rule: "..name)
+            c.bee.Traits={"Gifted"}
+            check(P.permanent(c,types)and not P.prepSafe(c,{c},types),"Every gifted Mythic stays protected: "..name)
+        end end
+        P.ignoreNormalMythics=false
+        local c={x=1,y=1,bee={Type="Fuzzy",Traits={}}}
+        check(P.permanent(c,types)and not P.prepSafe(c,{c},types),"Outside funded Star preparation normal Mythics retain existing protection")
+    end
     check(#required == 29, "All 29 non-Event/non-Mythic species are required")
     check(table.find(required, "Basic") ~= nil, "Gifted Basic belongs in Star coverage")
     for name, info in pairs(types) do

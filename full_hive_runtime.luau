@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.194"
+local SCRIPT_VERSION = "1.8.195"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -230,6 +230,9 @@ local function initializePlayer()
     Report.Phase="waiting-for-player"; Report.Activity="Waiting for the game and player to load"
     while not Players.LocalPlayer do checkStop(); task.wait(0.25) end
     player=Players.LocalPlayer
+    local playerGui=player:FindFirstChild("PlayerGui")
+    local legacy=playerGui and playerGui:FindFirstChild("AutoHiveStatus")
+    if legacy then legacy:Destroy()end
 end
 local function initializeModules()
     Report.Phase="loading-modules"; Report.Activity="Loading hive data"
@@ -2585,6 +2588,8 @@ local function readUIStatus()
             or Report.MythicDiscovery and (Report.MythicDiscovery.Reason or (Report.MythicDiscovery.Action.." · "..tostring(Report.MythicDiscovery.Type or ""))),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.RestartError or Report.Error or Report.CleanupError
+            or (env.FullHiveStarRunning and env.AutoGiftedStarReport and
+                (env.AutoGiftedStarReport.Error or env.AutoGiftedStarReport.Activity or env.AutoGiftedStarReport.Phase))
             or (Report.PauseRequested and Report.Phase~="paused" and env.FullHiveRunning and "Pausing after the current action...")
             or Report.Activity or Report.Phase),
         progress=progress,gear=table.concat(lines,"\n"),
