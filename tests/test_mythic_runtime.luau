@@ -9,6 +9,7 @@ return function(runtime,M)
         "local AmuletPolicy={starTarget=function()end};local progression={eventCurrency=function(s)return s.Eggs.Ticket or 0 end}\n"..
         "local supremeStarFundingStopped=H.ssaReady or function()return false end\n"..
         "local Policy={blueQuotaReady=function()return H.blueReady==true end,gifted=function(c)return table.find(c.bee.Traits or{},'Gifted')~=nil end}\n"..
+        "local function blueQuotaActive(s)return Policy.blueQuotaReady(s)end\n"..
         "local function ensureRollTask(p)H.task={x=p.target.x,y=p.target.y,DiscoveryMythic=p.discoveryMythic}end\n"..
         source.."\nreturn mythicDiscoveryStep\nend"))()
     local passed=0

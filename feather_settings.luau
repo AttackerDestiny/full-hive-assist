@@ -13,6 +13,19 @@ end
 function S.new(H)
     local path="Feather-settings-"..tostring(H.userId)..".json"
     local store={path=path}
+    local rebuildPath="Feather-rebuild-"..tostring(H.userId)..".json"
+    function store.loadRebuild()
+        if type(H.read)~="function"then return nil end
+        local ok,data=pcall(function()return H.decode(H.read(rebuildPath))end)
+        if ok and type(data)=="table"and data.Schema==1 and data.Owner==H.userId and data.State=="complete"
+            and type(data.Uses)=="number"and data.Uses>=2 and type(data.Slots)=="number"and data.Slots>=44 and data.Slots<=50 then return data end
+    end
+    function store.saveRebuild(proof)
+        if type(H.write)~="function"then return false end
+        local ok,why=pcall(function()H.write(rebuildPath,H.encode({Schema=1,Owner=H.userId,State="complete",
+            Uses=proof.Uses,Slots=proof.Slots,At=proof.At,Job=proof.Job}))end)
+        store.rebuildError=not ok and tostring(why)or nil;return ok
+    end
     local last
     function store.load()
         if type(H.read)~="function" then store.error="Executor settings read unavailable";return {} end

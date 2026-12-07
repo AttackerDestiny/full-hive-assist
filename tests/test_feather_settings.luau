@@ -13,6 +13,10 @@ return function(S)
     local doc=disk[s.path]
     check(doc.schema==1 and doc.userId==10,"Schema and account are recorded")
     check(doc.values.Pending==nil and doc.values.Honey==nil,"Progression and uncertainty excluded")
+    check(s.saveRebuild({Uses=3,Slots=46,At=1,Job='job'}),'Verified rebuild milestone saves separately')
+    check(S.new(host(10)).loadRebuild().Uses==3,'Re-execution restores the account milestone')
+    check(S.new(host(11)).loadRebuild()==nil,'Rebuild milestone never crosses accounts')
+    writes-=1 -- Separate milestone persistence is not a preference rewrite.
     local restored=S.new(host(10)).load()
     check(restored.Speed==80 and restored.SuperMaterialFarm and restored.UseBlenderTickets==false and restored.AssistEnabled==false,"Restart restores settings and pause")
     s.save({Speed=80,SuperMaterialFarm=true,UseBlenderTickets=false},false)

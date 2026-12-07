@@ -215,6 +215,7 @@ function P.rollTaskDone(task, cell, cells, types, plan)
     end
     if plan.layout50 then
         if not cell or not cell.bee then return true,"slot-unavailable"end
+        if plan.honeyRebuildComplete then return true,"post-star-rebuild-complete"end
         if(plan.keep or{})[P.key(cell)]then
             if not task.Rolled then return false end
             return true,"layout-force-held"
@@ -486,6 +487,23 @@ function P.blueQuotaReady(stats)
     end
     return n>=40
 end
+function P.rebuiltHive(cells,types,slots)
+    if type(slots)~="number"or slots<44 or slots>50 or #cells~=slots then return false end
+    if P.count(cells,"Baby")<4 or P.count(cells,"Music")<4 then return false end
+    if slots>=45 then if P.count(cells,"Shy",true)<1 then return false end
+    elseif P.count(cells,"Shy")<3 then return false end
+    for _,name in ipairs(P.layoutSingles)do if P.count(cells,name,true)<1 then return false end end
+    for _,c in ipairs(cells)do
+        local name=c.bee and c.bee.Type;local info=name and types[name]
+        if not info then return false end
+        if not P.gifted(c)and info.Rarity~="Event"and info.Rarity~="Mythic"then
+            if (name=="Baby"or name=="Music")and P.count(cells,name)<=4 then
+            elseif name=="Shy"and slots<45 and P.count(cells,name)<=3 then
+            else return false end
+        end
+    end
+    return true
+end
 function P.planLayout50(cells,types,ctx)
     local stage=P.stage(ctx)
     local huntBlue=ctx.blueQuotaActive~=false
@@ -503,6 +521,9 @@ function P.planLayout50(cells,types,ctx)
             if P.gifted(a)~=P.gifted(b)then return P.gifted(a)end
             local aa=task and task.Rolled and P.key(a)==P.key(task)or false
             local bb=task and task.Rolled and P.key(b)==P.key(task)or false
+            local lease=ctx.activeDiscoveryLease
+            aa=aa or lease and P.key(a)==P.key(lease)or false
+            bb=bb or lease and P.key(b)==P.key(lease)or false
             if aa~=bb then return not aa end
             return P.key(a)<P.key(b)
         end)
@@ -515,7 +536,8 @@ function P.planLayout50(cells,types,ctx)
         local count=P.count(cells,name,gifted)
         if hunt~=false and count<amount then needs[#needs+1]={name=name,amount=amount-count,gifted=gifted==true}end
     end
-    goal("Baby",4,false);goal("Music",4,false);goal("Shy",1,true)
+    local shyReduced=P.layoutShyReduced(ctx.slots)
+    goal("Baby",4,false);goal("Music",4,false);goal("Shy",shyReduced and 1 or 3,shyReduced)
     for _,name in ipairs(P.layoutSingles)do
         goal(name,name=="Diamond"and diamondGoal or 1,true,name~="Diamond"or huntBlue)
         if name=="Diamond"and not huntBlue and P.count(cells,name,true)<1 then
@@ -573,11 +595,11 @@ function P.planLayout50(cells,types,ctx)
     local mode="gifted"
     if recovery and target then mode,reason=P.recoveryMode(ctx.honey);target=fallback[1]end
     local capacity=P.capacityStatus(cells,keep,needs,ctx.slots)
-    return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=not huntBlue and not target and #candidates==0,
+    return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=not huntBlue and P.rebuiltHive(cells,types,ctx.slots),
         stage=stage,keep=keep,protected=protected,temporary=temporary,needs=needs,candidates=candidates,
         target=target,reason=reason,mode=mode,legendaryHunt=false,legendaryRoute=ctx.legendaryRoute,
-        questRetired={Shy=true,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=4,
-        forceQuotasReady=P.count(cells,"Baby")>=4 and P.count(cells,"Music")>=4 and P.count(cells,"Shy",true)>=1,
+        questRetired={Shy=shyReduced,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=4,
+        forceQuotasReady=P.count(cells,"Baby")>=4 and P.count(cells,"Music")>=4 and P.count(cells,"Shy",shyReduced)>= (shyReduced and 1 or 3),
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
         capacityStatus=capacity,fallbackCandidates=fallback,collectorFallback=recovery,recoveryGifted=mode=="gifted",
         complete=huntBlue and stage=="final"and ctx.slots==50 and #cells==50 and #needs==0 and #candidates==0,

@@ -3289,29 +3289,33 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.209",
-    "sha256": "26F87794631A470C1B1523230C7FBF9A97D49BA64EBB6488FCEFDBE82965DE80",
+    "version": "1.8.210",
+    "sha256": "A7E21FAA93994CA5D9FBCA25DC53F6CEB2421E553CB39B87C3BB648BF1D9EC9B",
     "accounts": [
       {
-        "running": true,
-        "startedAt": 1796644650,
+        "milestoneSaved": true,
         "executor": "Arceus X",
-        "account": "SpidermanXD56"
+        "running": true,
+        "account": "SpidermanXD56",
+        "startedAt": 1796647884,
+        "runtimeReportUIVerified": true
       },
       {
-        "running": true,
-        "startedAt": 1796644651,
+        "startedAt": 1796647895,
+        "account": "aIan_u",
         "executor": "Delta",
-        "account": "aIan_u"
+        "borrowedRestorationInProgress": true,
+        "blueWithoutSSA": true,
+        "running": true,
+        "milestoneSaved": true,
+        "runtimeReportUIVerified": true
       }
     ],
     "allCurrentlyReachableEligibleSessionsReexecuted": false,
-    "blocked": "Q1/Test03 expired IDs;Q5 unreachable",
+    "blocked": "Q1 timeout;Q5/Test03 invalid IDs",
     "excludedAccounts": [
       "QuackTest02"
-    ],
-    "naturalOneStarUseVerified": true,
-    "mythicEggInventoryConsumptionObserved": true
+    ]
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6159,9 +6163,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.209",
-    "sha256": "26F87794631A470C1B1523230C7FBF9A97D49BA64EBB6488FCEFDBE82965DE80",
-    "validation": "10093 offline; connected allPassed=true Spider;42 markers",
+    "version": "1.8.210",
+    "sha256": "A7E21FAA93994CA5D9FBCA25DC53F6CEB2421E553CB39B87C3BB648BF1D9EC9B",
+    "validation": "10103 offline; full connected allPassed=true Spider;19settings/38rebuild checks;42markers",
     "date": "2026-12-07"
   }
 }

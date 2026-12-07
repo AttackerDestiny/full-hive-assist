@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.209"
+local SCRIPT_VERSION = "1.8.210"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -149,6 +149,7 @@ local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readf
     encode=function(value) return settingsHttp:JSONEncode(value) end,
     decode=function(value) return settingsHttp:JSONDecode(value) end})
 local savedPreferences=settingsStore.load()
+env.FullHiveRebuildMilestone=env.FullHiveRebuildMilestone or settingsStore.loadRebuild()
 local hideTokensVisuals
 for k,v in pairs(savedPreferences) do if k~="AssistEnabled" then Config[k]=v end end
 for k,v in pairs(env.FullHiveConfig or {}) do
@@ -1041,13 +1042,18 @@ local function progressionToyPart(name)
     return part and part:IsA("BasePart") and part or nil
 end
 
+local function blueQuotaActive(s)
+    local m=env.FullHiveRebuildMilestone
+    return Policy.blueQuotaReady(s)or m and m.Owner==player.UserId and m.State=="complete"
+        and StarState.read(s).ready==true or false
+end
 local function postStarRebuildPlan(s)
     if not Config.Layout50 or not Types or not StarState or type(StarState.read)~="function"or not StarState.read(s).ready then return nil end
     local cells,slots=scan(s)
     if slots<44 then return nil end
     return Policy.plan(cells,Types,{slots=slots,starUsed=starEggUses(s),layout50=true,rebuildPriority=true,
-        blueQuotaActive=Policy.blueQuotaReady(s),
-        eggs=s.Eggs,jelly=s.Eggs.RoyalJelly or 0,honey=s.Honey or 0,activeRollTask=rollTask})
+        blueQuotaActive=blueQuotaActive(s),
+        eggs=s.Eggs,jelly=s.Eggs.RoyalJelly or 0,honey=s.Honey or 0,activeRollTask=rollTask,activeDiscoveryLease=discoveryLease})
 end
 local function postStarRebuild(s)
     local p=postStarRebuildPlan(s)
@@ -1096,8 +1102,8 @@ local function context(s,slots)
         or (env.FullHiveCollectorFallback~=true and jelly>=normalRefill) then
         collectorFallback=false
     end
-    return {blueQuotaActive=Policy.blueQuotaReady(s),rebuildPriority=postStarRebuild(s),quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
-        questRetired=retirements,bubbleMaskOwned=bubbleMaskOwned,
+    return {blueQuotaActive=blueQuotaActive(s),rebuildPriority=postStarRebuild(s),quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
+        activeDiscoveryLease=discoveryLease,questRetired=retirements,bubbleMaskOwned=bubbleMaskOwned,
         collectorFallback=collectorFallback,enforceGrowth=true,eggs=s.Eggs,
         canRefill30k=Config.AutoPurchase and usable>=Policy.jellyCost(bought.RoyalJelly or 0,30000)}
 end
@@ -1157,7 +1163,7 @@ local function plan(s)
         end
         if not invalid and not done then done,why,safe=Policy.reconcileRollTask(rollTask,current,cells,Types,p) end
         if invalid or done then
-            if why=="target-now-reserved" or p.layout50 and why=="layout-force-held" then
+            if why=="target-now-reserved" or why=="post-star-rebuild-complete"or p.layout50 and why=="layout-force-held" then
                 assert(not env.FullHivePending and not env.AutoHivePendingRequest
                     and not env.FullHiveUncertain and not env.AutoHiveUncertain
                     and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
@@ -2107,7 +2113,7 @@ local function mythicDiscoveryStep(s,p)
         end
         if p.discoveryBlocked then return true,p.discoveryBlocked end
         local seen=MythicDiscovery.discovered(s,Types)
-        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or Policy.blueQuotaReady(s))then
+        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or blueQuotaActive(s))then
             if rollTask then return true,"Finishing the active Mythic request before restoration"end
             local c=find(scan(s),discoveryLease)
             if c and Policy.gifted(c)and c.bee.Type==discoveryLease.Mythic and not seen[discoveryLease.Mythic]then
@@ -2433,6 +2439,17 @@ local function run()
             Tadpole=Policy.count(cells,"Tadpole"),Buoyant=Policy.count(cells,"Buoyant"),
             GiftedTadpole=Policy.count(cells,"Tadpole",true),GiftedBuoyant=Policy.count(cells,"Buoyant",true)}
         Report.StarEggsUsed=starEggUses(s)
+        if not Config.DryRun and Config.Layout50 and StarState.read(s).ready and Policy.rebuiltHive(cells,Types,slots)
+            and not env.FullHiveRebuildMilestone and not rollTask and not basicLock
+            and not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
+            and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning then
+            local proof={Schema=1,Owner=player.UserId,State="complete",Uses=starEggUses(s),Slots=slots,At=os.time(),Job=game.JobId}
+            env.FullHiveRebuildMilestone=proof
+            Report.RebuildMilestone=proof
+            Report.RebuildMilestoneSaved=settingsStore.saveRebuild(proof)
+            Report.RebuildMilestoneError=settingsStore.rebuildError
+            releaseIdle();s=refresh();continue
+        end
         Report.StarEggUsesKnown=StarState.usage(s).known
         Report.SafeSlots=#p.candidates
         Report.NextTarget=p.target and {X=p.target.x,Y=p.target.y,Type=p.target.bee.Type} or nil

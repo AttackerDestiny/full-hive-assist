@@ -1,8 +1,8 @@
 return function(P,T,runtime,Star)
     local passed=0
     local function check(v,m)assert(v,m);passed+=1 end
-    local body=assert(runtime:match('(local function postStarRebuildPlan%(s%).-)\nlocal function hiveHoneyReserve'))
-    local make=assert(loadstring('return function(Config,Types,StarState,Policy,cells,slots) local function scan()return cells,slots end;local function starEggUses(s)return StarState.usage(s).used end;local rollTask;'..body..';return postStarRebuildPlan,postStarRebuild end'))()
+    local body=assert(runtime:match('(local function blueQuotaActive%(s%).-)\nlocal function hiveHoneyReserve'))
+    local make=assert(loadstring('return function(Config,Types,StarState,Policy,cells,slots) local env={};local player={UserId=1};local function scan()return cells,slots end;local function starEggUses(s)return StarState.usage(s).used end;local rollTask;'..body..';return postStarRebuildPlan,postStarRebuild end'))()
     local s={Eggs={Star=0,RoyalJelly=0},Honey=7e10,Totals={EggUses={Star=2}},Quests={Completed={['Seven To Seven']=true,['Royal Rumble']=true}}}
     local cells={}
     for i=1,46 do cells[i]={x=(i-1)%5+1,y=math.floor((i-1)/5)+1,bee={Type='Frosty',Traits={}}}end
@@ -67,5 +67,29 @@ return function(P,T,runtime,Star)
     x.slots=50;q=P.plan(c,T,x)
     local extraDiamond=false;for _,n in ipairs(q.needs)do if n.name=='Diamond'then extraDiamond=true end end
     check(not extraDiamond,'Pre-SSA does not hunt extra blue-layout Diamonds')
+    check(P.rebuiltHive(c,T,46),'Gifted filler hive with current forces counts rebuilt')
+    local candidate,other;for _,v in ipairs(c)do if v.bee.Type=="Frosty"then if not candidate then candidate=v else other=v;break end end end;local old=candidate.bee
+    candidate.bee={Type='Demon',Traits={'Gifted'}}
+    check(P.rebuiltHive(c,T,46),'Other gifted Legendary types are valid rebuilt fillers')
+    other.bee={Type='Demon',Traits={'Gifted'}}
+    check(P.rebuiltHive(c,T,46),'Gifted Legendary duplicates do not delay completion')
+    candidate.bee={Type='Bubble',Traits={}}
+    check(not P.rebuiltHive(c,T,46),'Normal flexible filler still needs rebuilding')
+    candidate.bee=old
+    check(not P.rebuiltHive(c,T,47),'Empty unlocked cell prevents completion')
+    local before=c[1].bee;c[1].bee={Type='Frosty',Traits={'Gifted'}}
+    check(not P.rebuiltHive(c,T,46),'Missing Baby force prevents completion');c[1].bee=before
+    local x={layout50=true,slots=46,starUsed=2,jelly=10000,honey=1e11,blueQuotaActive=false}
+    local p=P.plan(c,T,x);local task={Rolled=true,x=candidate.x,y=candidate.y,Reason='post-star-honey-rebuild'}
+    check(P.rollTaskDone(task,candidate,c,T,p),'Completed rebuilt hive retires its clean exact roll task')
+    local a,b=c[#c],c[#c-1];a.bee={Type='Bubble',Traits={'Gifted'}};b.bee={Type='Bubble',Traits={'Gifted'}}
+    x.blueQuotaActive=true;x.activeDiscoveryLease={x=a.x,y=a.y}
+    local p=P.plan(c,T,x)
+    check(not p.keep[P.key(a)],'Borrowed surplus collector yields to another force copy during blue transition')
+    local body=assert(runtime:match('(local function blueQuotaActive%(s%).-)\nlocal function postStarRebuildPlan'))
+    local ready=assert(loadstring('return function(Policy,StarState,env,player)'..body..' return blueQuotaActive end'))()(P,Star,{FullHiveRebuildMilestone={Schema=1,Owner=7,State='complete'}},{UserId=7})
+    s.Amulets.Star.Type='Diamond Star Amulet'
+    check(ready(s),'Saved owned milestone activates blue quotas without SSA')
+    s.Eggs.Star=1;check(not ready(s),'Held Star Egg prevents a saved milestone bypassing preparation');s.Eggs.Star=0
     return {passed=passed}
 end
