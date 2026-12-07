@@ -1,5 +1,7 @@
 # Feather — project and GPT handoff
 
+December 7 / v1.8.204: existing borrowed Mythic tasks continue through rebuild priority and restore their original Tadpole/Buoyant once SSA ends discovery. Foreign tasks, unknown gifted history and uncertain receipts still block. Rebuild now refreshes read-only gear/next-slot status, fixing Price unavailable. Live Spider restored the borrowed Precise cell and resumed exact40k Mythic rolls; actual slot50 costs2,169,203,229,760 honey. Tested/reexecuted on Spider/ArceusX and aIan_u/Delta.
+
 December 7 / v1.8.203: blue-layout deficit hunting starts only with40 unique gifted discoveries and Supreme Star Amulet actually equipped. Before SSA, post-Star rebuilding keeps incidental Tadpole/Buoyant, upgrades normal Bubble/Frosty to gifted, keeps each gifted flexible filler and moves to another cell. Extra blue-layout Diamonds are retention-only until SSA. Existing full Royal Jelly batch admission remains; Atlas farms while funding the batch. This supersedes v201's immediate blue-quota hunting.
 
 December 7 / v1.8.201: verified completion of both Star Eggs now gives existing-cell hive rebuilding priority over optional gear, Blender, quests, amulets, discovery, treasure trips and another hive slot. Preserve manual reserves and all pending receipts. Expand only after current safe targets are exhausted; release the override at50 cells for Event gifting. Gummy Lair travel uses its native Gummy Bee model plus one Gumdrop with gate/Goo checks and verified debit/arrival, instead of a long flight. The portal is isolated-test coverage; the current account already collected its Gummy treasure.
@@ -230,7 +232,7 @@ Application changes:
 
 Documentation-only updates do not require version bumps, game spending or live re-execution. A healthy unchanged application should stay running.
 
-Latest published application release: **v1.8.145**. Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
+Historical application deployment summary: **v1.8.145** (see the top of this README and deployment JSON for the current release). Runtime/report/UI and NEW StartedAt verified on **SpidermanXD56,xd_Glen09 and QuackTest03** in their current sessions. Altear1/5/06 were not connected during142 rollout;their last verified141 observations remain historical. QuackTest02 excluded. See latest log/deployment JSON for exact jobs,tests,hashes,limitations and observations.
 
 ## One-time hive landing verification
 

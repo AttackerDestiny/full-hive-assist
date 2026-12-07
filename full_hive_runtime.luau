@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.203"
+local SCRIPT_VERSION = "1.8.204"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2073,8 +2073,14 @@ local function mythicDiscoveryStep(s,p)
         end
         if p.discoveryBlocked then return true,p.discoveryBlocked end
         local seen=MythicDiscovery.discovered(s,Types)
-        if discoveryLease.Phase=="acquire"and seen and seen[discoveryLease.Mythic]then
+        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or Policy.blueQuotaReady(s))then
             if rollTask then return true,"Finishing the active Mythic request before restoration"end
+            local c=find(scan(s),discoveryLease)
+            if c and Policy.gifted(c)and c.bee.Type==discoveryLease.Mythic and not seen[discoveryLease.Mythic]then
+                return true,"Waiting for gifted discovery history before restoration"
+            end
+            assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
+                and not env.AutoHiveUncertain,"Unresolved request before Mythic restoration")
             discoveryLease.Phase="restore";discoveryLease.Rolled=false
             return true
         end
@@ -2351,6 +2357,8 @@ local function run()
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if hiveLandingCheck()then s=refresh();continue end
+        -- Read-only status/quotes remain fresh while optional spending yields.
+        if rebuildFirst and progression then progression.inspect(s)end
         if not rebuildFirst then
         local starFundingDid,starFundingWhy=starFundingStep(s)
         if starFundingDid then
@@ -2407,7 +2415,7 @@ local function run()
             and not(rebuildFirst and p.target)
             and progression.grow(s,slots+1) then s=refresh();continue end
         local discoveryDid,discoveryWhy
-        if not rebuildFirst then discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)end
+        if discoveryLease or not rebuildFirst then discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)end
         if discoveryDid then if discoveryWhy then waitFor(discoveryWhy) end;s=refresh();continue end
         if p.complete then
             if background and background.level(s,true) then s=refresh();continue end

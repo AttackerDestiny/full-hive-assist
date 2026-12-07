@@ -3289,20 +3289,30 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.203",
-    "sha256": "479EAE0A7C253F9713AC8232D0E8FA95C5C9E34DF6EC4D0DE27DB0F3EA325214",
+    "version": "1.8.204",
+    "sha256": "056FA7FFBA979FEA2B229E3B9A8474D01E3CD5EC41E09F78D7E1C49B355318D6",
     "accounts": [
       {
-        "account": "QuackAltear1",
-        "executor": "Potassium",
-        "jobId": "104ae27d-bc2e-4f94-acd2-3913a7b82690",
-        "startedAt": 1796627742,
+        "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "a9d291d2-8e2b-42fa-b650-cabba772aea2",
+        "startedAt": 1796628710,
         "runtimeReportVerified": true,
         "uiVerified": true,
         "running": true,
         "paused": false,
-        "blueQuotaActive": false,
-        "honeyRebuild": true,
+        "borrowedCellRestored": true,
+        "nextSlotPrice": 2169203229760
+      },
+      {
+        "account": "aIan_u",
+        "executor": "Delta",
+        "jobId": "8483973b-2817-47ef-9d2f-b13d4c08b5db",
+        "startedAt": 1796628756,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "running": true,
+        "paused": false,
         "actualAtlasStopped": false
       }
     ],
@@ -3310,9 +3320,8 @@
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "newGiftedBubbleNaturalResultObserved": false,
-    "existingGiftedCollectorsPreserved": true,
-    "newGiftedBubbleSwitchIsolatedTests": true
+    "naturalRefillAndBlueRollVerified": true,
+    "final50Complete": false
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6160,10 +6169,10 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.203",
+    "version": "1.8.204",
     "date": "2026-12-07",
-    "sha256": "479EAE0A7C253F9713AC8232D0E8FA95C5C9E34DF6EC4D0DE27DB0F3EA325214",
-    "validation": "10068 offline; connected allPassed=true;42 markers/main/embedded compile",
-    "liveDeployment": "QuackAltear1 Potassium runtime/report/UI203 StartedAt1796627742"
+    "sha256": "056FA7FFBA979FEA2B229E3B9A8474D01E3CD5EC41E09F78D7E1C49B355318D6",
+    "validation": "10075 offline;54 Mythic runtime; both connected allPassed=true;42markers/main/embedded compile",
+    "liveDeployment": "Spider ArceusX and aIan_u Delta runtime/report/UI204 verified"
   }
 }

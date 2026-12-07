@@ -8,6 +8,7 @@ return function(runtime,M)
         "local buy,fixedShopPackage,Packages,Reqs,hiveHoneyReserve=H.buy,H.package,H.Packages,H.Reqs,H.reserve\n"..
         "local AmuletPolicy={starTarget=function()end};local progression={eventCurrency=function(s)return s.Eggs.Ticket or 0 end}\n"..
         "local supremeStarFundingStopped=H.ssaReady or function()return false end\n"..
+        "local Policy={blueQuotaReady=function()return H.blueReady==true end,gifted=function(c)return table.find(c.bee.Traits or{},'Gifted')~=nil end}\n"..
         "local function ensureRollTask(p)H.task={x=p.target.x,y=p.target.y,DiscoveryMythic=p.discoveryMythic}end\n"..
         source.."\nreturn mythicDiscoveryStep\nend"))()
     local passed=0
@@ -101,5 +102,23 @@ return function(runtime,M)
     local wrong={M=M,lease={Owner=2},Report={},env={}}
     local did,why=factory(wrong)({}, {})
     check(did and why:find("another hive/session",1,true),"Foreign lease blocks work instead of selecting another coordinate")
+    for _,scenario in ipairs({'ssa-normal','ssa-gifted-unseen','pending','unknown-history'})do
+        local lease={Owner=1,Job='job',Hive='hive',x=1,y=1,Original='Tadpole',Mythic='Spicy',Phase='acquire',Rolled=true}
+        local H={M=M,lease=lease,blueReady=true,env={FullHiveDiscoveryLease=lease},Report={},cells={{x=1,y=1,bee={Type='Spicy',Traits=scenario=='ssa-gifted-unseen'and {'Gifted'}or{}}}}}
+        if scenario=='pending'then H.env.FullHiveUncertain={}end
+        local ok,did,why=pcall(factory(H),{DiscGiftTypes=scenario~='unknown-history'and{}or nil},{})
+        if scenario=='ssa-normal'then
+            check(ok and did and lease.Phase=='restore'and H.env.FullHiveDiscoveryLease==lease,'Equipped SSA restores borrowed normal Mythic without more fruit/tickets')
+            H.cells[1].bee={Type='Tadpole',Traits={}}
+            check(factory(H)({DiscGiftTypes={}},{})and H.env.FullHiveDiscoveryLease==nil,'Verified original species closes only the reconciled lease')
+        elseif scenario=='pending'then check(not ok and lease.Phase=='acquire'and H.env.FullHiveUncertain~=nil,'Pending uncertainty blocks phase transition')
+        elseif scenario=='ssa-gifted-unseen'then check(ok and did and lease.Phase=='acquire'and why:find('history'),'Unconfirmed gifted discovery cannot be discarded')
+        else check(ok and lease.Phase=='acquire','Unknown discovery history fails closed')end
+    end
+    local schedule=assert(runtime:match('(        local discoveryDid,discoveryWhy.-)\n        if p.complete'))
+    -- The production scheduling block contains continue; compile it in its loop.
+    local makeSchedule=assert(loadstring('return function(lease,rebuild) local discoveryLease=lease;local rebuildFirst=rebuild;local s,p={},{};local calls=0;local function mythicDiscoveryStep()calls+=1;return false end; for _=1,1 do '..schedule..' end return calls end'))()
+    check(makeSchedule({},true)==1,'An existing lease is serviced even while rebuild owns priority')
+    check(makeSchedule(nil,true)==0,'Rebuild cannot initiate unrelated discovery')
     return {passed=passed}
 end
