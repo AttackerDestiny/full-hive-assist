@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.200"
+local SCRIPT_VERSION = "1.8.201"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1031,8 +1031,20 @@ local function progressionToyPart(name)
     return part and part:IsA("BasePart") and part or nil
 end
 
+local function postStarRebuildPlan(s)
+    if not Config.Layout50 or not Types or not StarState or type(StarState.read)~="function"or not StarState.read(s).ready then return nil end
+    local cells,slots=scan(s)
+    if slots<44 then return nil end
+    return Policy.plan(cells,Types,{slots=slots,starUsed=starEggUses(s),layout50=true,rebuildPriority=true,
+        eggs=s.Eggs,jelly=s.Eggs.RoyalJelly or 0,honey=s.Honey or 0,activeRollTask=rollTask})
+end
+local function postStarRebuild(s)
+    local p=postStarRebuildPlan(s)
+    return p~=nil and not p.complete and (p.target~=nil or p.growth.Empty>0 or p.capacityStatus.Capacity<50)
+end
 local function hiveHoneyReserve(s)
     local reserve=Config.HoneyReserve
+    if postStarRebuild(s)then return reserve end
     if progression then
         local decision=progression.inspect(s)
         reserve=math.max(reserve,decision.reserveHoney or 0)
@@ -1073,7 +1085,7 @@ local function context(s,slots)
         or (env.FullHiveCollectorFallback~=true and jelly>=normalRefill) then
         collectorFallback=false
     end
-    return {quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
+    return {rebuildPriority=postStarRebuild(s),quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
         questRetired=retirements,bubbleMaskOwned=bubbleMaskOwned,
         collectorFallback=collectorFallback,enforceGrowth=true,eggs=s.Eggs,
         canRefill30k=Config.AutoPurchase and usable>=Policy.jellyCost(bought.RoyalJelly or 0,30000)}
@@ -1206,6 +1218,8 @@ local function plan(s)
     return p,cells,slots
 end
 local function hiveSlotFundingNeeded(s)
+    local rebuild=postStarRebuildPlan(s)
+    if rebuild and not rebuild.complete and rebuild.target then Report.SavingHiveSlotHoney=nil;return false end
     local needed=progression and type(progression.needsHiveSlot)=="function"and progression.needsHiveSlot(s)==true or false
     Report.SavingHiveSlotHoney=needed and true or nil
     Report.SlotFundingTarget=needed and ((s and s.UnlockedCells or Report.Slots or 0)+1) or nil
@@ -1421,7 +1435,27 @@ local function initializeProgression()
             return found
         end,
         move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
-    local gatedPickup=GatedTreasurePickup.new({env=env,report=Report,owner=player.UserId,job=game.JobId,
+    local enterGummy=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,
+        inside=function()return (root().Position-Vector3.new(272,25294,-871)).Magnitude<500 end,
+        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain end,
+        allowed=function(s)
+            local gate=workspace.Gates:FindFirstChild("15 Bee Gate")
+            local req=gate and gate:FindFirstChild("Requirements")
+            if not req then return false end
+            local ok,allowed=pcall(function()return Reqs.Check(s,loadModule(req))end)
+            return ok and allowed==true and type(s.Badges)=="table"and type(s.Badges.Goo)=="number"and s.Badges.Goo>=2
+        end,
+        part=function()
+            local toy=workspace.Toys:FindFirstChild("Gummy Bee Claimer")
+            return toy and toy:FindFirstChild("GummyModel")
+        end,
+        canActivate=function()
+            local active=loadModule(RS.PlayerActives).Get("Gumdrops")
+            return active and active.Cost and active.Cost.Type=="Gumdrops"and active.Cost.Amount==1 and active:CanActivate()==true
+        end,
+        fire=function()checkStop();assertAtlasPaused();Events.PlayerActivesCommand:FireServer({Name="Gumdrops"})end,
+        refresh=refresh,move=move,near=near,release=releaseIdle,wait=task.wait})
+    local gatedPickup=GatedTreasurePickup.new({enter=enterGummy,env=env,report=Report,owner=player.UserId,job=game.JobId,
         disabled=function()return Config.DryRun or not Config.AutoProgression or env.FullHiveStop or Report.PauseRequested end,
         pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
             or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
@@ -1462,6 +1496,8 @@ local function initializeProgression()
             return false
         end,clock=os.clock,move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
     progression=createProgression({
+        rebuildPriority=postStarRebuild,
+        rebuildTarget=function(s)local p=postStarRebuildPlan(s);return p and p.target~=nil end,
         collectTreasures=function(s)return gatedPickup.step(s)end,
         collectDiamond=function(s,gear)return diamondPickup.step(s,gear)end,
         Policy=ProgressionPolicy,Funds=ProgressionFunds,HatchReceipt=ProgressionHatchReceipt,
@@ -1572,7 +1608,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     local s=refresh()
     if progression and not (eventBee and progression.eventCurrency(s,"Ticket")~=nil
         or not eventBee and progression.allowsHive(s,item)) then release();return false end
-    if not eventBee and background and not background.allowsHive(s) then release();return false end
+    if not eventBee and background and not postStarRebuild(s)and not background.allowsHive(s) then release();return false end
     local p,cells=plan(s)
     local current=find(cells,cell)
     if not current or not validate(current,cells,p,s) then
@@ -1701,7 +1737,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     if validatePurchase then
         -- Event purchases revalidate their own ticket and gear priority rules.
         if not validatePurchase(s) then release();return false end
-    elseif (progression and not progression.allowsHive(s)) or (background and not background.allowsHive(s)) then
+    elseif (progression and not progression.allowsHive(s)) or (background and not postStarRebuild(s)and not background.allowsHive(s)) then
         release();return false
     end
     local before=s.Eggs[item] or 0
@@ -2296,7 +2332,9 @@ local function run()
         pauseCheckpoint()
         s=Cache:Get()
         if Report.Actions>=Config.MaxActions or Report.RoyalJellyUsed>=Config.MaxRoyalJellies then break end
-        if background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
+        local rebuildFirst=postStarRebuild(s)
+        Report.PostStarRebuildPriority=rebuildFirst
+        if not rebuildFirst and background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
         if not Config.DryRun then
             local available,button,state=pcall(atlasToggle)
             if not available or not button or (not state and type(getconnections)=="function") then
@@ -2309,6 +2347,7 @@ local function run()
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if hiveLandingCheck()then s=refresh();continue end
+        if not rebuildFirst then
         local starFundingDid,starFundingWhy=starFundingStep(s)
         if starFundingDid then
             if Config.DryRun then Report.Phase="dry-run";return end
@@ -2336,6 +2375,7 @@ local function run()
             local did,why=background.step(s)
             if did then if why then waitFor(why)end;s=refresh();continue end
         end
+        end -- Other progression yields until the post-Star hive is rebuilt.
         local p,cells,slots=plan(s)
         Report.Stage,Report.Slots,Report.Bees,Report.Needs=p.stage,slots,#cells,p.needs
         Report.Growth=p.growth
@@ -2351,7 +2391,7 @@ local function run()
         Report.SafeSlots=#p.candidates
         Report.NextTarget=p.target and {X=p.target.x,Y=p.target.y,Type=p.target.bee.Type} or nil
         if Config.DryRun then Report.Phase="dry-run"; return end
-        if eventAction(s,cells,p) then s=refresh();continue end
+        if not rebuildFirst and eventAction(s,cells,p) then s=refresh();continue end
         if Report.Growth.Empty>0 then
             if progression and progression.grow(s,math.min(50,math.max(25,slots))) then s=refresh();continue end
             if not Report.Growth.CanReroll then
@@ -2360,8 +2400,10 @@ local function run()
             end
         end
         if progression and Config.AutoPurchase and Report.Growth.Empty==0 and slots<50
+            and not(rebuildFirst and p.target)
             and progression.grow(s,slots+1) then s=refresh();continue end
-        local discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)
+        local discoveryDid,discoveryWhy
+        if not rebuildFirst then discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)end
         if discoveryDid then if discoveryWhy then waitFor(discoveryWhy) end;s=refresh();continue end
         if p.complete then
             if background and background.level(s,true) then s=refresh();continue end
@@ -2371,7 +2413,7 @@ local function run()
             Report.Phase="endgame-complete"; Report.Activity="Final hive requirements reached"; return
         end
         local item=Policy.rollItem(cells,s.Eggs,p,rollTask)
-        local savingCraftingJelly=Report.Progression and Report.Progression.SavingCraftingJelly
+        local savingCraftingJelly=not rebuildFirst and Report.Progression and Report.Progression.SavingCraftingJelly
         if savingCraftingJelly and (item~="StarJelly" or not p.target) then
             waitFor("Saving Royal Jelly for "..tostring(Report.Progression.Gear))
             s=refresh();continue
@@ -2387,7 +2429,7 @@ local function run()
             if starReady(s,cells) then Report.Phase="star-eggs"; useStarScript(s); continue end
         end
         if not p.target then
-            if background and background.level(s,true) then s=refresh();continue end
+            if not rebuildFirst and background and background.level(s,true) then s=refresh();continue end
             local reason=p.rollBlocked and "Waiting for a safe roll target; protected bees are held"
                 or p.stage=="final" and p.growth.Empty>0
                 and ("Checking funds to fill "..p.growth.Empty.." empty hive cells; current bees are held")
@@ -2397,7 +2439,7 @@ local function run()
             waitFor(reason); s=refresh(); continue
         end
         if item=="RoyalJelly" and not (jellyBatchReady(s) or refill()) then
-            if background and background.level(s,false) then s=refresh();continue end
+            if not rebuildFirst and background and background.level(s,false) then s=refresh();continue end
             local gear=Report.Progression
             waitFor(gear and gear.AllMaterialDeferred and next(gear.CraftingBlocked or {})
                 and "Crafting blocked; see Progression for recipe requirements"
@@ -2723,7 +2765,7 @@ local function startMaterialFarmBackground()
         while env.FullHiveRunning and not env.FullHiveStop do
             syncHideTokens()
             Report.MaterialFarmBackgroundAt=os.time()
-            if not Report.PauseRequested and progression
+            if not Report.PauseRequested and progression and not postStarRebuild(Cache:Get())
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
                 materialFarmBusy=true
                 local worked,why=pcall(function() progression.materials(Cache:Get()) end)

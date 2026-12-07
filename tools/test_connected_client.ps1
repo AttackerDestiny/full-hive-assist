@@ -177,6 +177,8 @@ local collectorOK,collectorResult=pcall(assert(loadstring(collectorTests))(),p,r
 local batchOK,batchResult=pcall(assert(loadstring(batchTests))(),runtime,p,require(game.ReplicatedStorage.BeeTypes):GetTypes())
 local starJellyOK,starJellyResult=pcall(assert(loadstring(starJellyTests))(),p,require(game.ReplicatedStorage.BeeTypes):GetTypes(),runtime)
 local types=require(game.ReplicatedStorage.BeeTypes):GetTypes()
+local rebuildOK,rebuildResult=pcall(assert(loadstring(REBUILD_TEST_SOURCE))(),p,types,runtime,assert(loadstring(STAR_PROGRESS_SOURCE))());assert(rebuildOK,rebuildResult)
+local gummyOK,gummyResult=pcall(assert(loadstring(GUMMY_TEST_SOURCE))(),assert(loadstring(GUMMY_ENTRY_SOURCE))());assert(gummyOK,gummyResult)
 local shyStatusOK,shyStatusResult=pcall(assert(loadstring(shyStatusTests))(),runtime,p,shyAdapter)
 local starPreflightOK,starPreflightResult=pcall(assert(loadstring(starPreflightTests))(),embedded,types)
 local starProgressOK,starProgressResult=pcall(assert(loadstring(starProgressTests))(),embedded)
@@ -208,6 +210,10 @@ return {gatedPickups={ok=gatedOK,result=gatedResult},diamondPickup={ok=diamondOK
     finalOccupancy={ok=finalOccupancyOK,result=finalOccupancyResult},connectedReview={ok=connectedReviewOK,result=connectedReviewResult},failsafeOnly={ok=failsafeOnlyOK,result=failsafeOnlyResult},finalBaby={ok=finalBabyOK,result=finalBabyResult},
     progression={ok=progressionOK,result=progressionResult},progressionFacts={ok=progressionFactsOK,result=progressionFactsResult},funds={ok=fundsOK,result=fundsResult},hatchReceipt={ok=hatchReceiptOK,result=hatchReceiptResult},blenderReceipt={ok=blenderReceiptOK,result=blenderReceiptResult},amulets={ok=amuletOK,result=amuletResult},questAssist={ok=questOK,result=questResult}}
 '@
+foreach ($entry in @(@('REBUILD_TEST_SOURCE','tests/test_rebuild_priority.luau'),@('STAR_PROGRESS_SOURCE','star_progress.luau'),@('GUMMY_TEST_SOURCE','tests/test_gummy_entry.luau'),@('GUMMY_ENTRY_SOURCE','gummy_entry.luau'))) {
+    $literal='[========['+[IO.File]::ReadAllText((Join-Path $project $entry[1]))+']========]'
+    $code=$code.Replace($entry[0],$literal)
+}
 if ($TestFilePath) {
     [IO.File]::WriteAllText($TestFilePath,('getgenv().FullHiveRegressionResult=(function() '+$code+' end)()'))
     Write-Output "Generated isolated test file; execution and allPassed verification are still required: $TestFilePath"

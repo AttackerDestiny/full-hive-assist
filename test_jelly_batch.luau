@@ -7,7 +7,7 @@ return function(runtime,Policy,Types)
     local slotFunding=assert(runtime:match("(local function hiveSlotFundingNeeded%(s%).-)\nlocal function jellyBatchReady"))
     local refillSource=assert(runtime:match("(local function refill%(%)%s.-)\nlocal function eventAction"))
     local factory=assert(loadstring('return function(env,Report,player,game,hive,Policy,Config,refresh,plan,buy,move,hiveFloor,checkStop,royalJellyPurchases,progression,Types)\nlocal lateStarted=false; local pauseCheckpoint=checkStop\n'..
-        scan..'\n'..reserve..'\n'..active..'\n'..slotFunding..'\n'..source..'\n'..refillSource..'\nreturn jellyBatchReady,jellyBatchSpent,refill\nend'))()
+        'local function postStarRebuildPlan()return nil end;local function postStarRebuild()return false end\n'..scan..'\n'..reserve..'\n'..active..'\n'..slotFunding..'\n'..source..'\n'..refillSource..'\nreturn jellyBatchReady,jellyBatchSpent,refill\nend'))()
     local passed=0
     local function check(v,message) assert(v,message); passed+=1 end
     local function fixture(target,inventory,gearReserve,slotPriority)
@@ -138,7 +138,7 @@ return function(runtime,Policy,Types)
     check(report.RefillAmount==4000 and not ready(s),'After exhaustion, base 4k is required')
     s.Eggs.RoyalJelly=4000; plan(s); check(ready(s),'Exact base refill starts next batch')
     local spending=assert(runtime:match('(local function spend%(cell,item,validate,expectedTask,eventBee%).-)\nshopFloor=function'))
-    local makeSpend=assert(loadstring('return function(s,ready,low,eventBee,background,progression)\nlocal env={} -- Fixture state must never resolve an executor global.\n'..
+    local makeSpend=assert(loadstring('return function(s,ready,low,eventBee,background,progression)\nlocal function postStarRebuild()return false end\nlocal env={} -- Fixture state must never resolve an executor global.\n'..
         'local Report={Actions=0,RoyalJellyUsed=0,RollMode="off"}; local Config={MaxActions=100,MaxRoyalJellies=1000,RollDelay=0}; local Events={ConstructHiveCellFromEgg={}}; local target={x=1,y=1,bee={Type="Bubble",Traits={}}}; local calls=0; local function checkStop() end; local function acquire() end; local function move() end; local function near() end; local function release() end; local function hiveFloor() end; local function refresh() return s end; local function plan() return {protected={},temporary={}}, {target} end; local function find() return target end; local jellyBatchReady=ready; local function jellyBatchSpent() end; local function invoke(_,_,_,item) calls+=1; return s.Eggs[item]-1,true,{x1={y1=eventBee and {Type=eventBee,Traits={}} or target.bee}} end; local function invokeRequest(remote,before,...) env.FullHiveUncertain={RollBefore=before};return invoke(remote,...)end; local Cache={Set=function() end}; local function mode(name) s.Settings={}; Report.RollMode=name end; local Policy={gifted=function(c)return table.find(c.bee.Traits or {},"Gifted")~=nil end,key=function() return "1,1" end,singleJelly=function()return low==true end,rollWait=function()return 0 end}; local task={wait=function() end}\n'..
         spending..'\nreturn function() return spend(target,eventBee and eventBee.."Bee" or "RoyalJelly",function() return true end,nil,eventBee) end,function() return calls end\nend'))()
     do

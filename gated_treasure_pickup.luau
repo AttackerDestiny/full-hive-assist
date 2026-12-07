@@ -38,6 +38,10 @@ function M.new(H)
                 H.report.TreasurePickups[route.id]={State="Waiting for area requirements"}
             elseif not receipt or retry then
                 local part=H.find(route)
+                if part and route.goo and H.enter then
+                    if not H.enter()then H.report.TreasurePickups[route.id]={State="Waiting for Gumdrop portal entry"};return false end
+                    part=H.find(route)
+                end
                 if part then
                     local fresh=H.refresh()
                     if H.disabled()or H.pending()then return false end

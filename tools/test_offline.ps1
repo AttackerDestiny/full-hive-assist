@@ -26,6 +26,8 @@ try {
     $code+='local bundle='+$bundle+"`n"
     $code+='local starSource=assert(bundle:match("local StarEggSource = %[%=%=%=%=%[(.-)%]%=%=%=%=%]")); compile(bundle); compile(starSource)'+"`n"
     $code+='local total=0'+"`n"
+    $code+='do local t=compile('+(Literal 'tests/test_rebuild_priority.luau')+')();local r=t(P,T,runtime,compile('+(Literal 'star_progress.luau')+')());total+=r.passed;print("rebuildPriority",r.passed)end'+"`n"
+    $code+='do local t=compile('+(Literal 'tests/test_gummy_entry.luau')+')();local r=t(compile('+(Literal 'gummy_entry.luau')+')());total+=r.passed;print("gummyEntry",r.passed)end'+"`n"
     $code+='do local m=compile('+(Literal 'package_read_compat.luau')+')();local t=compile('+(Literal 'tests/test_package_read_compat.luau')+')();local r=t(m);total+=r.passed;print("packageReadCompat",r.passed)end'+"`n"
     $code+='local Progression=compile('+(Literal 'progression_policy.luau')+')();local Facts=compile('+(Literal 'progression_facts.luau')+')()'+"`n"
     $code+='local Funds=compile('+(Literal 'progression_funds.luau')+')()'+"`n"

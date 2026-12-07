@@ -3289,88 +3289,27 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.146",
-    "bundle": "core.luau",
-    "sha256": "685377ee882fe8dfd52101cbf390580251d660a3f2adfbc2595abd7b07b53b9e",
-    "deployedNormalizedUTF8Sha256": "4914055acf96a544645cb0f4dec028a46e1979f253bcd662167381ba1b3d88ca",
+    "version": "1.8.201",
+    "sha256": "5A393CC4E7389D447685FD59C3040961052D77136A27AD602533AADA5F8430EA",
     "accounts": [
       {
-        "account": "xd_Glen09",
-        "jobId": "41603952-6ad2-4b6e-9e17-f7e1ee5992ec",
-        "executor": "Arceus X",
-        "version": "1.8.146",
-        "startedAt": 1796133710,
-        "running": true,
-        "paused": false,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
-        "connectedMarker": "1.8.146-petal-canister46-final"
-      },
-      {
         "account": "QuackAltear1",
-        "jobId": "d6ce7875-f6c9-4b69-b3aa-0034caed7a87",
-        "executor": "Delta",
-        "version": "1.8.146",
-        "startedAt": 1796133711,
-        "running": true,
-        "paused": false,
+        "executor": "Potassium",
+        "jobId": "104ae27d-bc2e-4f94-acd2-3913a7b82690",
+        "startedAt": 1796626954,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "connectedMarker": "1.8.146-petal-canister46-final"
-      },
-      {
-        "account": "SpidermanXD56",
-        "jobId": "312d9623-3da5-45a5-b3ae-62670b539820",
-        "executor": "Arceus X",
-        "version": "1.8.146",
-        "startedAt": 1796133712,
         "running": true,
-        "paused": false,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
-        "connectedMarker": "1.8.146-petal-canister46-final"
-      },
-      {
-        "account": "QuackAltear5",
-        "jobId": "d6ce7875-f6c9-4b69-b3aa-0034caed7a87",
-        "executor": "Delta",
-        "version": "1.8.146",
-        "startedAt": 1796133710,
-        "running": true,
-        "paused": false,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
-        "connectedMarker": "1.8.146-petal-canister46-final"
-      },
-      {
-        "account": "QuackTest03",
-        "jobId": "d877508e-c719-4518-aa5d-efd35a4243af",
-        "executor": "Delta",
-        "version": "1.8.146",
-        "startedAt": 1796133713,
-        "running": true,
-        "paused": false,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
-        "connectedMarker": "1.8.146-petal-canister46-final"
+        "paused": false
       }
     ],
-    "connectedSessionCount": 5,
+    "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "offlineChecks": 9805,
-    "connectedAllPassed": true,
-    "connectedProgressionChecksEach": 780,
-    "coconutRequirements": [
-      "46 unlocked slots",
-      "Diamond Mask owned and equipped",
-      "Petal Belt owned and equipped",
-      "Spirit Petal inventory prerequisite"
-    ],
-    "unfinishedLocalCoconutCanisterTestFixtureCorrected": true,
-    "deploymentGuardMarkerCheckCorrected": true,
-    "cloudphoneMcpAvailable": false
+    "rebuildObserved": true,
+    "rebuildComplete": false,
+    "gummyPortalNaturalLiveVerified": false
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6218,10 +6157,10 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "liveDeployment": "Not verified: no Roblox MCP clients connected",
-    "sha256": "EE43C6CA74BAA0C8C367D377590CBFF2757EE81969EEC47A7994771E965A6CE1",
-    "validation": "9995 offline checks; main and embedded compile;42 compatibility markers",
-    "version": "1.8.195",
-    "date": "2026-12-07"
+    "version": "1.8.201",
+    "date": "2026-12-07",
+    "sha256": "5A393CC4E7389D447685FD59C3040961052D77136A27AD602533AADA5F8430EA",
+    "validation": "10056 offline checks; connected allPassed=true; main/embedded compile;42 markers",
+    "liveDeployment": "QuackAltear1 Potassium runtime/report/UI201 StartedAt1796626954; rebuild rolling observed; Gummy portal isolated only"
   }
 }

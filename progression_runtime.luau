@@ -35,12 +35,14 @@ return function(H)
         return decision,facts,catalog
     end
     function R.allowsHive(s,item)
+        if H.rebuildPriority and H.rebuildPriority(s)then return true end
         if H.Config.AutoProgression==false then return true end
         local d=read(s)
         if d.saveCraftingJelly then return item=="StarJelly" and d.action.kind=="wait" end
         return d.optionalHiveAllowed==true
     end
     function R.needsHiveSlot(s)
+        if H.rebuildTarget and H.rebuildTarget(s)then return false end
         return H.Config.AutoProgression~=false and P.needsHiveSlot(report.CapacityStatus,s and s.UnlockedCells)
     end
     function R.eventCurrency(s,currency)
@@ -338,11 +340,12 @@ return function(H)
         local function replan(fresh)
             local f,c=H.buildFacts(fresh)
             local current=P.plan(f,c)
-            if current.action.kind=="buy-gear" then
+            local rebuild=H.rebuildPriority and H.rebuildPriority(fresh)
+            if current.action.kind=="buy-gear"and not rebuild then
                 return {action={kind="wait",reason="gear-ready"}},f,c
             end
-            local reserve=math.max(H.Config.HoneyReserve,current.reserveHoney or 0)
-            local d={action=P.growth(f,c,target,reserve,current.reservedItems)}
+            local reserve=rebuild and H.Config.HoneyReserve or math.max(H.Config.HoneyReserve,current.reserveHoney or 0)
+            local d={action=P.growth(f,c,target,reserve,rebuild and {}or current.reservedItems)}
             return d,f,c
         end
         local d,f,c=replan(s)
