@@ -970,6 +970,7 @@ local function useItem(target, item, phase)
         local budget=StarProgress.budget(stats,Config.MaxStarEggs-usedEggs)
         assert(budget>0,"Star Egg budget changed before spending")
     end
+    local requestStarted=os.clock()
     local remaining, accepted, honeycomb, discovered, eggUses =
         invokeServer(remote, current.x, current.y, item, 1, false)
     assert(accepted and type(honeycomb) == "table" and type(remaining) == "number",
@@ -1002,7 +1003,8 @@ local function useItem(target, item, phase)
     print(string.format("[Hive] %s: %s%s (%d,%d), %d %s used", phase,
         gifted(bee) and "Gifted " or "", bee.Type, current.x, current.y, consumed, item))
     updateReport()
-    task.wait(Config.RollDelay)
+    local delay=item=="RoyalJelly"and math.max(0,math.max(0.3,Config.RollDelay)-(os.clock()-requestStarted))or Config.RollDelay
+    if delay>0 then task.wait(delay)else task.wait()end
 end
 local function ensureJelly()
     stopped()

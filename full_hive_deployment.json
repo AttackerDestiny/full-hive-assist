@@ -3289,39 +3289,29 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.204",
-    "sha256": "056FA7FFBA979FEA2B229E3B9A8474D01E3CD5EC41E09F78D7E1C49B355318D6",
+    "version": "1.8.209",
+    "sha256": "26F87794631A470C1B1523230C7FBF9A97D49BA64EBB6488FCEFDBE82965DE80",
     "accounts": [
       {
-        "account": "SpidermanXD56",
-        "executor": "Arceus X",
-        "jobId": "a9d291d2-8e2b-42fa-b650-cabba772aea2",
-        "startedAt": 1796628710,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
         "running": true,
-        "paused": false,
-        "borrowedCellRestored": true,
-        "nextSlotPrice": 2169203229760
+        "startedAt": 1796644650,
+        "executor": "Arceus X",
+        "account": "SpidermanXD56"
       },
       {
-        "account": "aIan_u",
-        "executor": "Delta",
-        "jobId": "8483973b-2817-47ef-9d2f-b13d4c08b5db",
-        "startedAt": 1796628756,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
         "running": true,
-        "paused": false,
-        "actualAtlasStopped": false
+        "startedAt": 1796644651,
+        "executor": "Delta",
+        "account": "aIan_u"
       }
     ],
-    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "allCurrentlyReachableEligibleSessionsReexecuted": false,
+    "blocked": "Q1/Test03 expired IDs;Q5 unreachable",
     "excludedAccounts": [
       "QuackTest02"
     ],
-    "naturalRefillAndBlueRollVerified": true,
-    "final50Complete": false
+    "naturalOneStarUseVerified": true,
+    "mythicEggInventoryConsumptionObserved": true
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6169,10 +6159,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.204",
-    "date": "2026-12-07",
-    "sha256": "056FA7FFBA979FEA2B229E3B9A8474D01E3CD5EC41E09F78D7E1C49B355318D6",
-    "validation": "10075 offline;54 Mythic runtime; both connected allPassed=true;42markers/main/embedded compile",
-    "liveDeployment": "Spider ArceusX and aIan_u Delta runtime/report/UI204 verified"
+    "version": "1.8.209",
+    "sha256": "26F87794631A470C1B1523230C7FBF9A97D49BA64EBB6488FCEFDBE82965DE80",
+    "validation": "10093 offline; connected allPassed=true Spider;42 markers",
+    "date": "2026-12-07"
   }
 }

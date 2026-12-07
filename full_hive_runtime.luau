@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.207"
+local SCRIPT_VERSION = "1.8.209"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -191,6 +191,7 @@ local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
 local leased, previousAtlas, previousSettings, cleanupMove = false, nil, nil, nil
+local hiveArrivalHold
 local legendaryChoice = math.random()
 local basicLock = env.FullHiveBasicLock
 local rollTask = env.FullHiveRollTask
@@ -641,6 +642,13 @@ local function move(part,pickup)
     -- Only a literal boolean opts into token pickup; ignore leaked helper varargs.
     pickup=pickup==true
     acquire(); checkStop()
+    if cleanupMove and hiveArrivalHold and part==hiveArrivalHold.Part
+        and not pickup and player.Character==hiveArrivalHold.Character
+        and hiveArrivalHold.Root.Parent==hiveArrivalHold.Character
+        and hiveArrivalHold.Humanoid.Health>0 and hiveArrivalHold.Align.Parent==hiveArrivalHold.Root
+        and hiveArrivalHold.Align.RigidityEnabled and (hiveArrivalHold.Root.Position-hiveArrivalHold.Target).Magnitude<=0.75 then
+        near(part);Report.ReusedHiveArrival=(Report.ReusedHiveArrival or 0)+1;return
+    end
     if cleanupMove then cleanupMove();cleanupMove=nil end
     if typeof(part)=="Vector3" then error("Full Hive movement requires a verified destination part") end
     assert(part and part:IsA("BasePart"),"Invalid movement destination")
@@ -692,6 +700,7 @@ local function move(part,pickup)
         if cleaned then return end
         cleaned=true
         if cleanupMove==cleanup then cleanupMove=nil end
+        hiveArrivalHold=nil
         for _,connection in ipairs(connections) do connection:Disconnect() end
         -- Restore physical support while the owned position hold still exists.
         for p,v in pairs(collision) do if p.Parent then p.CanCollide=v end end
@@ -940,6 +949,7 @@ local function move(part,pickup)
     if not ok then error(err,0) end
     if hivePad and not pickup then
         align.Position=target;align.RigidityEnabled=true
+        hiveArrivalHold={Part=part,Root=r,Character=r.Parent,Humanoid=movingHumanoid,Align=align,Target=target}
         r.AssemblyLinearVelocity=Vector3.zero
         r.AssemblyAngularVelocity=Vector3.zero
     end
@@ -1690,7 +1700,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
         jellyBatchSpent(remaining)
     end
     local b=assert(comb["x"..cell.x] and comb["x"..cell.x]["y"..cell.y],"Result bee missing")
-    if eventBee then assert(b.Type==eventBee,"Event Bee placement uncertain; no retry") end
+    if eventBee then assert(eventBee=="Mythic"and Types[b.Type].Rarity=="Mythic"or b.Type==eventBee,"Egg placement uncertain; no retry") end
     Report.LastResult={X=cell.x,Y=cell.y,Type=b.Type,Gifted=table.find(b.Traits or {},"Gifted")~=nil,Item=item,Consumed=consumed}
     if env.FullHiveUncertain then
         env.FullHiveUncertain.RollResult={Accepted=true,Remaining=remaining,Consumed=consumed,Type=b.Type,Gifted=Report.LastResult.Gifted}
@@ -1840,7 +1850,7 @@ local function refill()
     if ready then move(hiveFloor()) end
     return ready
 end
-local function eventAction(s,cells,p)
+local function eventAction(s,cells,p,mythicOnly)
     local function safe(c,plan)
         local key=Policy.key(c)
         return not plan.keep[key] and not plan.protected[key]
@@ -1849,6 +1859,16 @@ local function eventAction(s,cells,p)
     local target
     local canPlace=not rollTask and not basicLock
     for _,c in ipairs(p.candidates) do if safe(c,p) then target=c; break end end
+    if canPlace and(s.Eggs.Mythic or 0)>0 then
+        local hatched,_,empty
+        if progression then hatched,_,empty=progression.hatchEvent(s,"Mythic",nil)end
+        if hatched then return true end
+        if target and not empty then
+            mode("off")
+            if spend(target,"Mythic",function(c,_,fresh,stats)return(stats.Eggs.Mythic or 0)>0 and safe(c,fresh)end,nil,"Mythic")~=false then return true end
+        end
+    end
+    if mythicOnly then return false end
     local normalEvent
     for _,name in ipairs({"Tabby","Vicious","Festive","Puppy","Gummy"}) do
         for _,c in ipairs(cells) do
@@ -2417,7 +2437,7 @@ local function run()
         Report.SafeSlots=#p.candidates
         Report.NextTarget=p.target and {X=p.target.x,Y=p.target.y,Type=p.target.bee.Type} or nil
         if Config.DryRun then Report.Phase="dry-run"; return end
-        if not rebuildFirst and eventAction(s,cells,p) then s=refresh();continue end
+        if eventAction(s,cells,p,rebuildFirst) then s=refresh();continue end
         if Report.Growth.Empty>0 then
             if progression and progression.grow(s,math.min(50,math.max(25,slots))) then s=refresh();continue end
             if not Report.Growth.CanReroll then

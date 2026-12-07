@@ -84,5 +84,12 @@ return function(R)
         after.Eggs[item]=nil
         check(R.validate(before,response,after),"A sparse zero count reconciles for "..item)
     end
+    do
+        local s=state(0);s.Eggs.Mythic=1;local before=assert(R.capture(s,4,9,"Mythic"))
+        local fresh=copy(s);fresh.Eggs.Mythic=0;fresh.Honeycomb.x4={y9={Type="Tadpole",Traits={}}}
+        local response={accepted=true,remaining=0,comb=copy(fresh.Honeycomb)}
+        check(R.validate(before,response,fresh),"Mythic Egg receipt accepts a verified Mythic hatch")
+        response.comb.x4.y9.Type="Basic";check(not R.validate(before,response,fresh),"Mythic Egg rejects a non-Mythic result")
+    end
     return {passed=passed}
 end

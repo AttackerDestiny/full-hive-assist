@@ -104,7 +104,7 @@ return function(P,T,runtime,G,M,Q,background)
     check(not M.unlocked({earned=2},{Eggs={Star=0}},fixture(true),50,nil,true,history),"Unknown discovery history cannot fabricate old six-goal completion")
     history.Lion=true
     check(not M.unlocked({earned=2},{Eggs={Star=0}},fixture(true),50,{Phase='running'},true,history),"Active Star workflow still blocks the discovery handoff")
-    local eventSource=assert(runtime:match("(local function eventAction%(s,cells,p%).-)\nlocal function giftedBasic"))
+    local eventSource=assert(runtime:match("(local function eventAction%(s,cells,p,mythicOnly%).-)\nlocal function giftedBasic"))
     local makeEvent=assert(loadstring("return function(Policy,Types,cells,spend) local Config={AutoPurchase=true};local EggTypes={Get=function()return {TicketCost=500}end};local function mode()end;local function buy()error('No unwanted Event funding')end;local function scan()return cells end;"..eventSource.." return eventAction end"))()
     local c=fixture(false);local photon=c[#c];photon.bee={Type='Photon',Traits={}};local p=P.plan(c,T,ctx())
     local worker=makeEvent(P,T,c,function()error('Photon cannot be gifted in the new layout')end)

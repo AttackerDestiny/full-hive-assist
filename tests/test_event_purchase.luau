@@ -1,5 +1,5 @@
 return function(P,runtime)
-    local source=assert(runtime:match("(local function eventAction%(s,cells,p%).-)\nlocal function giftedBasic"))
+    local source=assert(runtime:match("(local function eventAction%(s,cells,p,mythicOnly%).-)\nlocal function giftedBasic"))
     local make=assert(loadstring("return function(Policy,buy,scan,rollTask,progression,Packages,fixedShopPackage,hiveHoneyReserve,Types,spend)\n"
         .."local Config={AutoPurchase=true};local EggTypes={Get=function() return {TicketCost=500} end};local function mode()end\n"
         ..source.."\nreturn eventAction\nend"))()
@@ -77,5 +77,16 @@ return function(P,runtime)
     local ownedEgg=make(P,function()error("Owned egg must not be rebought")end,function()return remaining end,nil,
         {hatchEvent=function(_,egg,name)assert(egg=="CobaltBee"and name=="Cobalt");hatched=true;return true end},nil,nil,nil,{})
     assert(ownedEgg({Eggs={CobaltBee=1}},remaining,readyPlan)and hatched,"Existing Cobalt egg hatching remains independent of disabled purchases")
-    return {passed=21}
+    local mythicCalls=0
+    local inventory={Eggs={Mythic=1}}
+    local mythic=make(P,function()error("No purchase needed")end,function()return cells end,nil,
+        {hatchEvent=function()return false,nil,false end,eventCurrency=function()return 0 end},nil,nil,nil,{},
+        function(c,item,validate,_,expected)
+            assert(item=="Mythic"and expected=="Mythic"and validate(c,cells,plan,inventory))
+            mythicCalls+=1;return true
+        end)
+    assert(mythic(inventory,cells,plan,true)and mythicCalls==1,"Owned Mythic Egg uses a guarded safe slot during rebuild")
+    plan.keep[P.key(cells[1])]=true
+    assert(not mythic(inventory,cells,plan,true)and mythicCalls==1,"Protected cells cannot receive a Mythic Egg")
+    return {passed=23}
 end

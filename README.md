@@ -1,5 +1,7 @@
 # Feather — project and GPT handoff
 
+December 7 / v1.8.209: faster serialized rolling by reusing valid hive arrival holds and avoiding an extra full delay after Star-worker responses; existing0.3s minimum pacing and all request checks remain. Owned Mythic Eggs hatch in a verified empty cell or safe cell with native rarity/receipt checks. Native live aIan_u completed its one-Star route and consumed its held Mythic Egg. Runtime209 verified on aIan_u/Delta and Spider/ArceusX; other sessions remain unverified where MCP IDs expire.
+
 December 7 / v1.8.204: existing borrowed Mythic tasks continue through rebuild priority and restore their original Tadpole/Buoyant once SSA ends discovery. Foreign tasks, unknown gifted history and uncertain receipts still block. Rebuild now refreshes read-only gear/next-slot status, fixing Price unavailable. Live Spider restored the borrowed Precise cell and resumed exact40k Mythic rolls; actual slot50 costs2,169,203,229,760 honey. Tested/reexecuted on Spider/ArceusX and aIan_u/Delta.
 
 December 7 / v1.8.203: blue-layout deficit hunting starts only with40 unique gifted discoveries and Supreme Star Amulet actually equipped. Before SSA, post-Star rebuilding keeps incidental Tadpole/Buoyant, upgrades normal Bubble/Frosty to gifted, keeps each gifted flexible filler and moves to another cell. Extra blue-layout Diamonds are retention-only until SSA. Existing full Royal Jelly batch admission remains; Atlas farms while funding the batch. This supersedes v201's immediate blue-quota hunting.
