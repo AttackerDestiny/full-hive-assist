@@ -28,11 +28,11 @@ return function(source, types)
         end
         for name,info in pairs(types)do if info.Rarity=="Mythic"then
             local c={x=1,y=1,bee={Type=name,Traits={}}}
-            local safe=name~="Tadpole"and name~="Buoyant"
+            local safe=true
             check(P.prepSafe(c,{c},types)==safe,"Funded Star rolling normal Mythic rule: "..name)
             check(P.permanent(c,types)==not safe,"Baseline protection agrees with normal Mythic rule: "..name)
             c.bee.Traits={"Gifted"}
-            check(P.permanent(c,types)and not P.prepSafe(c,{c},types),"Every gifted Mythic stays protected: "..name)
+            local protected=name=="Tadpole"or name=="Buoyant";check(P.permanent(c,types)==protected and P.prepSafe(c,{c},types)==not protected,"Only gifted blue Mythics remain protected in funded preparation: "..name)
         end end
         P.ignoreNormalMythics=false
         local c={x=1,y=1,bee={Type="Fuzzy",Traits={}}}

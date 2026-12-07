@@ -366,7 +366,7 @@ end
 local function key(cell) return cell.x .. "," .. cell.y end
 function Policy.normalStarMythic(cell,types)
     return Policy.ignoreNormalMythics and cell.bee and types[cell.bee.Type].Rarity=="Mythic"
-        and not isGifted(cell.bee) and cell.bee.Type~="Tadpole"and cell.bee.Type~="Buoyant"
+        and not (isGifted(cell.bee)and(cell.bee.Type=="Tadpole"or cell.bee.Type=="Buoyant"))
 end
 function Policy.permanent(cell, types)
     if not cell.bee then return false end
