@@ -177,6 +177,8 @@ local collectorOK,collectorResult=pcall(assert(loadstring(collectorTests))(),p,r
 local batchOK,batchResult=pcall(assert(loadstring(batchTests))(),runtime,p,require(game.ReplicatedStorage.BeeTypes):GetTypes())
 local starJellyOK,starJellyResult=pcall(assert(loadstring(starJellyTests))(),p,require(game.ReplicatedStorage.BeeTypes):GetTypes(),runtime)
 local types=require(game.ReplicatedStorage.BeeTypes):GetTypes()
+local levelRuntimeResult=assert(loadstring(HIVE_LEVEL_RUNTIME_TEST_SOURCE))()(HIVE_LEVEL_BACKGROUND_SOURCE,assert(loadstring(HIVE_LEVEL_POLICY_SOURCE))());assert(levelRuntimeResult.passed>0)
+local level15Result=assert(loadstring(HIVE_LEVEL_TEST_SOURCE))()(assert(loadstring(HIVE_LEVEL_POLICY_SOURCE))());assert(level15Result.passed>0)
 local rebuildOK,rebuildResult=pcall(assert(loadstring(REBUILD_TEST_SOURCE))(),p,types,runtime,assert(loadstring(STAR_PROGRESS_SOURCE))());assert(rebuildOK,rebuildResult)
 local gummyOK,gummyResult=pcall(assert(loadstring(GUMMY_TEST_SOURCE))(),assert(loadstring(GUMMY_ENTRY_SOURCE))());assert(gummyOK,gummyResult)
 local shyStatusOK,shyStatusResult=pcall(assert(loadstring(shyStatusTests))(),runtime,p,shyAdapter)
@@ -210,7 +212,7 @@ return {gatedPickups={ok=gatedOK,result=gatedResult},diamondPickup={ok=diamondOK
     finalOccupancy={ok=finalOccupancyOK,result=finalOccupancyResult},connectedReview={ok=connectedReviewOK,result=connectedReviewResult},failsafeOnly={ok=failsafeOnlyOK,result=failsafeOnlyResult},finalBaby={ok=finalBabyOK,result=finalBabyResult},
     progression={ok=progressionOK,result=progressionResult},progressionFacts={ok=progressionFactsOK,result=progressionFactsResult},funds={ok=fundsOK,result=fundsResult},hatchReceipt={ok=hatchReceiptOK,result=hatchReceiptResult},blenderReceipt={ok=blenderReceiptOK,result=blenderReceiptResult},amulets={ok=amuletOK,result=amuletResult},questAssist={ok=questOK,result=questResult}}
 '@
-foreach ($entry in @(@('REBUILD_TEST_SOURCE','tests/test_rebuild_priority.luau'),@('STAR_PROGRESS_SOURCE','star_progress.luau'),@('GUMMY_TEST_SOURCE','tests/test_gummy_entry.luau'),@('GUMMY_ENTRY_SOURCE','gummy_entry.luau'))) {
+foreach ($entry in @(@('HIVE_LEVEL_RUNTIME_TEST_SOURCE','tests/test_hive_level_runtime.luau'),@('HIVE_LEVEL_BACKGROUND_SOURCE','background_runtime.luau'),@('HIVE_LEVEL_TEST_SOURCE','tests/test_hive_level_policy.luau'),@('HIVE_LEVEL_POLICY_SOURCE','hive_level_policy.luau'),@('REBUILD_TEST_SOURCE','tests/test_rebuild_priority.luau'),@('STAR_PROGRESS_SOURCE','star_progress.luau'),@('GUMMY_TEST_SOURCE','tests/test_gummy_entry.luau'),@('GUMMY_ENTRY_SOURCE','gummy_entry.luau'))) {
     $literal='[========['+[IO.File]::ReadAllText((Join-Path $project $entry[1]))+']========]'
     $code=$code.Replace($entry[0],$literal)
 }

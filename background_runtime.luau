@@ -409,6 +409,61 @@ return function(H)
             return likes and table.find(likes,"Treat") and 20 or 10
         end,treatMultiplier(s))
     end
+    local function fullHiveLevelPlan(s)
+        local cells,capacity=H.scan(s)
+        return H.LevelPolicy.plan(s,cells,capacity,BeeStats.LvlToTotalBond(15),function(name)
+            local def=BeeTypes:Get(name)
+            local likes=def and def.Tastes and def.Tastes.Treats and def.Tastes.Treats.Likes
+            return likes and table.find(likes,"Treat")and 20 or 10
+        end,treatMultiplier(s),H.Config.HoneyReserve or 0)
+    end
+    function R.fullHiveLevel(s)
+        local p=fullHiveLevelPlan(s)
+        report.FullHiveLevel15={Active=p.active,Target=15,Complete=p.complete,Bees=p.bees and #p.bees,
+            TreatsRequired=p.treats,TreatsOwned=p.owned,TreatsMissing=p.missing,HoneyRequired=p.cost,Honey=s.Honey,
+            BondRemaining=p.bond,BondMultiplier=p.multiplier,BondBonusPercent=p.multiplier and(p.multiplier-1)*100,Error=p.error}
+        if not p.active or p.complete then return false end
+        if p.error then return true,"Waiting for full-hive level 15 data: "..p.error end
+        if pending()then return true,"Waiting for the pending request before full-hive leveling"end
+        if H.Config.DryRun then return true,"Dry run: full-hive level 15"end
+        if not p.affordable or p.missing>0 and not H.Config.AutoPurchase then
+            return true,string.format("Saving honey for full hive level 15: %.2fB / %.2fB",(s.Honey or 0)/1e9,((p.cost or 0)+(H.Config.HoneyReserve or 0))/1e9)
+        end
+        if p.missing>0 then
+            local floor=H.shopFloor("TreatShop");H.move(floor);s=H.refresh();p=fullHiveLevelPlan(s)
+            if not p.active or p.complete or p.error or not p.affordable or p.missing<=0 then H.release();return true end
+            local package=H.customShopPackage("Treat",p.missing,"TreatShop")
+            local cost=H.Packages.GetCost(package,s)
+            local requirements=H.Packages.PurchaseRequirements(package,s)
+            if not cost or cost.Category~="Honey"or cost.Amount~=p.cost
+                or H.Packages.CanPurchase(package,s)~=true or H.Packages.CanGive(package,s)~=true
+                or requirements and H.Reqs.Check(s,requirements)~=true then
+                H.release();return true,"Waiting for a verified whole-hive Treat purchase quote"
+            end
+            H.near(floor);H.checkStop();H.assertAtlasPaused()
+            assert(report.Actions<H.Config.MaxActions,"Action limit reached")
+            report.Phase="hive-leveling";report.Activity="Buying the whole-hive level 15 Treat deficit"
+            local before={Kind="hive-level-purchase",Treats=p.owned,Amount=p.missing,Honey=s.Honey,Cost=p.cost,Target=15}
+            local accepted=H.invokeLevelPurchase(before,package)
+            local receipt=assert(env.FullHiveUncertain,"Treat purchase receipt missing")
+            local fresh=H.refresh()
+            assert(accepted==true and fresh.Eggs.Treat==before.Treats+before.Amount,"Full-hive Treat purchase unconfirmed; receipt retained")
+            receipt.Kind="hive-level-purchase";receipt.Item="Treat";finish(receipt,fresh);H.release();return true
+        end
+        H.move(H.hiveFloor());s=H.refresh();p=fullHiveLevelPlan(s)
+        if not p.active or p.complete or p.error or p.owned<p.treats then H.release();return true end
+        local c=p.bees[1];H.near(H.hiveFloor());H.checkStop();H.assertAtlasPaused()
+        report.Phase="hive-leveling";report.Activity="Feeding "..c.bee.Type.." to level 15 ("..#p.bees.." bees remaining)"
+        assert(report.Actions<H.Config.MaxActions,"Action limit reached")
+        local before=H.LevelPolicy.capture(s,H.scan(s),c,c.treats,BeeStats.LvlToTotalBond(15))
+        local remaining,accepted,comb=H.invokeFeed(before,c.x,c.y,"Treat",c.treats,false)
+        local receipt=assert(env.FullHiveUncertain,"Full-hive feed receipt missing")
+        local fresh=H.refresh()
+        assert(H.LevelPolicy.validate(before,remaining,accepted,comb,fresh),"Level 15 feed unconfirmed; receipt retained without retry")
+        receipt.Kind="hive-level-feed";receipt.Item="Treat";finish(receipt,fresh)
+        report.LastHiveLevel15={X=c.x,Y=c.y,Type=c.bee.Type,Treats=c.treats,Level=15}
+        H.release();return true
+    end
     local function viciousTarget(s)
         local quests=s.Quests
         local complete=type(quests)=="table" and type(quests.Active)=="table"

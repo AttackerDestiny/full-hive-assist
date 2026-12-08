@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.210"
+local SCRIPT_VERSION = "1.8.211"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -192,6 +192,7 @@ local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
 local leased, previousAtlas, previousSettings, cleanupMove = false, nil, nil, nil
+local fullHiveLevelLeaseChecked=false
 local hiveArrivalHold
 local legendaryChoice = math.random()
 local basicLock = env.FullHiveBasicLock
@@ -265,11 +266,12 @@ local function invokeRequest(remote, receiptBefore, ...)
         if remote.Name=="ConstructHiveCellFromEgg" then
             request.X,request.Y,request.Item,request.Amount=args[1],args[2],args[3],args[4]
             if receiptBefore and receiptBefore.Kind=="roll" then request.RollBefore=receiptBefore
-            elseif receiptBefore and (receiptBefore.Kind=="ssa-feed" or receiptBefore.Kind=="vicious-feed") then request.FeedBefore=receiptBefore
+            elseif receiptBefore and (receiptBefore.Kind=="ssa-feed" or receiptBefore.Kind=="vicious-feed" or receiptBefore.Kind=="hive-level-feed") then request.FeedBefore=receiptBefore
             else request.HatchBefore=receiptBefore end -- Copied before the request can yield.
         elseif remote.Name=="ItemPackageEvent" and type(args[2])=="table" then
             request.Item,request.Amount=args[2].Type,args[2].Amount
             request.Category=args[2].Category
+            if receiptBefore and receiptBefore.Kind=="hive-level-purchase"then request.TreatPurchaseBefore=receiptBefore end
             if request.Category=="HiveSlot" then
                 local before=Cache:Get()
                 request.HiveSlotBefore={Capacity=before.UnlockedCells,Honey=before.Honey,
@@ -1593,7 +1595,7 @@ local function initializeProgression()
             end,
             checked=function(button) return button.Text==utf8.char(10003) end,
         })
-        background=createBackground({AmuletPolicy=AmuletPolicy,QuestPolicy=QuestAssistPolicy,
+        background=createBackground({AmuletPolicy=AmuletPolicy,QuestPolicy=QuestAssistPolicy,LevelPolicy=HiveLevelPolicy,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
@@ -1608,6 +1610,7 @@ local function initializeProgression()
                 return math.max(0,((decision.missingItems or{}).MoonCharm or 0))
             end,
             invokeFeed=function(before,...) return invokeRequest(Events.ConstructHiveCellFromEgg,before,...) end,
+            invokeLevelPurchase=function(before,package)return invokeRequest(Events.ItemPackageEvent,before,"Purchase",package)end,
             shopFloor=function(name)return shopFloor(name)end,
             fixedShopPackage=function(...)return fixedShopPackage(...)end,
             customShopPackage=function(...)return customShopPackage(...)end,
@@ -2397,6 +2400,20 @@ local function run()
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if hiveLandingCheck()then s=refresh();continue end
+        if background then
+            local leveling,why=background.fullHiveLevel(s)
+            if leveling then
+                if Config.DryRun then Report.Phase="dry-run";return end
+                if not fullHiveLevelLeaseChecked and not env.FullHivePending and not env.AutoHivePendingRequest
+                    and not env.FullHiveUncertain and not env.AutoHiveUncertain then
+                    acquire();fullHiveLevelLeaseChecked=true
+                end
+                release() -- Preserve roll tasks/admission, but let Atlas farm while funding.
+                if why then waitFor(why)end
+                s=refresh();continue
+            end
+            fullHiveLevelLeaseChecked=false
+        end
         -- Read-only status/quotes remain fresh while optional spending yields.
         if rebuildFirst and progression then progression.inspect(s)end
         if not rebuildFirst then

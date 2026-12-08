@@ -11,6 +11,7 @@ try {
     $runtime = Get-Content -LiteralPath $RuntimePath -Raw
     $packageReadSource=Get-Content -LiteralPath package_read_compat.luau -Raw
     $gummyEntrySource=Get-Content -LiteralPath gummy_entry.luau -Raw
+    $hiveLevelSource=Get-Content -LiteralPath hive_level_policy.luau -Raw
     $restartSource = Get-Content -LiteralPath feather_restart.luau -Raw
     $routeDashboard = Get-Content -LiteralPath route_dashboard.luau -Raw
     $hiveView = Get-Content -LiteralPath hive_view_ui.luau -Raw
@@ -67,6 +68,7 @@ try {
     $windSources = ''
     $progressionSources="local packageReadCompat = (function()`n$packageReadSource`nend)()`n"+$progressionSources
     $progressionSources="local createGummyEntry = (function()`n$gummyEntrySource`nend)()`n"+$progressionSources
+    $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources
     $progressionSources="local MaterialFarm = (function()`n$materialFarm`nend)()`n"+$progressionSources
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
