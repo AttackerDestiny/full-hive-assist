@@ -35,6 +35,7 @@ return function(adapter)
             Select=function()window.selected=config.Title end,
         }
     end
+    function window:CreateTopbarButton(name,icon,callback)self.unloadButton={name=name,icon=icon,callback=callback}end
     function window:DisableTopbarButtons(names) self.disabled=names end
     local wind={ScreenGui=instance(),NotificationGui=instance(),DropdownGui=instance(),TooltipGui=instance(),
         Creator={DisconnectAll=function() disconnects+=1 end}}
@@ -53,12 +54,13 @@ return function(adapter)
     check(UI.giftedDiscoveryCount({DiscGiftTypes={Cool=false,Unknown=true}},types)==0,"False and unknown types are excluded")
     check(UI.giftedDiscoveryCount({DiscGiftTypes={},Honeycomb={Basic={Gifted=true}}},types)==0,"Current hive does not replace discovery history")
     check(UI.giftedDiscoveryCount({},types)==nil,"Missing discovery data is not shown as zero")
-    local stop,view,tickets,restarts=0,0,true,0
+    local stop,view,tickets,restarts,unloads=0,0,true,0,0
     local routeData={currentStage=2,currentGear="Mondo Belt Bag",hiveStage="early",occupied=25,capacity=25,honey=100,
         stages={{index=2,gate=0,complete=false,gear={
             {id="Mondo Belt Bag",current=true,items={{item="Oil",actual=1,required=3}},honey=1000,hiveReady=true},
             {id="Beekeeper's Boots",owned=true,items={},honey=2000,hiveReady=true}}}}}
     local mounted=assert(UI.mount(parent,overlay,"test",{
+        unload=function()unloads+=1 end,
         viewHive=function() view+=1 end,assistEnabled=function() return false end,
         setAssistEnabled=function(enabled) stop+=enabled and -1 or 1 end,
         ticketsEnabled=function() return tickets end,setTickets=function(v) tickets=v end,
@@ -66,6 +68,8 @@ return function(adapter)
         tweenSpeed=function() return 6 end,setTweenSpeed=function(v) registered.speed=v end,
         routeSnapshot=function()uiAccess=false;return routeData end,reexecute=function()restarts+=1 end,
     }))
+    check(window.unloadButton.icon=="x","Top-right unload button uses X icon")
+    window.unloadButton.callback();check(unloads==1 and stop==0,"X dispatches unload without toggling pause")
     local ticketRow=registered["Controls/Toggle/Blender tickets"]
     registered["Stats/Button/Progression route"].config.Callback()
     check(window.selected=="Route","Stats button opens a scrolling WindUI route tab")

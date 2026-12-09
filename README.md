@@ -1,3 +1,5 @@
+December9 / v1.8.219: top-right X safely unloads Feather and removes its UI after native cleanup. Unresolved work retains the UI for review. Unloading is an intentional stop.
+
 December9 / v1.8.218: The Supreme Saturator requires at least10 combined Tadpole/Buoyant bees in the hive, normal or gifted, before queue admission. Actual shop requirements still apply.
 
 December9 / v1.8.217: completed rebuild hands off to ordinary blue quota planning. Active blue quotas no longer pause gear/crafting as exclusive rebuild work; existing spending priorities remain.

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.218"
+local SCRIPT_VERSION = "1.8.219"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2741,7 +2741,7 @@ local function readUIStatus()
         mythicDiscovery=pg.DiscoveryPreparation and not pg.QueueMaterialsReady and "Preparing combined gear materials"
             or Report.MythicDiscovery and (Report.MythicDiscovery.Reason or (Report.MythicDiscovery.Action.." · "..tostring(Report.MythicDiscovery.Type or ""))),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
-        activity=tostring(Report.RestartError or Report.Error or Report.CleanupError
+        activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
             or (env.FullHiveStarRunning and env.AutoGiftedStarReport and
                 (env.AutoGiftedStarReport.Error or env.AutoGiftedStarReport.Activity or env.AutoGiftedStarReport.Phase))
             or (Report.PauseRequested and Report.Phase~="paused" and env.FullHiveRunning and "Pausing after the current action...")
@@ -2809,6 +2809,22 @@ local function makeUI()
         return route
     end
     local wind,windError=FeatherWindUI.mount(parent,gui,SCRIPT_VERSION,{
+        unload=function()
+            if Report.UnloadRequested then return end
+            Report.UnloadRequested=true
+            Report.UnloadStatus="Unloading safely; waiting for current work and cleanup"
+            env.FullHiveStop=true
+            task.spawn(function()
+                while env.FullHiveRunning do task.wait(0.1) end
+                if env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
+                    or env.FullHiveStarRunning or env.AutoGiftedStarRunning or env.FullHiveAtlasOwned or Report.CleanupError then
+                    Report.UnloadStatus="Unload blocked by unresolved work or cleanup; UI retained for review"
+                    Report.UnloadRequested=false
+                    return
+                end
+                gui:Destroy()
+            end)
+        end,
         routeSnapshot=routeSnapshot,
         viewRoute=function()if openRoute then openRoute()end end,
         reexecute=function()

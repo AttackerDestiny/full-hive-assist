@@ -188,3 +188,5 @@
 - December9/v1.8.217: blueQuotaActive (equippedSSA or verified saved rebuild milestone) releases exclusive post-Star rebuild priority. Missing blue quotas are ordinary goals, not evidence of incomplete rebuilding. Gear/crafting and ordinary hive funding resume; no removal of blue quota needs or protected bees.
 
 - December9/v1.8.218: The Supreme Saturator enters queues/saving/preparation only with at least10 actual Tadpole+Buoyant combined. Count normal/gifted once in species totals; unknown/malformed counts fail closed. Existing actual shop/badge requirements and ownership remain. Fresh facts and final purchase replan use same prerequisite; never auto-equip or buy bees merely for this gate.
+
+- December9/v1.8.219: Feather top-right X requests native FullHiveStop, waits for FullHiveRunning=false/cleanup, then destroys overlay/WindUI/visibilitybutton. Unresolved pending/uncertain/Star work/Atlas ownership/cleanup failure keeps UI for review; never clears flags or cancels requests. User unload is an intentional human stop; recurring monitors must not auto-resume.

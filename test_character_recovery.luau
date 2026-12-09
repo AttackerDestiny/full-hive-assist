@@ -7,6 +7,18 @@ return function(runtime)
     local checked=0
     local function check(value,message) assert(value,message); checked+=1 end
     do
+        local body=assert(runtime:match('unload=function%(%)%s(.-)\n        end,\n        routeSnapshot='))
+        local make=assert(loadstring('return function(env,Report,task,gui) return function() '..body..' end end'))()
+        for _,flag in ipairs({'clean','FullHivePending','AutoHivePendingRequest','FullHiveUncertain','AutoHiveUncertain','FullHiveStarRunning','AutoGiftedStarRunning','FullHiveAtlasOwned','CleanupError'})do
+            local marker={};local e={FullHiveRunning=false};local r={};local destroyed=0;local work
+            if flag=='CleanupError'then r.CleanupError='failure'elseif flag~='clean'then e[flag]=marker end
+            local f=make(e,r,{spawn=function(fn)work=fn end,wait=function()error('Unexpected wait')end},{Destroy=function()destroyed+=1 end})
+            f();check(e.FullHiveStop and r.UnloadRequested,'Unload requests native stop first')
+            work();check(destroyed==(flag=='clean'and 1 or 0),'Unresolved work keeps UI and receipts: '..flag)
+            if flag~='clean'and flag~='CleanupError'then check(e[flag]==marker,'Unload never clears pending state')end
+        end
+    end
+    do
         local body=assert(runtime:match('(local function planningCheckpoint%(started%).-)\nlocal function run%(%)'))
         local time,waits=0,0;local report={}
         local checkpoint=assert(loadstring('return function(Report,os,task) '..body..' return planningCheckpoint end'))()(report,{clock=function()return time end},{wait=function()waits+=1;time+=0.01 end})

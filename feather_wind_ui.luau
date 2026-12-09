@@ -251,6 +251,10 @@ function UI.mount(parent,overlay,version,callbacks)
             OpenButton={Enabled=false},
         })
         window:DisableTopbarButtons({"Minimize","Close","Fullscreen"})
+        window:CreateTopbarButton("Unload Feather","x",function()
+            if callbacks.unload then callbacks.unload() end
+        end,100,true)
+
         local overview=window:Tab({Title="Overview",Icon="activity"})
         local progression=window:Tab({Title="Progression",Icon="hexagon"})
         local statsTab=window:Tab({Title="Stats",Icon="activity"})
