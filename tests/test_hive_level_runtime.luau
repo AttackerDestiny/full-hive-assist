@@ -9,7 +9,7 @@ return function(source,P)
         if scenario=='feed'or scenario=='under-level'then s.Eggs.Treat=50;s.Honey=0 end
         if scenario=='complete'then for _,c in ipairs(cells)do c.bee.Lvl=15;c.bee.Bond=1000 end end
         if scenario=='below50'then s.UnlockedCells=49;table.remove(cells)end
-        local H={LevelPolicy=P,env={},Report={Actions=0},Config={HoneyReserve=0,AutoPurchase=true,MaxActions=100},buys=0,feeds=0,moves=0}
+        local H={LevelPolicy=P,env={},Report={Actions=0,Phase="hive-leveling",Activity="Feeding Diamond to level 15 (1 bees remaining)"},Config={HoneyReserve=0,AutoPurchase=true,MaxActions=100},buys=0,feeds=0,moves=0}
         H.pending=function()return H.env.FullHiveUncertain or scenario=='pending'end
         H.scan=function()return cells,s.UnlockedCells end;H.refresh=function()return s end
         H.move=function()H.moves+=1;if scenario=='changed-budget'then s.Honey=0 end end
@@ -33,6 +33,9 @@ return function(source,P)
         elseif scenario=='feed'then check(ok and did and H.feeds==1 and H.Report.LastHiveLevel15.Level==15,'Actual runtime verifies full target level')
         elseif scenario=='complete'or scenario=='below50'then check(ok and not did and H.feeds==0 and H.buys==0,'Ineligible/completed target yields ordinary progression')
         else check(ok and did and H.feeds==0 and H.buys==0,'Saving/pending/changed budget/quote never spends')end
+        if scenario=='complete'then
+            check(H.Report.FullHiveLevel15.Complete and H.Report.Phase=='waiting'and H.Report.Activity=='Whole hive is level 15; continuing progression','Completed hive clears stale feeding status without spending')
+        end
     end
     return {passed=passed}
 end

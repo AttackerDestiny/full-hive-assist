@@ -422,7 +422,14 @@ return function(H)
         report.FullHiveLevel15={Active=p.active,Target=15,Complete=p.complete,Bees=p.bees and #p.bees,
             TreatsRequired=p.treats,TreatsOwned=p.owned,TreatsMissing=p.missing,HoneyRequired=p.cost,Honey=s.Honey,
             BondRemaining=p.bond,BondMultiplier=p.multiplier,BondBonusPercent=p.multiplier and(p.multiplier-1)*100,Error=p.error}
-        if not p.active or p.complete then return false end
+        if p.complete then
+            if report.Phase=="hive-leveling" then
+                report.Phase="waiting"
+                report.Activity="Whole hive is level 15; continuing progression"
+            end
+            return false
+        end
+        if not p.active then return false end
         if p.error then return true,"Waiting for full-hive level 15 data: "..p.error end
         if pending()then return true,"Waiting for the pending request before full-hive leveling"end
         if H.Config.DryRun then return true,"Dry run: full-hive level 15"end
