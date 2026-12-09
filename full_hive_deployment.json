@@ -3289,34 +3289,21 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.211",
-    "sha256": "4DD6D278D81A91555C0BC9DF302654E0889D3114A7AAC91C424F7B6BA582466A",
-    "accounts": [
+    "version": "1.8.212",
+    "allCurrentlyReachableEligibleSessionsReexecuted": false,
+    "sessions": [
       {
-        "jobId": "3260bc30-11c9-47da-a505-12064824e982",
-        "startedAt": 1796740106,
-        "running": true,
-        "actualAtlasStopped": false,
-        "honeyGoal": 1158634210000,
         "account": "SpidermanXD56",
-        "runtimeReportUIVerified": true,
-        "honeyHeld": 981626259935,
-        "executor": "Arceus X",
-        "realLevel15FeedObserved": false,
-        "level15Funding": true
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": false,
+        "reason": "MCP disconnected before verification; no blind replay"
       },
       {
-        "level15Active": false,
-        "slots": 46,
-        "jobId": "a5efc081-6be6-4a78-ad61-146a83685f62",
-        "executor": "Delta",
-        "running": true,
         "account": "aIan_u",
-        "startedAt": 1796740185,
-        "runtimeReportUIVerified": true
+        "executionDispatchedOnce": false,
+        "reason": "Connected test timeout then disconnected"
       }
     ],
-    "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
       "QuackTest02"
     ]
@@ -6167,9 +6154,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.211",
-    "date": "2026-12-08",
-    "sha256": "4DD6D278D81A91555C0BC9DF302654E0889D3114A7AAC91C424F7B6BA582466A",
-    "validation": "10134offline;bothconnectedallPassed=true;42markers/main+embeddedcompile"
+    "version": "1.8.212",
+    "date": "2026-12-09",
+    "sha256": "8A7285421B8ED2F6DD921F1AB8A7F53933B0312A28BD3E72FD23EE3D06B3514A",
+    "validation": "10135offline;SpiderconnectedallPassed=true;42markers/main+embeddedcompile"
   }
 }
