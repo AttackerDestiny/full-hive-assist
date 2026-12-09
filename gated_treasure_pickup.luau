@@ -52,9 +52,11 @@ function M.new(H)
                             Treasures=table.clone(fresh.Treasures),State="Collecting"}
                         receipts[route.id]=receipt;H.report.TreasurePickups[route.id]=receipt
                         local ok,why=pcall(function()
+                            H.report.Activity="Collecting "..route.item.." treasure ("..route.id..")"
                             H.move(part,true);H.wait(0.5)
                             if not verify(route,receipt,H.refresh())then receipt.State="Awaiting collection confirmation"end
                         end)
+                        H.report.Activity=receipt.State=="verified"and ("Collected "..route.item.." treasure")or "Waiting for treasure collection confirmation"
                         H.release()
                         if not ok then receipt.State="Awaiting collection reconciliation";receipt.Error=tostring(why)end
                         return true

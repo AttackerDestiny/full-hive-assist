@@ -6,6 +6,14 @@ return function(runtime)
         "\nreturn runWithCharacterRecovery,root,characterRoot,CHARACTER_UNAVAILABLE,MOVEMENT_TIMEOUT,STATS_READ_TIMEOUT,PAUSE_REQUESTED\nend"))()
     local checked=0
     local function check(value,message) assert(value,message); checked+=1 end
+    do
+        local body=assert(runtime:match('(local function planningCheckpoint%(started%).-)\nlocal function run%(%)'))
+        local time,waits=0,0;local report={}
+        local checkpoint=assert(loadstring('return function(Report,os,task) '..body..' return planningCheckpoint end'))()(report,{clock=function()return time end},{wait=function()waits+=1;time+=0.01 end})
+        time=0.005;check(checkpoint(0)==time and waits==0,'Short planning stage does not add a frame wait')
+        time=0.006;check(checkpoint(0)==time and waits==1 and report.Performance.PlanningYields==1,'Planning budget yields after six milliseconds')
+        time=0.02;checkpoint(0);check(waits==2 and report.Performance.MaxPlanningSegmentMs==20,'Planning counters remain bounded cumulative metrics')
+    end
     if runtime:find("err==PAUSE_REQUESTED",1,true) then
         for _,scenario in ipairs({"resume","stop","pending","uncertain","cleanup"}) do
             local lease,batch,basic={},{},{}

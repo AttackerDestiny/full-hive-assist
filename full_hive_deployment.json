@@ -3289,24 +3289,55 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.212",
-    "allCurrentlyReachableEligibleSessionsReexecuted": false,
+    "version": "1.8.216",
+    "date": "2026-12-09",
+    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "excludedAccounts": [
+      "QuackTest02"
+    ],
     "sessions": [
       {
         "account": "SpidermanXD56",
+        "executor": "Arceus X",
+        "jobId": "62140cd5-27a5-473f-98bb-ce1dec328b9a",
         "executionDispatchedOnce": true,
-        "runtimeReportVerified": false,
-        "reason": "MCP disconnected before verification; no blind replay"
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "startedAt": 1796784004,
+        "running": true
       },
       {
         "account": "aIan_u",
-        "executionDispatchedOnce": false,
-        "reason": "Connected test timeout then disconnected"
+        "executor": "Delta",
+        "jobId": "62140cd5-27a5-473f-98bb-ce1dec328b9a",
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "startedAt": 1796784013,
+        "running": true
+      },
+      {
+        "account": "uggydk",
+        "executor": "Delta",
+        "jobId": "62140cd5-27a5-473f-98bb-ce1dec328b9a",
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "startedAt": 1796784012,
+        "running": true
       }
     ],
-    "excludedAccounts": [
-      "QuackTest02"
-    ]
+    "residualFPSStallsResolved": false,
+    "uggydkRefillVerified": {
+      "before": 6491,
+      "target": 10000,
+      "laterJelly": 7943,
+      "royalJelliesUsed": 2058,
+      "actions": 15,
+      "capacity": 45,
+      "projectedMinimum": 45,
+      "slotFunding": false
+    }
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6154,9 +6185,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.212",
+    "version": "1.8.216",
     "date": "2026-12-09",
-    "sha256": "8A7285421B8ED2F6DD921F1AB8A7F53933B0312A28BD3E72FD23EE3D06B3514A",
-    "validation": "10135offline;SpiderconnectedallPassed=true;42markers/main+embeddedcompile"
+    "sha256": "2AA711BF3E04CC1B24640E77140F9A2AA7D361C2825481F1C0582BB3FC86F89C",
+    "validation": "10161offline;ALL3connectedallPassed=true/layout292/recovery612;42markers/main+embeddedcompile"
   }
 }

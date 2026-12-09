@@ -149,7 +149,7 @@ return function(P,T,runtime)
     local source=assert(runtime:match("(local function scan%(s%).-)\nlocal function find%(cells,cell%)"))
     local make=assert(loadstring("return function(Policy,Types,env,s)\n"..
         'local Config={HoneyReserve=0,DryRun=false,AutoPurchase=true}; local Report={}; local Packages={PlayerHas=function() return true end,PlayerHasEquipped=function()return true end}; local lateStarted=false; local nextFlexible; local rollTask=env.FullHiveRollTask; local player={UserId=7}; local game={JobId="test"}; local function hive() return {Name="TestHive"} end; local function starEggUses(s) return s.Totals.EggUses.Star or 0 end\n'..
-        source.."\nlocal p=plan(s); return p,Report,env,jellyBatchReady\nend"))()
+        source.."\nlocal p=plan(s,true); return p,Report,env,jellyBatchReady\nend"))()
     local function stats(cells,honey)
         local comb={}
         for _,c in ipairs(cells) do comb["x"..c.x]={["y"..c.y]=c.bee} end
@@ -493,7 +493,7 @@ return function(P,T,runtime)
         check(not missing,"Keeping incidental gifted Bomber adds no new hunting goal")
     end
     do
-        local makeQuota=assert(loadstring("return function(Policy,Types,env,s,owned,equipped) local Config={HoneyReserve=0,DryRun=false,AutoPurchase=true};local Report={};local Packages={PlayerHas=function(pack,fresh)if pack.Type=='Porcelain Port-O-Hive'then assert(pack.Category=='Accessory'and fresh==s);return owned end;return true end,PlayerHasEquipped=function(pack,fresh)assert(pack.Category=='Accessory'and fresh==s);return equipped end};local rollTask=env.FullHiveRollTask;local player={UserId=7};local game={JobId='test'};local function hive()return {Name='TestHive'}end;local function starEggUses()return 0 end;"..source.." local p=plan(s);return p,Report,env,jellyBatchReady end"))()
+        local makeQuota=assert(loadstring("return function(Policy,Types,env,s,owned,equipped) local Config={HoneyReserve=0,DryRun=false,AutoPurchase=true};local Report={};local Packages={PlayerHas=function(pack,fresh)if pack.Type=='Porcelain Port-O-Hive'then assert(pack.Category=='Accessory'and fresh==s);return owned end;return true end,PlayerHasEquipped=function(pack,fresh)assert(pack.Category=='Accessory'and fresh==s);return equipped end};local rollTask=env.FullHiveRollTask;local player={UserId=7};local game={JobId='test'};local function hive()return {Name='TestHive'}end;local function starEggUses()return 0 end;"..source.." local p=plan(s,true);return p,Report,env,jellyBatchReady end"))()
         for _,slots in ipairs({33,34,35,40,43})do for _,owned in ipairs({false,true,'unknown'})do for _,equipped in ipairs({false,true,'unknown'})do
             for _,inventory in ipairs({0,1,30,49,50})do
                 local c=fixture();while #c>slots do table.remove(c)end

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.212"
+local SCRIPT_VERSION = "1.8.216"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -655,8 +655,10 @@ local function move(part,pickup)
     if cleanupMove then cleanupMove();cleanupMove=nil end
     if typeof(part)=="Vector3" then error("Full Hive movement requires a verified destination part") end
     assert(part and part:IsA("BasePart"),"Invalid movement destination")
-    Report.Activity="Moving to "..part.Name
     local destination=part:GetFullName()
+    Report.Activity=pickup and "Moving to a treasure token"
+        or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
+        or "Moving to "..part.Name
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
     local guild=destination=="Workspace.Badge Guild.Walls.Floor"
     local ticketShop=destination=="Workspace.Map.Buildings.Ticket Bee Shop.Floor"
@@ -1109,7 +1111,7 @@ local function context(s,slots)
         collectorFallback=collectorFallback,enforceGrowth=true,eggs=s.Eggs,
         canRefill30k=Config.AutoPurchase and usable>=Policy.jellyCost(bought.RoyalJelly or 0,30000)}
 end
-local function plan(s)
+local function plan(s,publishGoal)
     local cells,slots=scan(s)
     local ctx=context(s,slots)
     local p=Policy.plan(cells,Types,ctx)
@@ -1231,11 +1233,11 @@ local function plan(s)
     end
     p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
     if rollTask then rollTask.Mode=p.mode end
-    Report.JellyGoal={Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
+    if publishGoal then Report.JellyGoal={Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
         ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
-        MissingFailsafes=Report.StarJellyMissing,FailsafeGoalsActive=p.failsafeGoalsActive,ForceQuotasReady=p.forceQuotasReady,LegendaryHunt=p.legendaryHunt}
+        MissingFailsafes=Report.StarJellyMissing,FailsafeGoalsActive=p.failsafeGoalsActive,ForceQuotasReady=p.forceQuotasReady,LegendaryHunt=p.legendaryHunt} end
     p._cells=cells
     return p,cells,slots
 end
@@ -2374,6 +2376,15 @@ local function hiveLandingCheck()
     if not ok then error(why,0)end
     return true
 end
+-- Yield only between planning stages; last-moment action/receipt checks stay serialized.
+local function planningCheckpoint(started)
+    local elapsed=os.clock()-started
+    local perf=Report.Performance or {PlanningYields=0,MaxPlanningSegmentMs=0}
+    Report.Performance=perf
+    perf.MaxPlanningSegmentMs=math.max(perf.MaxPlanningSegmentMs,elapsed*1000)
+    if elapsed>=0.006 then perf.PlanningYields+=1;task.wait() end
+    return os.clock()
+end
 local function run()
     pauseCheckpoint()
     Report.Phase="reading-stats"
@@ -2385,6 +2396,7 @@ local function run()
         pauseCheckpoint()
         s=Cache:Get()
         if Report.Actions>=Config.MaxActions or Report.RoyalJellyUsed>=Config.MaxRoyalJellies then break end
+        local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
         Report.PostStarRebuildPriority=rebuildFirst
         if not rebuildFirst and background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
@@ -2415,7 +2427,11 @@ local function run()
             fullHiveLevelLeaseChecked=false
         end
         -- Read-only status/quotes remain fresh while optional spending yields.
-        if rebuildFirst and progression then progression.inspect(s)end
+        if rebuildFirst and progression then
+            progression.inspect(s)
+            local status=Report.Progression and Report.Progression.Status
+            if status then status.label="Paused while rebuilding hive; crafting resumes afterward" end
+        end
         if not rebuildFirst then
         local starFundingDid,starFundingWhy=starFundingStep(s)
         if starFundingDid then
@@ -2423,6 +2439,7 @@ local function run()
             if starFundingWhy then waitFor(starFundingWhy)end
             s=refresh();continue
         end
+        planningStarted=planningCheckpoint(planningStarted)
         if background and background.consumables(s)then s=refresh();continue end
         if progression then
             local did,why=progression.step(s)
@@ -2438,6 +2455,7 @@ local function run()
                 s=refresh(); continue
             end
         end
+        planningStarted=planningCheckpoint(planningStarted)
         if background then
             if background.vicious(s) then s=refresh();continue end
             if background.questGold(s) then s=refresh();continue end
@@ -2445,7 +2463,9 @@ local function run()
             if did then if why then waitFor(why)end;s=refresh();continue end
         end
         end -- Other progression yields until the post-Star hive is rebuilt.
-        local p,cells,slots=plan(s)
+        planningStarted=planningCheckpoint(planningStarted)
+        local p,cells,slots=plan(s,true)
+        planningStarted=planningCheckpoint(planningStarted)
         Report.Stage,Report.Slots,Report.Bees,Report.Needs=p.stage,slots,#cells,p.needs
         Report.Growth=p.growth
         Report.CapacityStatus=p.capacityStatus
@@ -2480,7 +2500,7 @@ local function run()
             end
         end
         if progression and Config.AutoPurchase and Report.Growth.Empty==0 and slots<50
-            and not(rebuildFirst and p.target)
+            and not((rebuildFirst or p.lateCleanup) and p.target)
             and progression.grow(s,slots+1) then s=refresh();continue end
         local discoveryDid,discoveryWhy
         if discoveryLease or not rebuildFirst then discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)end
@@ -2711,8 +2731,8 @@ local function readUIStatus()
     local slots=tostring(Report.Slots or "?").." slots"
     local jelly=tostring(Report.RoyalJelly or 0).." jelly"
     local refill=Report.QuotaInventoryOnly and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
-    local giftedTypes
-    if Cache and Types then
+    local giftedTypes=Report.DiscoveredGiftedTypes
+    if giftedTypes==nil and Cache and Types then
         local ok,stats=pcall(function()return Cache:Get()end)
         if ok then giftedTypes=FeatherWindUI.giftedDiscoveryCount(stats,Types) end
     end
@@ -2745,12 +2765,14 @@ local function readUIStatus()
         enabled=not Report.PauseRequested and env.FullHiveRunning,
     }
 end
-local function watchUI(gui,render)
+local function watchUI(gui,render,isVisible)
     task.spawn(function()
         while gui.Parent do
-            local state=readUIStatus()
-            render(state)
-            if state.finished then break end
+            if not isVisible or isVisible() or not env.FullHiveRunning then
+                local state=readUIStatus()
+                render(state)
+                if state.finished then break end
+            end
             task.wait(0.75)
         end
     end)
@@ -2829,7 +2851,7 @@ local function makeUI()
         openHive=createHiveView(gui,wind.showWindow,nil,hiveSnapshot)
         openRoute=createRouteDashboard.mount(gui,wind.showWindow,routeSnapshot,FeatherWindUI.describeRouteGear,wind.openRouteList)
         FeatherWindUI.mountToggle(parent,gui,wind.syncVisibility)
-        watchUI(gui,wind.render)
+        watchUI(gui,wind.render,wind.isVisible)
     else
         Report.UIWarning=windError
         gui:SetAttribute("FeatherRenderer","Unavailable")

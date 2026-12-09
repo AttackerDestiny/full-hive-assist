@@ -607,6 +607,21 @@ function P.planLayout50(cells,types,ctx)
 end
 function P.plan(cells, types, ctx)
     local stage = P.stage(ctx)
+    local lateCleanup=ctx.layout50==true and stage=="late"and ctx.slots>=45
+        and type(ctx.starUsed)=="number"and ctx.starUsed>=2 and type(ctx.eggs)=="table"
+        and ctx.eggs.Star==0 and not ctx.starPrepare and ctx.legendaryRoute~="eggs"
+    if lateCleanup then
+        local cleanup=table.clone(ctx);cleanup.blueQuotaActive=false
+        local p=P.planLayout50(cells,types,cleanup);p.lateCleanup=true
+        p.honeyRebuildComplete=p.target==nil
+        local cellNeeds={}
+        for _,need in ipairs(p.needs)do
+            if types[need.name].Rarity~="Event"then cellNeeds[#cellNeeds+1]=need end
+        end
+        p.capacityStatus=P.capacityStatus(cells,p.keep,cellNeeds,ctx.slots)
+        p.layout.Required=p.capacityStatus.Minimum
+        return p
+    end
     if ctx.layout50==true and not ctx.starPrepare and(stage=="blue"or stage=="final")then return P.planLayout50(cells,types,ctx)end
     local questRetired,slotCaps={},table.clone(P.slotCaps)
     for _,name in ipairs({"Ninja","Shy"})do

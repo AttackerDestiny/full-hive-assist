@@ -18,6 +18,22 @@ return function(P,T,runtime,G,M,Q,background)
     local function coordinate(cells,name)
         for _,c in ipairs(cells)do if c.bee.Type==name then return c end end
     end
+    do
+        local c=fixture(false);while #c>45 do table.remove(c)end
+        for i,name in ipairs({'Vector','Vector','Vector','Spicy','Cobalt','Crimson','Carpenter'})do c[#c-i+1].bee={Type=name,Traits=i==7 and {'Gifted'}or{}}end
+        local x=ctx(45);x.eggs={Star=0};x.legendaryRoute='waiting'
+        local p=P.plan(c,T,x)
+        check(p.lateCleanup and p.layout50 and p.blueQuotaActive==false,'Used-egg late cleanup uses flexible gifted rebuild without blue hunting')
+        check(not p.capacityStatus.Conflict,'Future missing Event cannot force slot funding ahead of current-cell cleanup')
+        for i=1,7 do local cell=c[#c-i+1];check(not p.keep[P.key(cell)]and not p.protected[P.key(cell)],'Requested late surplus becomes safe');check(P.rollTaskSafe(P.startRollTask(cell,c,p),cell,c,T,p),'Final guard permits each requested late cleanup target')end
+        local target=p.target;check(target~=nil,'Cleanup has an eligible roll target')
+        check(not P.rollTaskDone(P.startRollTask(target,c,p),target,c,T,p),'Screenshot-style rebuild completion cannot retire an unrolled cleanup target')
+        target.bee={Type='Frosty',Traits={'Gifted'}};local q=P.plan(c,T,x);check(q.keep[P.key(target)],'Gifted Frosty ends cleanup in its cell')
+        target.bee={Type='Tadpole',Traits={}};q=P.plan(c,T,x);check(q.keep[P.key(target)],'Incidental normal Tadpole is retained')
+        target.bee={Type='Buoyant',Traits={}};q=P.plan(c,T,x);check(q.keep[P.key(target)],'Incidental normal Buoyant is retained')
+        x.eggs.Star=1;x.legendaryRoute='eggs';check(not P.plan(c,T,x).lateCleanup,'Held Star Egg preparation is not bypassed')
+        x.eggs.Star=0;x.legendaryRoute='waiting';x.starUsed=1;check(not P.plan(c,T,x).lateCleanup,'Unverified second use does not enable cleanup')
+    end
     for _,bear in ipairs({false,true})do
         local c=fixture(bear);local p=P.plan(c,T,ctx())
         check(#c==50 and p.layout50 and p.complete,"Exact50 composition completes with/without Bear")

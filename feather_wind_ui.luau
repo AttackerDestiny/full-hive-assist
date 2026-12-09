@@ -357,6 +357,7 @@ function UI.mount(parent,overlay,version,callbacks)
             element[method](element,value)
         end
         return {
+            isVisible=function()return visible and overlay.Enabled end,
             showWindow=showWindow,
             openRouteList=showRoute,
             syncVisibility=syncVisibility,
