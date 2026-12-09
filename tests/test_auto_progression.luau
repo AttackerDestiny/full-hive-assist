@@ -13,7 +13,7 @@ return function(P,workerSource,BlenderReceipt)
     local function facts()
         local f={honey=1e12,honeyReserve=0,inventory={},inventoryKnown=true,
             ownedGear={},ownedGearKnown=true,redeemedCodes={},codesKnown=true,
-            conditions={},occupied=25,capacity=25,craft=false,beeCounts={Baby=4,Music=4,Shy=3}}
+            conditions={},occupied=25,capacity=25,craft=false,beeCounts={Baby=4,Music=4,Shy=3,Tadpole=10,Buoyant=0}}
         for _,code in ipairs(P.codes) do f.redeemedCodes[code]=true end
         return f
     end
@@ -1437,6 +1437,12 @@ return function(P,workerSource,BlenderReceipt)
         P.stages=stages
     end
     do
+        do
+            local f=facts()
+            for _,pair in ipairs({{0,0},{4,5},{0,9}})do f.beeCounts.Tadpole=pair[1];f.beeCounts.Buoyant=pair[2];check(not P.gearPrerequisite(f,"The Supreme Saturator"),"Saturator excludes fewer than ten blue Mythics")end
+            for _,pair in ipairs({{10,0},{0,10},{3,7},{6,5}})do f.beeCounts.Tadpole=pair[1];f.beeCounts.Buoyant=pair[2];check(P.gearPrerequisite(f,"The Supreme Saturator"),"Mixed normal/gifted totals admit Saturator at ten")end
+            for _,bad in ipairs({false,-1,1.5,math.huge})do f.beeCounts.Tadpole=bad;check(not P.gearPrerequisite(f,"The Supreme Saturator"),"Malformed blue counts fail closed")end
+        end
         local stages=P.stages;P.stages={{gate=0,gear={"Golden Gushers","Next Gear"}}}
         local f=facts();f.gearQueues=true;f.occupied=25;f.honey=1000
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end

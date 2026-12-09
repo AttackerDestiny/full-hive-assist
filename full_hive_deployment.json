@@ -3289,7 +3289,7 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.217",
+    "version": "1.8.218",
     "date": "2026-12-09",
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
@@ -3303,7 +3303,7 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796784322,
+        "startedAt": 1796797090,
         "running": true
       },
       {
@@ -3313,7 +3313,7 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796784331,
+        "startedAt": 1796797095,
         "running": true
       },
       {
@@ -3323,7 +3323,7 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796784327,
+        "startedAt": 1796797133,
         "running": true
       }
     ],
@@ -6192,9 +6192,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.217",
+    "version": "1.8.218",
     "date": "2026-12-09",
-    "sha256": "EDDCA25CEB27FBE5CC607150FBF079EC5994A0573443D2DD623B99DE43997917",
-    "validation": "10162offline;ALL3connectedallPassed=true;42markers/main+embeddedcompile"
+    "sha256": "CA275161506AE6450F03B4473E59C66D7BF4100F4FA5F1F80A1D50A7F56F72C8",
+    "validation": "10173offline;Spider+aIanconnectedallPassed=true;42markers/main+embeddedcompile"
   }
 }

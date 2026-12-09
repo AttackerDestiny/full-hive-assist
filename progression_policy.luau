@@ -39,6 +39,15 @@ P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diam
 P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
+    if id=="The Supreme Saturator"then
+        local counts=facts.beeCounts or {}
+        local tad,bou=counts.Tadpole,counts.Buoyant
+        if type(tad)~="number"or tad~=tad or tad<0 or tad%1~=0 or tad==math.huge
+            or type(bou)~="number"or bou~=bou or bou<0 or bou%1~=0 or bou==math.huge
+            or tad+bou<10 then
+            return false,"Requires at least 10 Tadpole/Buoyant bees combined (normal or gifted)"
+        end
+    end
     local loadout=P.loadoutRequirements[id]or{}
     for _,required in ipairs(loadout)do
         if (facts.ownedGear or{})[required]~=true then return false,"Requires owned "..table.concat(loadout,", ")end

@@ -207,7 +207,7 @@ return function(deps)
         end
         facts.layout50=type(deps.Layout50)=="function"and deps.Layout50()==true
         local cells=0
-        local beeCounts={Baby=0,Music=0,Shy=0};local giftedBeeCounts={Baby=0,Music=0,Shy=0}
+        local beeCounts={Baby=0,Music=0,Shy=0,Tadpole=0,Buoyant=0};local giftedBeeCounts={Baby=0,Music=0,Shy=0,Tadpole=0,Buoyant=0}
         if type(s.Honeycomb)=="table" then
             local valid=true
             for _,col in pairs(s.Honeycomb) do

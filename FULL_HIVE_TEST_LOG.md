@@ -2140,3 +2140,9 @@ Exact212 bundle dispatched ONCE to Spider. Read timed out then MCP client disapp
 - ExactbundleSHA256 EDDCA25CEB27FBE5CC607150FBF079EC5994A0573443D2DD623B99DE43997917. Native217 dispatchedonce ALL3 via existinghandoff; initialimmediate aIan read still216 while handoffpending; no replay or flagclearing. Finalverification follows.
 
 -217 FINAL LIVE:runtime/report/UI217 verified ALL3,StartedAtSpider1796784322,aIan_u1796784331,uggydk1796784327;runningtrue/noerror/stopfalse. aIanRebuildfalse/BlueQuotaActivetrue;3actions included crafting-supply purchase and Glue21batch,6300seconds;StatusBlender running; hive continues/parallelHivetrue. HeldGlue79+queued21 covers100needed;StarJelly24/25stillshort. Ordinary blue10kqualification waits as intended; not claimed simultaneous remote calls or completed6300srecipe. Pending/uncertain flags not cleared.
+
+
+## December9 / v1.8.218 — Supreme Saturator blue Mythic gate
+Fresh normalized facts now count Tadpole/Buoyant (normal+gifted totals); sharedgearPrerequisite requires10combined for The Supreme Saturator. All queue/saving/preparation/finalreplan paths already share this predicate.11newboundary/malformed checks; OFFLINE10173;42markers/main+embeddedcompile. ConnectedSpider/aIan fullallPassed true progression791. uggydk IDs churned/timedout, retry ongoing; no crash inferred. SHA256 CA275161506AE6450F03B4473E59C66D7BF4100F4FA5F1F80A1D50A7F56F72C8.
+
+-218 finalruntime/report/UI verified onSpiderStarted1796797090,aIan_u1796797095,uggydk1796797133;allrunningtrue/stopfalse/no reportederror or uncertainty. uggydkfullsuite unavailable/IDs churned;sameDelta suite passed aIan. Nativeuggydk218 execution waited for old217maintenance-stop; no replay. No natural ten-blue-Mythic purchase claimed.
