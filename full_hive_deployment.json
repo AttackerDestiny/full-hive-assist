@@ -3289,7 +3289,7 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.216",
+    "version": "1.8.217",
     "date": "2026-12-09",
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
@@ -3303,7 +3303,7 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796784004,
+        "startedAt": 1796784322,
         "running": true
       },
       {
@@ -3313,7 +3313,7 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796784013,
+        "startedAt": 1796784331,
         "running": true
       },
       {
@@ -3323,7 +3323,7 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796784012,
+        "startedAt": 1796784327,
         "running": true
       }
     ],
@@ -3337,6 +3337,13 @@
       "capacity": 45,
       "projectedMinimum": 45,
       "slotFunding": false
+    },
+    "aIanRebuildHandoff": {
+      "rebuildPriority": false,
+      "blueQuotaActive": true,
+      "glueBatchStarted": 21,
+      "status": "Blender running; hive continues",
+      "actions": 3
     }
   },
   "previousVerifiedDeployment": {
@@ -6185,9 +6192,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.216",
+    "version": "1.8.217",
     "date": "2026-12-09",
-    "sha256": "2AA711BF3E04CC1B24640E77140F9A2AA7D361C2825481F1C0582BB3FC86F89C",
-    "validation": "10161offline;ALL3connectedallPassed=true/layout292/recovery612;42markers/main+embeddedcompile"
+    "sha256": "EDDCA25CEB27FBE5CC607150FBF079EC5994A0573443D2DD623B99DE43997917",
+    "validation": "10162offline;ALL3connectedallPassed=true;42markers/main+embeddedcompile"
   }
 }

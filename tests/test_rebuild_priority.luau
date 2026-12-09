@@ -37,6 +37,7 @@ return function(P,T,runtime,Star)
     check(not P.blueQuotaReady(s),'Diamond Star is not equipped SSA')
     s.Amulets.Star.Type='Supreme Star Amulet'
     check(P.blueQuotaReady(s),'Forty discovered and actual equipped SSA enables hunting')
+    check(not active(s),'Active blue quotas release exclusive rebuild priority so gear and crafting resume')
     s.DiscGiftTypes[40]=nil;check(not P.blueQuotaReady(s),'Unknown or insufficient unlock evidence fails closed')
     s.DiscGiftTypes[40]=1;check(not P.blueQuotaReady(s),'Duplicates cannot fabricate40 discoveries')
     s.DiscGiftTypes[40]=40

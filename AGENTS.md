@@ -184,3 +184,5 @@
 - v213-215 status/performance: only main planner publishes JellyGoal; validation plans cannot flicker it. Hidden WindUI skips recurring status work; use reported discovery count. Yield between planning stages after6ms; action/receipt checks/pacing unchanged. Rebuild-priority gear status says crafting paused. Token movement labels readable and collection status retires Moving.
 
 - December9/v1.8.216: Late cleanup finishes existing safe cells before optional slotgrowth. Exclude not-yet-owned Event goals only from this cleanup capacity projection (keep Event acquisition goals/owned protections). MissingGummy must not manufacture a46thcell requirement and block10krefill at45. Main growth bypasses eligible cleanup target. No change to ordinary capacity/hive funding or gear reservations.
+
+- December9/v1.8.217: blueQuotaActive (equippedSSA or verified saved rebuild milestone) releases exclusive post-Star rebuild priority. Missing blue quotas are ordinary goals, not evidence of incomplete rebuilding. Gear/crafting and ordinary hive funding resume; no removal of blue quota needs or protected bees.

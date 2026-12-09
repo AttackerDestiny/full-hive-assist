@@ -1,3 +1,5 @@
+December9 / v1.8.217: completed rebuild hands off to ordinary blue quota planning. Active blue quotas no longer pause gear/crafting as exclusive rebuild work; existing spending priorities remain.
+
 December9 / v1.8.216: Late45+ accounts with2 recorded StarEgg uses and zeroheldeggs can clean old unlisted Events/Mythics into gifted Bubble/Frosty, retaining incidental Tad/Bou. Held StarEgg preparation remains protected. Existing cleanup cells finish before optional slot growth; a missing future Event does not block the cleanup refill. Status no longer flickers from validation plans; rebuild-priority crafting is labeled paused. Planning yields and hiddenUI work reductions improve scheduling; uggydk FPS investigation is documented in FULL_HIVE_TEST_LOG.md and is not a guarantee of zero freezes.
 
 # Feather — project and GPT handoff
