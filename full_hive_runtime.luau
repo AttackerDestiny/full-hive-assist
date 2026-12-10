@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.222"
+local SCRIPT_VERSION = "1.8.225"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1233,7 +1233,7 @@ local function plan(s,publishGoal)
     end
     p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
     if rollTask then rollTask.Mode=p.mode end
-    if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
+    if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=(rollTask and p.target and rollTask.x==p.target.x and rollTask.y==p.target.y and rollTask.StartedType)or p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
         ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
@@ -2129,7 +2129,7 @@ local function mythicDiscoveryStep(s,p)
         end
         if p.discoveryBlocked then return true,p.discoveryBlocked end
         local seen=MythicDiscovery.discovered(s,Types)
-        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or blueQuotaActive(s))then
+        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or supremeStarFundingStopped(s))then
             if rollTask then return true,"Finishing the active Mythic request before restoration"end
             local c=find(scan(s),discoveryLease)
             if c and Policy.gifted(c)and c.bee.Type==discoveryLease.Mythic and not seen[discoveryLease.Mythic]then
@@ -2154,6 +2154,8 @@ local function mythicDiscoveryStep(s,p)
             return false
         end
     end
+    if not discoveryLease and not rollTask and p.layout50 and p.target and p.target.bee.Type=="Baby"
+        and Policy.count(scan(s),"Baby")>(p.babyGoal or 4)then return false end
     if not Report.Progression or not Report.Progression.DiscoveryPreparation then return false end
     local action,cells,decision=discoverySnapshot(s)
     Report.MythicDiscovery={Action=action.kind,Reason=action.reason,Type=action.name,Item=action.item,
@@ -2165,6 +2167,10 @@ local function mythicDiscoveryStep(s,p)
     end
     if action.kind=="complete" then return false end
     if action.kind=="acquire" then
+        if not discoveryLease and supremeStarFundingStopped(s)then
+            Report.MythicDiscovery={Action="wait",Reason="SSA available; retaining the blue hive target"}
+            return false
+        end
         if rollTask then return false end
         local target=discoveryLease and find(cells,discoveryLease)or MythicDiscovery.borrow(cells)
         if target and not discoveryLease then

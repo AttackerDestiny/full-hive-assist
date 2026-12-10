@@ -1,3 +1,5 @@
+December10 / v1.8.225: fixes discovery borrow/restore cycling that preempted Baby Love rolls; goal labels remain attached to the original task through intermediate bees. Unlisted gifted Epic cells such as Shocked remain collector-cleanup targets. Residual frame spikes remain under investigation.
+
 December10 / v1.8.222: blocked owned item actions stop before Atlas pause/hive travel. Completed preblue rebuilding has no residual no-op roll target. Includes Baby Love quota and explicit surplus Baby -> gifted Diamond status.
 
 December10 / v1.8.220: Layout50 Baby Love is four support bees: Baby + gifted Tadpole. Each gifted Tadpole releases one Baby cell for one extra gifted Diamond, down to zero Babies. Normal Tadpole does not substitute.

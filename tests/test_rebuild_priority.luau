@@ -75,6 +75,14 @@ return function(P,T,runtime,Star)
     check(P.rebuiltHive(c,T,46),'Other gifted Legendary types are valid rebuilt fillers')
     other.bee={Type='Demon',Traits={'Gifted'}}
     check(P.rebuiltHive(c,T,46),'Gifted Legendary duplicates do not delay completion')
+    candidate.bee={Type='Shocked',Traits={'Gifted'}}
+    check(not P.rebuiltHive(c,T,46),'Unlisted gifted Epic is an unfinished cleanup cell')
+    local cleanupCtx={layout50=true,slots=46,starUsed=2,jelly=10000,honey=1e11,blueQuotaActive=false}
+    local cleanup=P.plan(c,T,cleanupCtx);local lease=P.startRollTask(candidate,c,cleanup)
+    lease.Rolled=true;cleanupCtx.activeRollTask=lease;candidate.bee={Type='Demon',Traits={'Gifted'}}
+    cleanup=P.plan(c,T,cleanupCtx)
+    check(cleanup.target and not cleanup.honeyRebuildComplete and not P.rollTaskDone(lease,candidate,c,T,cleanup),'Intermediate Legendary cannot falsely complete the active collector cleanup')
+
     candidate.bee={Type='Bubble',Traits={}}
     check(not P.rebuiltHive(c,T,46),'Normal flexible filler still needs rebuilding')
     candidate.bee=old

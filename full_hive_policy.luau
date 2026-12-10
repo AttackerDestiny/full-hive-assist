@@ -499,6 +499,10 @@ function P.rebuiltHive(cells,types,slots)
     for _,c in ipairs(cells)do
         local name=c.bee and c.bee.Type;local info=name and types[name]
         if not info then return false end
+        if info.Rarity=="Event"and name~="Bear"and not table.find(P.layoutEvents,name)then return false end
+        if info.Rarity=="Mythic"and name~="Tadpole"and name~="Buoyant"then return false end
+        if P.gifted(c)and(info.Rarity=="Rare"or info.Rarity=="Epic")
+            and name~="Frosty"and not table.find(P.layoutSingles,name)then return false end
         if not P.gifted(c)and info.Rarity~="Event"and info.Rarity~="Mythic"then
             if (name=="Baby"or name=="Music")and P.count(cells,name)<=(name=="Baby"and P.babyLoveGoal(cells)or 4) then
             elseif name=="Shy"and slots<45 and P.count(cells,name)<=3 then
@@ -600,6 +604,7 @@ function P.planLayout50(cells,types,ctx)
     local mode="gifted"
     if recovery and target then mode,reason=P.recoveryMode(ctx.honey);target=fallback[1]end
     local rebuilt=not huntBlue and P.rebuiltHive(cells,types,ctx.slots)
+    if rebuilt and task and task.Rolled and not keep[P.key(task)]then rebuilt=false end
     if rebuilt and not ctx.enforceCleanup then target=nil;reason=nil end
     local capacity=P.capacityStatus(cells,keep,needs,ctx.slots)
     return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=rebuilt,

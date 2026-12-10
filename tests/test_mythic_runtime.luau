@@ -103,9 +103,14 @@ return function(runtime,M)
     local wrong={M=M,lease={Owner=2},Report={},env={}}
     local did,why=factory(wrong)({}, {})
     check(did and why:find("another hive/session",1,true),"Foreign lease blocks work instead of selecting another coordinate")
+    do
+        local lease={Owner=1,Job='job',Hive='hive',x=1,y=1,Original='Tadpole',Mythic='Spicy',Phase='acquire',Rolled=false}
+        local H={M=M,lease=lease,blueReady=true,env={FullHiveDiscoveryLease=lease},Report={},cells={{x=1,y=1,bee={Type='Tadpole',Traits={}}}}}
+        check(factory(H)({DiscGiftTypes={}},{})==false and lease.Phase=='acquire','Blue rebuild readiness alone cannot repeatedly abort an unrolled discovery lease')
+    end
     for _,scenario in ipairs({'ssa-normal','ssa-gifted-unseen','pending','unknown-history'})do
         local lease={Owner=1,Job='job',Hive='hive',x=1,y=1,Original='Tadpole',Mythic='Spicy',Phase='acquire',Rolled=true}
-        local H={M=M,lease=lease,blueReady=true,env={FullHiveDiscoveryLease=lease},Report={},cells={{x=1,y=1,bee={Type='Spicy',Traits=scenario=='ssa-gifted-unseen'and {'Gifted'}or{}}}}}
+        local H={M=M,lease=lease,blueReady=true,ssaReady=function()return true end,env={FullHiveDiscoveryLease=lease},Report={},cells={{x=1,y=1,bee={Type='Spicy',Traits=scenario=='ssa-gifted-unseen'and {'Gifted'}or{}}}}}
         if scenario=='pending'then H.env.FullHiveUncertain={}end
         local ok,did,why=pcall(factory(H),{DiscGiftTypes=scenario~='unknown-history'and{}or nil},{})
         if scenario=='ssa-normal'then

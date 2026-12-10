@@ -3289,9 +3289,9 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.222",
+    "version": "1.8.225",
     "date": "2026-12-10",
-    "allCurrentlyReachableEligibleSessionsReexecuted": true,
+    "allCurrentlyReachableEligibleSessionsReexecuted": false,
     "excludedAccounts": [
       "QuackTest02"
     ],
@@ -3301,39 +3301,55 @@
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796908688
-      },
-      {
-        "account": "QuackTest03",
-        "executionDispatchedOnce": true,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
-        "startedAt": 1796908693
-      },
-      {
-        "account": "QuackAltear5",
-        "executionDispatchedOnce": true,
-        "runtimeReportVerified": true,
-        "uiVerified": true,
-        "startedAt": 1796908694
+        "startedAt": 1796909605
       },
       {
         "account": "uggydk",
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": false,
-        "startedAt": 1796908699
+        "startedAt": 1796909618
+      },
+      {
+        "account": "QuackTest03",
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": false,
+        "uiVerified": false,
+        "startedAt": null
+      },
+      {
+        "account": "QuackAltear5",
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": false,
+        "uiVerified": false,
+        "startedAt": null
       },
       {
         "account": "aIan_u",
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796908697
+        "startedAt": 1796909614
       }
     ],
     "residualFPSStallsResolved": false,
-    "QuackTest02Deployment": "Awaiting human exception to standing exclusion"
+    "uggydkVerifiedResult": {
+      "cell": [
+        1,
+        10
+      ],
+      "actions": 9,
+      "royalJellyUsed": 2107,
+      "bee": "Bubble",
+      "gifted": true
+    },
+    "spiderStableGoalSample": {
+      "seconds": 5,
+      "frames": 132,
+      "goalStates": 1,
+      "rolls": 5,
+      "maxFrameMs": 209.7
+    }
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6181,9 +6197,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.222",
+    "version": "1.8.225",
     "date": "2026-12-10",
-    "sha256": "8E6974A293CAC003F31F35F5EA119AF33683544B9FF90B10CF1F2E5AB74BD5BC",
-    "validation": "10248offline;Spider/Test03/Altear5connectedallPassed=true;42markers/main+embeddedcompile"
+    "sha256": "C0BB9B70A18553EC805AF7B347C9759CD08977F00C0DC87AEAA8D5D272C92F63",
+    "validation": "10251offline;Spider/Test03connectedallPassed=true;42markers/main+embeddedcompile"
   }
 }
