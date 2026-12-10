@@ -173,5 +173,8 @@ return function(adapter)
     fail=true
     local unavailable,reason=UI.mount(parent,instance(),"test",{})
     check(not unavailable and string.find(reason,"unavailable",1,true),"Load failures return control to native fallback")
+    local babyText=UI.describeJelly({Stage='final',HasTarget=true,Reason='layout50-surplus',TargetType='Baby',BabyGoal=3,GiftedTadpole=1,DiamondNeeded=true,Item='RoyalJelly'})
+    check(babyText:find('Replacing a surplus Baby for a gifted Diamond',1,true),'Support release names its Diamond objective')
+    check(babyText:find('Baby Love: 3 Baby + 1 gifted Tadpole',1,true),'Support quota status reflects gifted Tadpole credit')
     return {passed=passed}
 end

@@ -1,7 +1,7 @@
 return function(P,runtime)
     local source=assert(runtime:match("(local function eventAction%(s,cells,p,mythicOnly%).-)\nlocal function giftedBasic"))
     local make=assert(loadstring("return function(Policy,buy,scan,rollTask,progression,Packages,fixedShopPackage,hiveHoneyReserve,Types,spend)\n"
-        .."local Config={AutoPurchase=true};local EggTypes={Get=function() return {TicketCost=500} end};local function mode()end\n"
+        .."local Config={AutoPurchase=true};local EggTypes={Get=function() return {TicketCost=500} end};local function mode()if progression and progression.onMode then progression.onMode()end end\n"
         ..source.."\nreturn eventAction\nend"))()
     local cells={{x=1,y=1,bee={Type="Basic",Traits={}}}}
     local plan={starter=true,candidates=cells,keep={},protected={},temporary={}}
@@ -88,5 +88,11 @@ return function(P,runtime)
     assert(mythic(inventory,cells,plan,true)and mythicCalls==1,"Owned Mythic Egg uses a guarded safe slot during rebuild")
     plan.keep[P.key(cells[1])]=true
     assert(not mythic(inventory,cells,plan,true)and mythicCalls==1,"Protected cells cannot receive a Mythic Egg")
-    return {passed=23}
+    do
+        local blocked=make(P,function()error('No buy during crafting reserve')end,function()return events end,nil,
+            {allowsHive=function()return false end,eventCurrency=function()return nil end,allowsEventPurchase=function()return false end,onMode=function()error('Blocked owned Star Treat must not move to set mode')end},nil,nil,nil,
+            {Photon={Rarity='Event'}},function()error('Blocked Star Treat must not travel/spend')end)
+        assert(not blocked({Eggs={StarTreat=1}},events,readyPlan),'Reserved Royal Jelly priority rejects Star Treat before mode/travel')
+    end
+    return {passed=24}
 end

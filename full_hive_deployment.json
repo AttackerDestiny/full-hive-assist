@@ -3289,8 +3289,8 @@
     }
   },
   "latestDeployment": {
-    "version": "1.8.219",
-    "date": "2026-12-09",
+    "version": "1.8.222",
+    "date": "2026-12-10",
     "allCurrentlyReachableEligibleSessionsReexecuted": true,
     "excludedAccounts": [
       "QuackTest02"
@@ -3298,54 +3298,42 @@
     "sessions": [
       {
         "account": "SpidermanXD56",
-        "executor": "Arceus X",
-        "jobId": "62140cd5-27a5-473f-98bb-ce1dec328b9a",
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796816693,
-        "running": true
+        "startedAt": 1796908688
       },
       {
-        "account": "aIan_u",
-        "executor": "Delta",
-        "jobId": "62140cd5-27a5-473f-98bb-ce1dec328b9a",
+        "account": "QuackTest03",
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796816704,
-        "running": true
+        "startedAt": 1796908693
+      },
+      {
+        "account": "QuackAltear5",
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": true,
+        "uiVerified": true,
+        "startedAt": 1796908694
       },
       {
         "account": "uggydk",
-        "executor": "Delta",
-        "jobId": "62140cd5-27a5-473f-98bb-ce1dec328b9a",
+        "executionDispatchedOnce": true,
+        "runtimeReportVerified": true,
+        "uiVerified": false,
+        "startedAt": 1796908699
+      },
+      {
+        "account": "aIan_u",
         "executionDispatchedOnce": true,
         "runtimeReportVerified": true,
         "uiVerified": true,
-        "startedAt": 1796816703,
-        "running": true
+        "startedAt": 1796908697
       }
     ],
     "residualFPSStallsResolved": false,
-    "uggydkRefillVerified": {
-      "before": 6491,
-      "target": 10000,
-      "laterJelly": 7943,
-      "royalJelliesUsed": 2058,
-      "actions": 15,
-      "capacity": 45,
-      "projectedMinimum": 45,
-      "slotFunding": false
-    },
-    "aIanRebuildHandoff": {
-      "rebuildPriority": false,
-      "blueQuotaActive": true,
-      "glueBatchStarted": 21,
-      "status": "Blender running; hive continues",
-      "actions": 3
-    },
-    "unloadButtonLiveVerified": true
+    "QuackTest02Deployment": "Awaiting human exception to standing exclusion"
   },
   "previousVerifiedDeployment": {
     "version": "1.8.110",
@@ -6193,9 +6181,9 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.219",
-    "date": "2026-12-09",
-    "sha256": "75C41C3EE5707FD16F16156DAD3F4CAD38A738B6AC926BCF15833E7EEB40AA95",
-    "validation": "10200offline;ALL3connectedallPassed=true;637runtime/54UI;42markers/main+embeddedcompile"
+    "version": "1.8.222",
+    "date": "2026-12-10",
+    "sha256": "8E6974A293CAC003F31F35F5EA119AF33683544B9FF90B10CF1F2E5AB74BD5BC",
+    "validation": "10248offline;Spider/Test03/Altear5connectedallPassed=true;42markers/main+embeddedcompile"
   }
 }

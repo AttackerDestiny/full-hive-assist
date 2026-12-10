@@ -169,6 +169,8 @@ function UI.describeJelly(goal)
     local objective
     if not goal.HasTarget then
         objective="No eligible roll target"
+    elseif goal.Reason=="layout50-surplus"and goal.TargetType=="Baby"and goal.BabyGoal and goal.BabyGoal<4 and goal.DiamondNeeded then
+        objective="Replacing a surplus Baby for a gifted Diamond"
     elseif goal.LegendaryHunt then
         objective="Looking for missing gifted Legendary bees"
     elseif #missing>0 and goal.FailsafeGoalsActive~=false and (goal.Item=="StarJelly" or goal.Reason=="fixed-targets"
@@ -181,6 +183,7 @@ function UI.describeJelly(goal)
     end
     local item=goal.Item=="StarJelly" and "Star Jelly" or goal.Item=="RoyalJelly" and "Royal Jelly"
     local text=stage.." | "..objective..(item and " ("..item..")" or "")
+    if goal.BabyGoal~=nil then text..="\nBaby Love: "..goal.BabyGoal.." Baby + "..math.min(4,goal.GiftedTadpole or 0).." gifted Tadpole"end
     if #missing>0 then
         local shy=goal.ShyQuota or 3
         local force="\nFill 4 Baby, 4 Music"..(shy>0 and (" and "..shy..(goal.ShyGiftedQuota and " gifted"or "").." Shy")or "").." before gifted failsafes"

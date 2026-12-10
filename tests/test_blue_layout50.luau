@@ -54,7 +54,21 @@ return function(P,T,runtime,G,M,Q,background)
         check(q.capacityStatus.Minimum==50,"Temporary Frosty is not double-counted into required capacity")
         local copy=fixture(bear);coordinate(copy,"Baby").bee.Traits={"Gifted"}
         coordinate(copy,"Tadpole").bee.Traits={"Gifted"}
-        check(P.plan(copy,T,ctx()).complete,"Gifted Baby/Tadpole still occupy existing total quotas")
+        check(not P.plan(copy,T,ctx()).complete,"Gifted Tadpole releases a Baby cell for an extra gifted Diamond")
+    end
+    for _,bear in ipairs({false,true})do
+        for giftedTads=1,4 do
+            local c=fixture(bear);local n=0
+            for _,v in ipairs(c)do if v.bee.Type=='Tadpole'and n<giftedTads then v.bee.Traits={'Gifted'};n+=1 end end
+            local q=P.plan(c,T,ctx());check(q.babyGoal==4-giftedTads,'Gifted Tadpole replaces one Baby support slot')
+            check(q.layout.Diamond==(bear and 3 or 4)+giftedTads,'Each released Baby funds one additional gifted Diamond')
+            local released=0
+            for _,v in ipairs(c)do if v.bee.Type=='Baby'and not q.keep[P.key(v)]then
+                check(P.rollTaskSafe(P.startRollTask(v,c,q),v,c,T,q),'Released Baby is safe under final roll guard')
+                v.bee={Type='Diamond',Traits={'Gifted'}};released+=1
+            end end
+            check(released==giftedTads and P.plan(c,T,ctx()).complete,'Replacement layout fits exactly fifty cells')
+        end
     end
     for _,name in ipairs({"Baby","Music"})do
         local c=fixture(false);local target=c[#c];target.bee={Type=name,Traits={"Gifted"}}

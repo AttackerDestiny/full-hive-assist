@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.219"
+local SCRIPT_VERSION = "1.8.222"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1233,7 +1233,7 @@ local function plan(s,publishGoal)
     end
     p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
     if rollTask then rollTask.Mode=p.mode end
-    if publishGoal then Report.JellyGoal={Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
+    if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
         ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
@@ -1643,7 +1643,17 @@ local function ensureRollTask(p)
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
 end
 local function spend(cell,item,validate,expectedTask,eventBee)
-    checkStop(); acquire(); move(hiveFloor()); near(hiveFloor())
+    checkStop()
+    -- Avoid acquiring/moving for an action already blocked by current priorities.
+    local preview=(progression or background)and Cache:Get()
+    if progression and not(eventBee and progression.eventCurrency(preview,"Ticket")~=nil
+        or not eventBee and progression.allowsHive(preview,item))then
+        Report.LastUnsentSpend={Item=item,Reason="progression-priority"};return false
+    end
+    if not eventBee and background and not postStarRebuild(preview)and not background.allowsHive(preview)then
+        Report.LastUnsentSpend={Item=item,Reason="amulet-priority"};return false
+    end
+    acquire(); move(hiveFloor()); near(hiveFloor())
     local s=refresh()
     if progression and not (eventBee and progression.eventCurrency(s,"Ticket")~=nil
         or not eventBee and progression.allowsHive(s,item)) then release();return false end
@@ -1874,7 +1884,7 @@ local function eventAction(s,cells,p,mythicOnly)
         local hatched,_,empty
         if progression then hatched,_,empty=progression.hatchEvent(s,"Mythic",nil)end
         if hatched then return true end
-        if target and not empty then
+        if target and not empty and(not progression or progression.eventCurrency(s,"Ticket")~=nil)then
             mode("off")
             if spend(target,"Mythic",function(c,_,fresh,stats)return(stats.Eggs.Mythic or 0)>0 and safe(c,fresh)end,nil,"Mythic")~=false then return true end
         end
@@ -1893,7 +1903,8 @@ local function eventAction(s,cells,p,mythicOnly)
             if info and info.Rarity=="Event" and c.bee.Type~="Cobalt"and (not p.layout50 or p.keep[Policy.key(c)])and not Policy.gifted(c) then normalEvent=c;break end
         end
     end
-    if canPlace and normalEvent and (s.Eggs.StarTreat or 0)>0 then
+    if canPlace and normalEvent and (s.Eggs.StarTreat or 0)>0
+        and(not progression or progression.allowsHive(s,"StarTreat"))then
         mode("off")
         if spend(normalEvent,"StarTreat",function(c,_,fresh) return Types[c.bee.Type].Rarity=="Event" and c.bee.Type~="Cobalt"and (not(fresh or{}).layout50 or (c.bee.Type=="Bear"or table.find(Policy.layoutEvents,c.bee.Type))and fresh.keep[Policy.key(c)])and not Policy.gifted(c) end)~=false then
             return true

@@ -65,6 +65,11 @@ function P.gearPrerequisite(facts,id)
         for _,name in ipairs({"Baby","Music","Shy"})do
             local needed=requirements[name]
             if needed then
+                if name=="Baby"and facts.layout50==true and type(capacity)=="number"and capacity>=45 then
+                    local giftedTad=(facts.giftedBeeCounts or{}).Tadpole or 0
+                    if type(giftedTad)~="number"or giftedTad<0 or giftedTad%1~=0 or giftedTad==math.huge then return false,"Gifted Tadpole count unavailable"end
+                    needed=math.max(0,needed-giftedTad)
+                end
                 local held=counts[name]
                 if type(held)~="number"or held%1~=0 or held<needed then
                     return false,retired and "Requires Baby 4 and Music 4; Shy quest retired"

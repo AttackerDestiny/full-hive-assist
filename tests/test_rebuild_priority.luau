@@ -65,6 +65,7 @@ return function(P,T,runtime,Star)
     for _,v in ipairs(c)do if not q.keep[P.key(v)]then v.bee={Type='Frosty',Traits={'Gifted'}}end end
     q=P.plan(c,T,x)
     check(q.honeyRebuildComplete and not q.complete,'Filled honey rebuild releases priority without claiming endgame')
+    check(q.target==nil,'Completed screenshot-style rebuild never starts another no-op hive trip')
     x.slots=50;q=P.plan(c,T,x)
     local extraDiamond=false;for _,n in ipairs(q.needs)do if n.name=='Diamond'then extraDiamond=true end end
     check(not extraDiamond,'Pre-SSA does not hunt extra blue-layout Diamonds')

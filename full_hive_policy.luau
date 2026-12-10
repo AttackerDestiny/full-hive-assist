@@ -487,9 +487,12 @@ function P.blueQuotaReady(stats)
     end
     return n>=40
 end
+function P.babyLoveGoal(cells)
+    return math.max(0,4-P.count(cells,"Tadpole",true))
+end
 function P.rebuiltHive(cells,types,slots)
     if type(slots)~="number"or slots<44 or slots>50 or #cells~=slots then return false end
-    if P.count(cells,"Baby")<4 or P.count(cells,"Music")<4 then return false end
+    if P.count(cells,"Baby")<P.babyLoveGoal(cells) or P.count(cells,"Music")<4 then return false end
     if slots>=45 then if P.count(cells,"Shy",true)<1 then return false end
     elseif P.count(cells,"Shy")<3 then return false end
     for _,name in ipairs(P.layoutSingles)do if P.count(cells,name,true)<1 then return false end end
@@ -497,7 +500,7 @@ function P.rebuiltHive(cells,types,slots)
         local name=c.bee and c.bee.Type;local info=name and types[name]
         if not info then return false end
         if not P.gifted(c)and info.Rarity~="Event"and info.Rarity~="Mythic"then
-            if (name=="Baby"or name=="Music")and P.count(cells,name)<=4 then
+            if (name=="Baby"or name=="Music")and P.count(cells,name)<=(name=="Baby"and P.babyLoveGoal(cells)or 4) then
             elseif name=="Shy"and slots<45 and P.count(cells,name)<=3 then
             else return false end
         end
@@ -509,8 +512,10 @@ function P.planLayout50(cells,types,ctx)
     local huntBlue=ctx.blueQuotaActive~=false
     local keep,protected,temporary,needs,candidates={},{},{},{},{}
     local bear=P.count(cells,"Bear")>0
+    local babyGoal=P.babyLoveGoal(cells)
+    local releasedBabies=4-babyGoal
     local base=47+(bear and 1 or 0)
-    local diamondGoal=1+math.min(bear and 2 or 3,math.max(0,ctx.slots-base))
+    local diamondGoal=1+math.min(bear and 2 or 3,math.max(0,ctx.slots-base))+releasedBabies
     local task=ctx.activeRollTask
     local function reserve(name,amount,giftedOnly)
         local ranked={}
@@ -537,9 +542,9 @@ function P.planLayout50(cells,types,ctx)
         if hunt~=false and count<amount then needs[#needs+1]={name=name,amount=amount-count,gifted=gifted==true}end
     end
     local shyReduced=P.layoutShyReduced(ctx.slots)
-    goal("Baby",4,false);goal("Music",4,false);goal("Shy",shyReduced and 1 or 3,shyReduced)
+    goal("Baby",babyGoal,false);goal("Music",4,false);goal("Shy",shyReduced and 1 or 3,shyReduced)
     for _,name in ipairs(P.layoutSingles)do
-        goal(name,name=="Diamond"and diamondGoal or 1,true,name~="Diamond"or huntBlue)
+        goal(name,name=="Diamond"and diamondGoal or 1,true,name~="Diamond"or huntBlue or releasedBabies>0)
         if name=="Diamond"and not huntBlue and P.count(cells,name,true)<1 then
             needs[#needs+1]={name=name,amount=1,gifted=true}
         end
@@ -568,7 +573,7 @@ function P.planLayout50(cells,types,ctx)
     table.sort(frosties,function(a,b)return P.key(a)<P.key(b)end)
     if frosties[1]then temporary[P.key(frosties[1])]=true end
     local function priority(c)
-        if(c.bee.Type=="Baby"or c.bee.Type=="Music")and P.count(cells,c.bee.Type)>4 then return 0 end
+        if(c.bee.Type=="Baby"or c.bee.Type=="Music")and P.count(cells,c.bee.Type)>(c.bee.Type=="Baby"and babyGoal or 4)then return 0 end
         if temporary[P.key(c)]then return 9 end
         local rarity=assert(types[c.bee.Type],"Unknown bee type").Rarity
         if rarity=="Event"or rarity=="Mythic"then return 1 end
@@ -594,16 +599,18 @@ function P.planLayout50(cells,types,ctx)
     if candidates[1]and priority(candidates[1])==0 then target=candidates[1];reason="layout50-surplus"end
     local mode="gifted"
     if recovery and target then mode,reason=P.recoveryMode(ctx.honey);target=fallback[1]end
+    local rebuilt=not huntBlue and P.rebuiltHive(cells,types,ctx.slots)
+    if rebuilt and not ctx.enforceCleanup then target=nil;reason=nil end
     local capacity=P.capacityStatus(cells,keep,needs,ctx.slots)
-    return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=not huntBlue and P.rebuiltHive(cells,types,ctx.slots),
+    return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=rebuilt,
         stage=stage,keep=keep,protected=protected,temporary=temporary,needs=needs,candidates=candidates,
         target=target,reason=reason,mode=mode,legendaryHunt=false,legendaryRoute=ctx.legendaryRoute,
-        questRetired={Shy=shyReduced,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=4,
-        forceQuotasReady=P.count(cells,"Baby")>=4 and P.count(cells,"Music")>=4 and P.count(cells,"Shy",shyReduced)>= (shyReduced and 1 or 3),
+        questRetired={Shy=shyReduced,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=babyGoal,
+        forceQuotasReady=P.count(cells,"Baby")>=babyGoal and P.count(cells,"Music")>=4 and P.count(cells,"Shy",shyReduced)>= (shyReduced and 1 or 3),
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
         capacityStatus=capacity,fallbackCandidates=fallback,collectorFallback=recovery,recoveryGifted=mode=="gifted",
         complete=huntBlue and stage=="final"and ctx.slots==50 and #cells==50 and #needs==0 and #candidates==0,
-        layout={Bear=bear,FixedSlots=22+(bear and 1 or 0),Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
+        layout={Bear=bear,FixedSlots=22+(bear and 1 or 0)-releasedBabies,Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
 end
 function P.plan(cells, types, ctx)
     local stage = P.stage(ctx)
@@ -611,7 +618,7 @@ function P.plan(cells, types, ctx)
         and type(ctx.starUsed)=="number"and ctx.starUsed>=2 and type(ctx.eggs)=="table"
         and ctx.eggs.Star==0 and not ctx.starPrepare and ctx.legendaryRoute~="eggs"
     if lateCleanup then
-        local cleanup=table.clone(ctx);cleanup.blueQuotaActive=false
+        local cleanup=table.clone(ctx);cleanup.blueQuotaActive=false;cleanup.enforceCleanup=true
         local p=P.planLayout50(cells,types,cleanup);p.lateCleanup=true
         p.honeyRebuildComplete=p.target==nil
         local cellNeeds={}
