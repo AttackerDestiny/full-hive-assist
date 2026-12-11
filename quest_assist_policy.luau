@@ -130,7 +130,7 @@ function P.viciousTarget(complete,cells,owned,threshold,multiplier)
     if b.Lvl>=12 then return {ready=true,x=target.x,y=target.y,bee=b} end
     if b.Bond>=threshold then return nil end
     local needed=math.ceil((threshold-b.Bond)/(10*multiplier))
-    if owned<needed then return nil,{held=owned,required=needed,level=b.Lvl} end
+    if owned<needed then return nil,{held=owned,required=needed,level=b.Lvl,x=target.x,y=target.y,bee=b} end
     return {x=target.x,y=target.y,bee=b,amount=needed}
 end
 return P

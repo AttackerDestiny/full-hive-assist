@@ -6197,10 +6197,10 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.231",
+    "version": "1.8.232",
     "date": "2026-12-11",
-    "sha256": "6576BB45B003224906E1F4634E799C07FAB253348A106E1B41302B6EC6B8F776",
-    "validation": "10450 offline;final funded SSA/owned-jelly checks passed connected Delta+Arceus on230 base;231 full aIan call timed out after rejoin;56 Coconut and21 native-offer fixtures passed connected;42markers/main+embeddedcompile",
+    "sha256": "D9F3A3464D82DF2E7DA2A79D59758C695811D86E2837C6F95D97F15022A64629",
+    "validation": "10479 offline;full connected Arceus allPassed incl233 Vicious/crab checks;Delta verification/deployment results recorded in log;42markers/main+embeddedcompile",
     "deployment": "Native maintenance sent once per reachable non02 session; final per-session verification is recorded in FULL_HIVE_TEST_LOG.md",
     "fps": "Delta native GC scan benchmark4801/4979/5115ms;cached normal10s299frames,max157ms,one>100ms,discovery count remained1;no active rolls in sample",
     "naturalSproutCycleObserved": false,

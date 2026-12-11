@@ -116,14 +116,17 @@ return function(Q,createSwitch,source)
     local function fixture(mode)
         local bee={Type="Vicious",Birth=100,Lvl=10,Bond=3999900,Traits={}}
         local stats={Quests={Active={},Completed={"The Family Final"}},Eggs={Treat=40},Honeycomb={x4={y5=bee}},Amulets={}}
-        local env={};local fed,switched,finished=0,0,0;local before
-        local H={env=env,Report={},Config={AutoQuestAssist=true},checkStop=function()end,
+        local env={};local fed,switched,finished=0,0,0;local before;local purchases=0
+        local H={env=env,Report={Actions=0},Config={AutoQuestAssist=true,MaxActions=100},checkStop=function()end,
             scan=function(s)return{{x=4,y=5,bee=s.Honeycomb.x4.y5}}end,
             refresh=function()return stats end,hiveFloor=function()return "hive"end,near=function()end,
             assertAtlasPaused=function()end,release=function()end,
             move=function()
                 if mode=="changed"then bee.Birth=101 end
                 if mode=="stock-changed"then stats.Eggs.Treat=9 end
+                if mode=="buy-changed"then bee.Birth=101 end
+                if mode=="buy-money-changed"then stats.Honey=49999 end
+                if mode=="buy-stock-changed"then stats.Eggs.Treat=4 end
             end,
             crabSwitch=function()switched+=1;return true,nil,true end}
         H.invokeFeed=function(b,x,y,item,count)
@@ -137,16 +140,50 @@ return function(Q,createSwitch,source)
         if mode=="ready"then bee.Lvl=12;bee.Bond=4000000 end
         if mode=="short"then stats.Eggs.Treat=9 end
         if mode=="exact"then stats.Eggs.Treat=10 end
+        if mode and mode:find("buy",1,true)then
+            stats.Eggs.Treat=5;stats.Honey=mode=="buy-short"and 49999 or 50000
+            H.Config.AutoPurchase=mode~="buy-disabled"
+            H.shopFloor=function()return "shop"end
+            H.customShopPackage=function(item,amount,shop)
+                check(item=="Treat"and shop=="TreatShop","Use native custom Treat quantity")
+                return {Type=item,Amount=amount}
+            end
+            H.Packages={GetCost=function(p)return {Category="Honey",Amount=p.Amount*10000}end,
+                CanPurchase=function()return true end,CanGive=function()return true end,PurchaseRequirements=function()return {}end}
+            H.Reqs={Check=function()return mode~="buy-req"end}
+            H.honeyReserve=function()return mode=="buy-reserve"and 1 or 0 end
+            H.invokeLevelPurchase=function(b,p)
+                purchases+=1;before=b;env.FullHiveUncertain={PurchaseBefore=b}
+                if mode~="buy-uncertain"then stats.Eggs.Treat+=p.Amount;stats.Honey-=p.Amount*10000 end
+                if mode=="buy-hive-changed"then bee.Birth=101 end
+                return mode~="buy-uncertain"
+            end
+        end
         local worker=make(H,Q,{LvlToTotalBond=function()return 4000000 end},function()return{}end,
-            function()return mode=="pending"end,copy,function(t)return table.concat(t,",")end,
+            function()return mode=="pending"or env.FullHiveUncertain~=nil end,copy,function(t)return table.concat(t,",")end,
             function()finished+=1;env.FullHiveUncertain=nil end)
         local ok,acted=pcall(worker.vicious,stats)
-        return ok,acted,fed,switched,finished,env,before,worker,stats
+        return ok,acted,fed,switched,finished,env,before,worker,stats,purchases
     end
     local ok,acted,fed,switched,finished,env,before,worker,stats=fixture()
     check(ok and acted and fed==1 and finished==1 and switched==0,"Feed completes before crab enable")
     check(before.Treats==40 and before.Cells[1].bee.Bond==3999900,"Receipt baseline copied before mutation")
     check(not worker.vicious(stats) and stats.Eggs.Treat==30,"Next fresh pass enables crab without more feed")
+    do
+        local ok,acted,fed,switched,finished,env,before,worker,stats,purchases=fixture("buy")
+        check(ok and acted and fed==0 and purchases==1 and stats.Eggs.Treat==10 and stats.Honey==0,"Five held plus exactly enough honey buys only five missing Treats")
+        check(before.Required==10 and before.Treats==5 and before.Amount==5 and before.Cells[1].bee.Birth==100,"Copy full Vicious funding and hive baseline before purchase")
+        check(worker.vicious(stats)and stats.Eggs.Treat==0 and stats.Honeycomb.x4.y5.Lvl==12,"After verified purchase, feed the full level12 deficit in one request")
+        for _,mode in ipairs({"buy-short","buy-reserve","buy-disabled","buy-changed","buy-money-changed","buy-stock-changed","buy-req"})do
+            local good,did,n,_,_,_,_,_,_,bought=fixture(mode)
+            check(good and not did and n==0 and bought==0,"No partial purchase or feed when full funding/identity/requirements are lost: "..mode)
+        end
+        for _,mode in ipairs({"buy-uncertain","buy-hive-changed"})do
+            local good,_,n,_,done,e,b,w,s,bought=fixture(mode)
+            check(not good and n==0 and done==0 and bought==1 and e.FullHiveUncertain.PurchaseBefore,"Unknown Vicious purchase keeps durable receipt: "..mode)
+            check(not w.vicious(s),"Unknown purchase is never retried")
+        end
+    end
     for _,mode in ipairs({"stopped","pending","changed","short","stock-changed"})do
         ok,acted,fed,switched=fixture(mode)
         check(ok and not acted and fed==0 and switched==0,"Stop pending or changed coordinate cannot spend")
