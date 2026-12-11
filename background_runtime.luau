@@ -25,7 +25,7 @@ return function(H)
         return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
             or env.FullHiveStarRunning or env.AutoGiftedStarRunning
     end
-    local function offers(s)
+    local function offers(s,serverOnly)
         local out,seen={},{}
         local function walk(v,depth)
             if type(v)~="table"or depth>4 then return end
@@ -41,7 +41,7 @@ return function(H)
         walk(s.IncomingAmulets,0)
         -- Some native reward/reconnection popups have no IncomingAmulets entry.
         -- Match the exact captured package against the live title/description.
-        if H.Popup and H.values then
+        if not serverOnly and H.Popup and H.values then
             local screen=player.PlayerGui:FindFirstChild("ScreenGui")
             local frame=screen and screen:FindFirstChild("RewardsPopUp")
             if frame and frame.Visible then
@@ -56,7 +56,7 @@ return function(H)
         end
         return out
     end
-    local function hasOffer(s,k)for _,o in ipairs(offers(s))do if o.key==k then return true end end;return false end
+    local function hasOffer(s,k,serverOnly)for _,o in ipairs(offers(s,serverOnly))do if o.key==k then return true end end;return false end
     local function finish(receipt,s)
         assert(env.FullHiveUncertain==receipt,"Background receipt changed; reconcile before retry")
         env.FullHiveReconciledReceipts=env.FullHiveReconciledReceipts or{}
@@ -115,14 +115,16 @@ return function(H)
             local title=body and body:FindFirstChild("Title")
             local text=body and body:FindFirstChild("InfoNew")
             if frame and frame.Visible and body and body.Visible and title and text
-                and title.Text==o.package.Type and text.Text==desc then pcall(Rewards.Close)end
+                and title.Text==o.package.Type and text.Text==desc then
+                pcall(Rewards.Close)
+                if frame.Visible and title.Text==o.package.Type and text.Text==desc then frame.Visible=false end
+            end
         end
         local remote=take and H.Events.ClientAcceptAmulet or H.Events.ClientRejectAmulet
         local expected=take and o.key or fingerprint(old)
         event(remote,take and{o.group,o.package.Type,desc}or{o.group,o.package.Type},
             {Kind=take and"replace-amulet"or"keep-amulet",Item=o.package.Type,Offer=clone(o.package),Before=clone(old)},
-            function(after)return not hasOffer(after,o.key)and fingerprint((after.Amulets or{})[o.group])==expected end,
-            o.popup and closeThisOffer or nil)
+            function(after)return not hasOffer(after,o.key,true)and fingerprint((after.Amulets or{})[o.group])==expected end)
         closeThisOffer()
         state.Amulet=o.group..": "..(take and"replaced"or"kept current")
         return true

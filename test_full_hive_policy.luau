@@ -170,7 +170,7 @@ return function(P,T)
             check(P.mythicRollMode(p,refill,{DiscoveryMythic="Spicy",Mode="off"})=="gifted","Existing exact hunt task adopts Until Gifted without a coordinate change")
         end
         lease.Phase="restore"
-        check(P.mythicRollMode(p,10000)=="off"and P.mythicRollMode(p,40000)=="mythic","Original blue restoration retains established native mode")
+        check(P.mythicRollMode(p,10000)=="gifted"and P.mythicRollMode(p,40000)=="gifted","Funded blue restoration also uses Until Gifted")
         lease.Phase="acquire";lease.StarTreatFunded=false
         check(P.mythicRollMode(p,10000)=="off","Unfunded workflows retain existing mode")
     end

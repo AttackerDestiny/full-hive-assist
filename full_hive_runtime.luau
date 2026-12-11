@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.233"
+local SCRIPT_VERSION = "1.8.234"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -163,6 +163,28 @@ end
 Config.PreserveUniqueGifted=false
 -- Speed remains actual studs/second for compatibility with saved configurations.
 Config.Speed=math.clamp(tonumber(Config.Speed) or 60,10,400)
+if AmuletReconcile and env.FullHiveUncertain and env.FullHiveUncertain.Kind=="keep-amulet"then
+    local events=game.ReplicatedStorage:FindFirstChild("Events")
+    local amulets=loadModule(game.ReplicatedStorage:FindFirstChild("Amulets"))
+    AmuletReconcile.try({env=env,owner=settingsPlayer.UserId,job=game.JobId,wait=task.wait,getGroup=amulets.GetGroup,
+        refresh=function()
+            assert(not env.FullHivePending,"Pending request before amulet reconciliation")
+            local read={Name="RetrievePlayerStats",Kind="amulet-proof-read",Owner=settingsPlayer.UserId,Job=game.JobId}
+            env.FullHivePending=read
+            local ok,s=pcall(function()return events.RetrievePlayerStats:InvokeServer()end)
+            if env.FullHivePending==read then env.FullHivePending=nil end
+            assert(ok,s);return s
+        end,
+        dismiss=function(offer)
+            local screen=settingsPlayer.PlayerGui:FindFirstChild("ScreenGui")
+            local frame=screen and screen:FindFirstChild("RewardsPopUp")
+            local body=frame and frame:FindFirstChild("AmuletFrame")
+            local title=body and body:FindFirstChild("Title")
+            local text=body and body:FindFirstChild("InfoNew")
+            if frame and frame.Visible and body and body.Visible and title and text
+                and title.Text==offer.Type and text.Text==amulets.ModsDescription(offer)then frame.Visible=false end
+        end})
+end
 local restartToken=FeatherRestart.prepare(env,os.clock,task.wait)
 assert(not env.AutoGiftedStarRunning, "Stop the other hive assist before starting Full Hive")
 assert(not env.AutoHivePendingRequest and not env.FullHivePending, "A previous server request is pending")
@@ -321,6 +343,7 @@ local function refresh()
         if s[k]~=nil then Cache:Set(k,s[k]) end
     end
     Cache:Set("BlenderState",s.BlenderState or nil)
+    Cache:Set("IncomingAmulets",s.IncomingAmulets or nil)
     return s
 end
 local function royalJellyPurchases(s)
@@ -1258,7 +1281,7 @@ local function discoveryOwnedJelly(s)
     if not h or discoveryLease.Hive~=h.Name then return false end
     local report=Report.Progression or{}
     local reserved=report.ReservedItems or{}
-    if discoveryLease.Phase=="acquire"and(reserved.RoyalJelly or 0)>0 then return false end
+    if(reserved.RoyalJelly or 0)>0 then return false end
     if discoveryLease.Phase~="restore"and not MythicDiscovery.fundedSSA(s,scan(s),Types,
         {discoveryPreparation=report.DiscoveryPreparation,reservedItems=reserved,
             layoutEvents=Config.Layout50 and {Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=true}})then return false end
@@ -1789,7 +1812,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             mode("off");return false
         end
         if Report.RollMode=="mythic"and p.mode~="mythic"then mode(p.mode);return false end
-        if p.discoveryLease and p.discoveryLease.StarTreatFunded and p.discoveryLease.Phase=="acquire"then
+        if p.discoveryLease and p.discoveryLease.StarTreatFunded then
             if Report.RollMode=="gifted"and p.mode~="gifted"then mode(p.mode);return false end
             if ((Report.Progression or{}).ReservedItems or{}).RoyalJelly and Report.Progression.ReservedItems.RoyalJelly>0 then
                 Report.LastUnsentSpend={Item="RoyalJelly",Reason="crafting-reservation-before-bulk-discovery"};release();return false

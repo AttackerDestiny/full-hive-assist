@@ -29,7 +29,7 @@ function P.key(c) return c.x .. "," .. c.y end
 function P.mythicRollMode(plan,refill,task)
     local lease=plan.discoveryLease
     local discovery=task and task.DiscoveryMythic or plan.discoveryMythic
-    if lease and lease.StarTreatFunded==true and lease.Phase=="acquire"and discovery then return "gifted"end
+    if lease and lease.StarTreatFunded==true and(lease.Phase=="acquire"or lease.Phase=="restore")and discovery then return "gifted"end
     if refill~=40000 then
         if plan.mode=="mythic"then return (task and task.DiscoveryMythic or plan.discoveryMythic)and "off"or "gifted"end
         return plan.mode

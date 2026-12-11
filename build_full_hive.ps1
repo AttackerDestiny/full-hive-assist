@@ -24,6 +24,7 @@ try {
     $progressionRuntime = Get-Content -LiteralPath progression_runtime.luau -Raw
     $amuletPolicy = Get-Content -LiteralPath amulet_policy.luau -Raw
     $amuletPopup = Get-Content -LiteralPath amulet_popup.luau -Raw
+    $amuletReconcile = Get-Content -LiteralPath amulet_reconcile.luau -Raw
     $questPolicy = Get-Content -LiteralPath quest_assist_policy.luau -Raw
     $backgroundRuntime = Get-Content -LiteralPath background_runtime.luau -Raw
     $materialFarm = Get-Content -LiteralPath material_farm.luau -Raw
@@ -82,6 +83,7 @@ try {
     $progressionSources="local FeatherRestart = (function()`n$restartSource`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasSwitchControl = (function()`n$atlasSwitchControl`nend)()`n"+$progressionSources
     $progressionSources="local AmuletPopup = (function()`n$amuletPopup`nend)()`n"+$progressionSources
+    $progressionSources="local AmuletReconcile = (function()`n$amuletReconcile`nend)()`n"+$progressionSources
     $progressionSources="local CoconutSupply = (function()`n$coconutSupply`nend)()`nlocal createCoconutSupply = (function()`n$coconutRuntime`nend)()`n"+$progressionSources
     if ([version]$version -ge [version]'1.8.0') {
         $windSources = & "$PSScriptRoot/build_feather_windui.ps1"
