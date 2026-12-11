@@ -2,6 +2,18 @@
 -- Read the setter's live binding; never write its captured configuration.
 return function(H)
     local cached
+    local discovered,discoveredAnchor,nextDiscovery
+    local function controlTables()
+        if not H.anchor then return H.tables()end
+        local anchor=H.anchor()
+        if discoveredAnchor~=anchor then discovered=nil;nextDiscovery=nil;discoveredAnchor=anchor end
+        if discovered then return discovered end
+        if nextDiscovery and H.clock()<nextDiscovery then return {}end
+        nextDiscovery=H.clock()+30
+        local tables=H.tables()
+        if type(tables)=="table"and next(tables)~=nil then discovered=tables end
+        return tables
+    end
     local function alive(binding,name)
         return binding and H.isButton(binding.button,name)
             and type(rawget(binding.cell,"killcrab"))=="boolean"
@@ -28,7 +40,7 @@ return function(H)
             end
             cached=nil
         end
-        local ok,tables=pcall(H.tables)
+        local ok,tables=pcall(controlTables)
         if not ok or type(tables)~="table" then return false,"Atlas switch APIs unavailable" end
         local found
         for _,controls in ipairs(tables) do

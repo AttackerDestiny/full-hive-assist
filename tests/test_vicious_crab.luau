@@ -55,7 +55,18 @@ return function(Q,createSwitch,source)
         check(reads==1,'One hundred stable checks do not repeat garbage-collector discovery')
         anchor={};check(cached('Auto Kill Coconut Crab',true,true)and reads==2,'New Atlas anchor rediscovers the switch')
         button.checked=false;check(not cached('Auto Kill Coconut Crab',true,true),'Mismatched cached UI fails closed')
+        for _=1,30 do check(not cached('Auto Kill Coconut Crab',true,true),'Repeated invalid bindings still fail closed')end
+        check(reads==2,'Failed binding does not repeat whole-GC discovery on the same Atlas window')
         button.checked=config.killcrab
+        check(cached('Auto Kill Coconut Crab',true,true),'Same discovered tables recover when live UI agrees again')
+    end
+    do
+        local reads,now=0,0;local anchor={}
+        local missing=createSwitch({anchor=function()return anchor end,tables=function()reads+=1;return {}end,
+            clock=function()return now end})
+        for _=1,30 do check(not missing('Auto Kill Coconut Crab',true,true),'Missing API never mutates')end
+        check(reads==1,'Empty discovery is backed off instead of scanning each pass')
+        now=31;check(not missing('Auto Kill Coconut Crab',true,true)and reads==2,'Missing API retries after bounded cooldown')
     end
     local fireflySource=assert(source:match("(    function R.fireflies%(s%).-)\n    function R.goldEggReserve"))
     local makeFirefly=assert(loadstring("return function(H,env,state,player,game,pending,sparklesObjective,clock) local R={};local os={clock=clock,time=function()return 99 end};"
