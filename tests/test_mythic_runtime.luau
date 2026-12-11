@@ -21,8 +21,10 @@ return function(runtime,M)
         local H={lease={StarTreatFunded=true,Owner=1,Job='job',Hive='hive',Phase='acquire'},hive={Name='hive'},
             report={Progression={DiscoveryPreparation=true,ReservedItems={RoyalJelly=10}}},M={fundedSSA=function()return funded end}}
         local ready=make(H)
-        check(ready({Eggs={RoyalJelly=90}}),"Funded SSA can use90ownedjelly below normal10k batch without seeding admission")
+        check(not ready({Eggs={RoyalJelly=90}}),"Bulk Until Gifted cannot touch a crafting jelly reservation")
         check(not ready({Eggs={RoyalJelly=10}}),"Crafting jelly reservation is held")
+        H.report.Progression.ReservedItems.RoyalJelly=0
+        check(ready({Eggs={RoyalJelly=90}}),"Funded SSA can use90unreserved jelly below normal10k without seeding admission")
         funded=false;check(not ready({Eggs={RoyalJelly=90}}),"Lost funding revokes acquisition exception")
         H.lease.Phase='restore';check(ready({Eggs={RoyalJelly=90}}),"Mandatory original-blue restoration may finish with owned jelly after40")
         H.lease.Job='foreign';check(not ready({Eggs={RoyalJelly=90}}),"Foreign lease cannot gain admission")

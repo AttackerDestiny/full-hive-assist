@@ -6197,11 +6197,11 @@
     "naturalTropical50OrderObserved": false
   },
   "latestBuild": {
-    "version": "1.8.232",
+    "version": "1.8.233",
     "date": "2026-12-11",
-    "sha256": "D9F3A3464D82DF2E7DA2A79D59758C695811D86E2837C6F95D97F15022A64629",
-    "validation": "10479offline;full connected Arceus allPassed;targeted233 Vicious/crab Delta checks passed;large Delta suites timedout during churn;42markers/main+embeddedcompile",
-    "deployment": "Runtime/report/UI232 verified Spider1796954234,uggydk1796954243,aIan1796954303. Q1 native dispatch accepted/unverified after disconnect;Q5/Test03 offline;02excluded. Details in FULL_HIVE_TEST_LOG.md",
+    "sha256": "A10A34996157BEC05E0FCB5D4C1C6C4C5038A468FC89A5392B81D7C818E713DD",
+    "validation": "10488 offline;actual Policy+mode isolated5checks passed connected Delta(aIan) andArceus(Spider),includinggifted-only flags,restoration,finitebudget;42markers/main+embeddedcompile",
+    "deployment": "Final233 native maintenance and verification pending; see test log",
     "fps": "Delta native GC scan benchmark4801/4979/5115ms;cached normal10s299frames,max157ms,one>100ms,discovery count remained1;no active rolls in sample",
     "naturalSproutCycleObserved": false,
     "naturalKingBeetleDecisionObserved": false

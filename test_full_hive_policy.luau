@@ -162,6 +162,18 @@ return function(P,T)
             check(P.refill(case[1])==case[2],"Other stage thresholds retained at "..case[1])
         end
     end
+    do
+        local lease={StarTreatFunded=true,Phase="acquire"}
+        local p={mode="off",discoveryMythic="Spicy",discoveryLease=lease}
+        for _,refill in ipairs({10000,40000,500000})do
+            check(P.mythicRollMode(p,refill)=="gifted","Funded SSA hunt uses Until Gifted at "..refill)
+            check(P.mythicRollMode(p,refill,{DiscoveryMythic="Spicy",Mode="off"})=="gifted","Existing exact hunt task adopts Until Gifted without a coordinate change")
+        end
+        lease.Phase="restore"
+        check(P.mythicRollMode(p,10000)=="off"and P.mythicRollMode(p,40000)=="mythic","Original blue restoration retains established native mode")
+        lease.Phase="acquire";lease.StarTreatFunded=false
+        check(P.mythicRollMode(p,10000)=="off","Unfunded workflows retain existing mode")
+    end
     for _,bought in ipairs({0,10,74,75,90}) do
         local slow=0
         for i=0,199 do slow=slow+math.min(250000+10000*(bought+i),1000000) end

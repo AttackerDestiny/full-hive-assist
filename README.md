@@ -1,3 +1,5 @@
+December11 / v1.8.233: funded SSA missing-Mythic hunts use the game's Until Gifted mode at every refill stage, including10k. Existing task/slot and restoration safeguards are preserved. Bulk hunting waits while Royal Jelly is reserved for crafting.
+
 December11 / v1.8.232: Vicious level12 follow-up may buy the exact Treat shortfall when held Treats plus spendable honey fully fund one feed to12. Preserves gear/SSA honey reservations, checks fresh target and quote after travel, and retains any unconfirmed purchase receipt. Mother Bear completion and all existing full-feed guards still apply.
 
 December11 / v1.8.231: 47-slot Royal Jelly refill is40,000. Fully funded post-Star SSA discovery can use held Star Treats plus unreserved tickets (1,000 per treat) to reach40 types without waiting for combined gear materials or spending crafting fruit. All kept Events must be gifted; fresh funding and actual stock are required. This discovery lease may use positive unreserved owned jelly below the ordinary batch threshold, preserving its exact borrowed coordinate and mandatory restoration. No normal Mythic outcome is guaranteed from a small jelly stock.

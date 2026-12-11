@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.232"
+local SCRIPT_VERSION = "1.8.233"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1258,6 +1258,7 @@ local function discoveryOwnedJelly(s)
     if not h or discoveryLease.Hive~=h.Name then return false end
     local report=Report.Progression or{}
     local reserved=report.ReservedItems or{}
+    if discoveryLease.Phase=="acquire"and(reserved.RoyalJelly or 0)>0 then return false end
     if discoveryLease.Phase~="restore"and not MythicDiscovery.fundedSSA(s,scan(s),Types,
         {discoveryPreparation=report.DiscoveryPreparation,reservedItems=reserved,
             layoutEvents=Config.Layout50 and {Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=true}})then return false end
@@ -1788,6 +1789,12 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             mode("off");return false
         end
         if Report.RollMode=="mythic"and p.mode~="mythic"then mode(p.mode);return false end
+        if p.discoveryLease and p.discoveryLease.StarTreatFunded and p.discoveryLease.Phase=="acquire"then
+            if Report.RollMode=="gifted"and p.mode~="gifted"then mode(p.mode);return false end
+            if ((Report.Progression or{}).ReservedItems or{}).RoyalJelly and Report.Progression.ReservedItems.RoyalJelly>0 then
+                Report.LastUnsentSpend={Item="RoyalJelly",Reason="crafting-reservation-before-bulk-discovery"};release();return false
+            end
+        end
         -- Recheck fresh inventory after movement: an incidental gift can make
         -- a previously bounded bulk roll exceed the remaining test budget.
         if before>Config.MaxRoyalJellies-Report.RoyalJellyUsed
