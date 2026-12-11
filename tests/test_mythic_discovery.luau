@@ -92,5 +92,28 @@ return function(M)
     check(p.target==borrowed[1]and p.discoveryMythic=="Tadpole","Other normal blue Mythic remains an intermediate while restoring original species")
     borrowed[1].bee.Traits={"Gifted"};p=lp();M.applyLease(p,borrowed,lease,{Spicy=true})
     check(not p.target and p.discoveryBlocked~=nil,"Intermediate gifted blue Mythic remains protected")
+    do
+        local ft=clone(types);local history={}
+        for i=1,38 do ft["Known"..i]={ID=100+i,Rarity="Rare"};history[#history+1]=100+i end
+        local st={Eggs={StarTreat=1,Ticket=1672,RoyalJelly=90,Strawberry=9999},DiscGiftTypes=history}
+        local hive={{x=1,y=1,bee={Type="Spicy",Traits={}}}}
+        local decision={discoveryPreparation=true,queueMaterialsReady=false,reservedItems={}}
+        check(M.fundedSSA(st,hive,ft,decision),"38discovered plus1StarTreat/1672tickets funds two SSA discoveries")
+        local a=M.plan(st,hive,ft,decision)
+        check(a.kind=="feed"and a.item=="StarTreat"and a.amount==1 and a.starTreatFunded,"Already funded SSA uses owned Star Treat without spending crafting fruit")
+        check(M.plan(st,{},ft,decision).kind=="acquire","Funded SSA can hunt a missing normal Mythic before materials finish")
+        decision.reservedItems.Ticket=673
+        check(not M.fundedSSA(st,hive,ft,decision),"Reserved tickets cannot fund the last two types")
+        check(M.plan(st,hive,ft,decision).kind=="wait","Underfunded account retains combined-material gate")
+        decision.reservedItems={};st.Eggs.StarTreat=0;st.Eggs.Ticket=2000
+        check(M.plan(st,hive,ft,decision).kind=="fund-star-treat","Existing2000tickets can buy the two Star Treats, no honey packs")
+        st.Eggs.Ticket=1999;check(not M.fundedSSA(st,hive,ft,decision),"One-ticket-short does not invent a funded plan")
+        st.Eggs.StarTreat=1;st.Eggs.Ticket=1000
+        ft.Tabby={ID=999,Rarity="Event"};hive[#hive+1]={x=2,y=1,bee={Type="Tabby",Traits={}}}
+        check(not M.fundedSSA(st,hive,ft,decision),"Ungifted Event still owns Star Treat priority")
+        hive[2].bee.Traits={"Gifted"};check(M.fundedSSA(st,hive,ft,decision),"Gifted Events release funded SSA discovery")
+        ft.Known39={ID=139};history[#history+1]=139;ft.Known40={ID=140};history[#history+1]=140
+        check(not M.fundedSSA(st,hive,ft,decision),"Stop funded SSA discovery at40unique types")
+    end
     return {passed=passed}
 end

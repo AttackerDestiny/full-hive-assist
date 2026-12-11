@@ -176,5 +176,9 @@ return function(adapter)
     local babyText=UI.describeJelly({Stage='final',HasTarget=true,Reason='layout50-surplus',TargetType='Baby',BabyGoal=3,GiftedTadpole=1,DiamondNeeded=true,Item='RoyalJelly'})
     check(babyText:find('Replacing a surplus Baby for a gifted Diamond',1,true),'Support release names its Diamond objective')
     check(babyText:find('Baby Love: 3 Baby + 1 gifted Tadpole',1,true),'Support quota status reflects gifted Tadpole credit')
+    local coconutText=UI.describeMaterialFarm({currentField="Pine Tree Forest"},true,false,
+        {phase="breaking",reason="Breaking Coconut Field sprout",need={held={TropicalDrink=75},craftable=25}})
+    check(coconutText:find("Atlas field: Pine Tree Forest",1,true)and coconutText:find("Coconut Field · 90 walk speed",1,true),"Coconut job displays its actual task separately from unchanged Atlas main field")
+    check(coconutText:find("75 held + 25 craftable",1,true),"Displays exact Tropical Drink admission stock")
     return {passed=passed}
 end

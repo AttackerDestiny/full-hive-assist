@@ -94,7 +94,7 @@ function UI.describeRouteGear(row,honey)
     return table.concat(lines,"\n")
 end
 
-function UI.describeMaterialFarm(farm,enabled,paused)
+function UI.describeMaterialFarm(farm,enabled,paused,coconut)
     farm=farm or {}
     if enabled==nil then enabled=farm.enabled end
     local active=enabled and not paused and farm.active==true
@@ -110,6 +110,14 @@ function UI.describeMaterialFarm(farm,enabled,paused)
         lines[#lines+1]="Switch target: "..farm.targetField..(fruit and " ("..fruit..")"or"")
     end
     if enabled and not paused and farm.error then lines[#lines+1]=tostring(farm.error)end
+    if enabled and coconut and coconut.need then
+        local need=coconut.need
+        lines[#lines+1]="Coconut supplies: "..tostring(paused and "Paused"or coconut.reason or coconut.phase)
+        if need.held then lines[#lines+1]="Tropical Drink: "..amount(need.held.TropicalDrink).." held + "..amount(need.craftable).." craftable"end
+        if not paused and(coconut.phase=="breaking"or coconut.phase=="collecting")then
+            lines[#lines+1]="Coconut Field · 90 walk speed · Tropical Drink > Coconut"
+        end
+    end
     return table.concat(lines,"\n")
 end
 

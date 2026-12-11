@@ -60,9 +60,27 @@ function M.eventsGifted(cells,types,allowed)
     end
     return true
 end
+-- Existing, unreserved Star Treats/tickets can finish SSA without spending crafting fruit.
+function M.fundedSSA(stats,cells,types,decision)
+    if not decision.discoveryPreparation or not M.eventsGifted(cells,types,decision.layoutEvents)then return false end
+    local seen=M.discovered(stats,types)
+    if not seen then return false end
+    local discovered=0;for _ in pairs(seen)do discovered+=1 end
+    if discovered>=40 then return false end
+    local eggs,reserved=stats.Eggs or{},decision.reservedItems or{}
+    local function free(name)
+        local stock,reserve=eggs[name]or 0,reserved[name]or 0
+        if type(stock)~="number"or stock<0 or stock%1~=0 or stock==math.huge
+            or type(reserve)~="number"or reserve<0 or reserve%1~=0 or reserve==math.huge then return nil end
+        return math.max(0,stock-reserve)
+    end
+    local treats,tickets=free("StarTreat"),free("Ticket")
+    return treats~=nil and tickets~=nil and treats+math.floor(tickets/1000)>=40-discovered
+end
 function M.plan(stats,cells,types,decision)
     if not decision.discoveryPreparation then return {kind="wait",reason="post-Star goals incomplete"} end
-    if not decision.queueMaterialsReady then return {kind="wait",reason="preparing combined material queue"} end
+    local funded=M.fundedSSA(stats,cells,types,decision)
+    if not decision.queueMaterialsReady and not funded then return {kind="wait",reason="preparing combined material queue"} end
     local seen=M.discovered(stats,types)
     if not seen then return {kind="wait",reason="discovery history unavailable"} end
     local missing,first={}
@@ -73,6 +91,11 @@ function M.plan(stats,cells,types,decision)
             return {kind="wait",reason="waiting for gifted discovery history to synchronize",name=name}
         end end
         for _,c in ipairs(cells) do if c.bee.Type==name and not table.find(c.bee.Traits or {},"Gifted") then
+            if funded then
+                local treats=math.max(0,(stats.Eggs.StarTreat or 0)-((decision.reservedItems or{}).StarTreat or 0))
+                if treats>0 then return {kind="feed",name=name,item="StarTreat",amount=1,x=c.x,y=c.y,starTreatFunded=true}end
+                return {kind="fund-star-treat",name=name,starTreatFunded=true}
+            end
             local item=M.fruit[name]
             local available=math.max(0,(stats.Eggs[item] or 0)-((decision.reservedItems or {})[item] or 0))
             if available>0 then return {kind="feed",name=name,item=item,amount=math.min(2000,available),x=c.x,y=c.y} end
@@ -81,7 +104,7 @@ function M.plan(stats,cells,types,decision)
             return {kind="fund-star-treat",name=name}
         end end
     end end
-    return first and {kind="acquire",name=first} or {kind="complete",reason="all six gifted Mythics discovered"}
+    return first and {kind="acquire",name=first,starTreatFunded=funded} or {kind="complete",reason="all six gifted Mythics discovered"}
 end
 function M.feedBaseline(stats,cells,action)
     local before={Kind="ssa-feed",Item=action.item,Amount=action.amount,Name=action.name,X=action.x,Y=action.y,

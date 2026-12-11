@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.225"
+local SCRIPT_VERSION = "1.8.231"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -317,7 +317,7 @@ local function refresh()
     local capacityKnown,capacity=pcall(Policy.hiveCapacity,s)
     Report.Slots=capacityKnown and capacity or nil
     Report.RoyalJelly=s.Eggs.RoyalJelly or 0
-    for _,k in ipairs({"Honey","Eggs","Totals","Honeycomb","Settings","Quests","UnlockedCells","Accessories","Collectors","Sprinklers","Codes","PlaytimeAtLoad","LoadTime","OfflineProgressTime","MiscInfo","ItemTimes","Treasures","Amulets","IncomingAmulets","DiscGiftTypes","ToyTimes","ToyPlaytimes","PlayerActiveTimes"}) do
+    for _,k in ipairs({"Honey","Eggs","Totals","Honeycomb","Settings","Quests","UnlockedCells","Accessories","Collectors","Sprinklers","Codes","PlaytimeAtLoad","LoadTime","OfflineProgressTime","MiscInfo","ItemTimes","Treasures","MonsterTimes","Amulets","IncomingAmulets","DiscGiftTypes","ToyTimes","ToyPlaytimes","PlayerActiveTimes"}) do
         if s[k]~=nil then Cache:Set(k,s[k]) end
     end
     Cache:Set("BlenderState",s.BlenderState or nil)
@@ -1250,8 +1250,23 @@ local function hiveSlotFundingNeeded(s)
     Report.SlotFundingPrice=needed and Report.NextHiveSlotPrice or nil
     return needed
 end
+local function discoveryOwnedJelly(s)
+    if not discoveryLease or discoveryLease.StarTreatFunded~=true or discoveryLease.Owner~=player.UserId
+        or discoveryLease.Job~=game.JobId then return false end
+    if discoveryLease.Phase~="acquire"and discoveryLease.Phase~="restore"then return false end
+    local h=hive()
+    if not h or discoveryLease.Hive~=h.Name then return false end
+    local report=Report.Progression or{}
+    local reserved=report.ReservedItems or{}
+    if discoveryLease.Phase~="restore"and not MythicDiscovery.fundedSSA(s,scan(s),Types,
+        {discoveryPreparation=report.DiscoveryPreparation,reservedItems=reserved,
+            layoutEvents=Config.Layout50 and {Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=true}})then return false end
+    return (s.Eggs.RoyalJelly or 0)>(reserved.RoyalJelly or 0)
+end
 local function jellyBatchReady(s)
     local inventory=s.Eggs.RoyalJelly or 0
+    Report.DiscoveryOwnedJelly=discoveryOwnedJelly and discoveryOwnedJelly(s)==true or false
+    if Report.DiscoveryOwnedJelly then return true end
     if type(s.Honeycomb)=="table" and Policy.singleJelly(scan(s)) then
         env.FullHiveJellyBatch=nil;Report.JellyBatch=nil
         return inventory>0
@@ -1372,6 +1387,10 @@ local function initializeProgression()
             end)
         end,
         allowed=function(route)
+            if route.item=="Coconut"then
+                -- Coconut has a serialized sprout job; never change Atlas's main field for it.
+                return false
+            end
             if not route.gate then return true end
             local gates=workspace:FindFirstChild("Gates")
             local gate=gates and gates:FindFirstChild(route.gate)
@@ -1533,7 +1552,89 @@ local function initializeProgression()
             end
             return false
         end,clock=os.clock,move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
+    local coconutTracker
+    local function coconutSpec(s,d,f,c)
+        if not f then f,c=buildFacts(s);d=ProgressionPolicy.plan(f,c)end
+        local queued=false
+        for _,gear in ipairs(d.gearQueues and d.gearQueues.B or{})do
+            if gear.id=="Coconut Canister"then queued=true;break end
+        end
+        local quote=c.gear and c.gear["Coconut Canister"]
+        return {eligible=queued and quote~=nil and ProgressionPolicy.gearPrerequisite(f,"Coconut Canister")==true
+                and type(f.capacity)=="number"and f.capacity>=46 and not f.ownedGear["Coconut Canister"],
+            TropicalDrink=quote and quote.items and quote.items.TropicalDrink,
+            Coconut=quote and quote.items and quote.items.Coconut,recipe=c.recipes and c.recipes.TropicalDrink}
+    end
+    local function coconutAllowed(s)
+        local ok,clear=pcall(function()
+            local gate=workspace.Gates:FindFirstChild("35 Bee Gate")
+            local req=gate and gate:FindFirstChild("Requirements")
+            if not req or Reqs.Check(s,loadModule(req))~=true then return false end
+            for _,monster in ipairs(workspace.Monsters:GetChildren())do
+                if monster.Name:find("Coconut Crab",1,true)then return false end
+            end
+            return loadModule(RS.ClientMonsterTools).CheckSpawnerCooldown("CoconutCrab")==true
+        end)
+        Report.CoconutCrabFarmClear=ok and clear==true
+        return ok and clear==true
+    end
+    local function coconutDisabled()
+        return Config.DryRun or not Config.SuperMaterialFarm or not Config.AutoProgression
+            or env.FullHiveStop or Report.PauseRequested or postStarRebuild(Cache:Get())
+    end
+    local function coconutPending()
+        return basicLock or discoveryLease or env.FullHivePending or env.AutoHivePendingRequest
+            or env.FullHiveUncertain or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning
+    end
+    local coconutWorker=createCoconutSupply({module=CoconutSupply,env=env,report=Report,player=player,
+        clock=os.clock,wait=task.wait,check=checkStop,load=loadModule,root=root,eggTypes=EggTypes,
+        characterLost=function()error(CHARACTER_UNAVAILABLE,0)end,
+        disabled=coconutDisabled,pending=coconutPending,refresh=refresh,cached=function()return Cache:Get()end,
+        spec=coconutSpec,allowed=coconutAllowed,acquire=acquire,release=release,move=move,
+        land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
+        tracker=function()
+            local hook=env.FullHiveTokenVisualHook
+            local owner=hook and hook.Owner
+            if owner and owner.Enabled and owner.Tracked then return owner.Tracked end
+            if coconutTracker then return coconutTracker end
+            local found
+            for _,value in ipairs(filtergc("table",{Keys={"tokens","tokenlink","dupedtokens"}},false))do
+                if type(rawget(value,"tokens"))=="table"and type(rawget(value,"tokenlink"))=="table"then
+                    assert(not found or found==value,"Ambiguous Atlas token data");found=value
+                end
+            end
+            coconutTracker=assert(found,"Atlas token data unavailable");return coconutTracker
+        end,
+        collect=function(callback)
+            local get=getthreadidentity or getidentity;local set=setthreadidentity or setidentity
+            local identity=type(get)=="function"and get()or nil
+            if identity and type(set)=="function"then set(5)end
+            local ok,why=pcall(callback)
+            if identity and type(set)=="function"then set(identity)end
+            assert(ok,why)
+        end,
+        canPlant=function()
+            local field=workspace.FlowerZones:FindFirstChild("Coconut Field")
+            if not field then return false end
+            local p=field.CFrame:PointToObjectSpace(root().Position)
+            if math.abs(p.X)>field.Size.X/2 or math.abs(p.Z)>field.Size.Z/2 or math.abs(p.Y)>12 then return false end
+            local active=loadModule(RS.PlayerActives).Get("Magic Bean")
+            return active and active.Cost and active.Cost.Type=="MagicBean"and active.Cost.Category=="Eggs"
+                and active.Cost.Amount==1 and active:CanActivate()==true
+        end,
+        plant=function()checkStop();assertAtlasPaused();Events.PlayerActivesCommand:FireServer({Name="Magic Bean"})end,
+    })
     progression=createProgression({
+        collectCoconut=function(s,d,f,c)
+            if coconutDisabled()or coconutPending()then return false end
+            local inventory={}
+            for _,name in ipairs({"TropicalDrink","Coconut","Oil","Enzymes","MagicBean"})do inventory[name]=(s.Eggs or{})[name]or 0 end
+            local need,why=CoconutSupply.evaluate(inventory,coconutSpec(s,d,f,c))
+            if not need or not need.ready then
+                Report.CoconutSupply={phase="waiting",reason=why,need=need};return false
+            end
+            return coconutWorker.step()
+        end,
         rebuildPriority=postStarRebuild,
         rebuildTarget=function(s)local p=postStarRebuildPlan(s);return p and p.target~=nil end,
         collectTreasures=function(s)return gatedPickup.step(s)end,
@@ -1573,7 +1674,10 @@ local function initializeProgression()
     })
     if createBackground then
         local crabSwitch=createAtlasSwitchControl({
+            anchor=function()return select(1,atlasToggle())end,
+            cacheHit=function()Report.AtlasCrabSwitchCacheHits=(Report.AtlasCrabSwitchCacheHits or 0)+1 end,
             tables=function()
+                Report.AtlasCrabSwitchDiscoveries=(Report.AtlasCrabSwitchDiscoveries or 0)+1
                 assert(type(filtergc)=="function","Atlas switch API discovery unavailable")
                 return filtergc("table",{Keys={"Auto Coconut Crab","Stop Everything"}},false)
             end,
@@ -1597,7 +1701,7 @@ local function initializeProgression()
             end,
             checked=function(button) return button.Text==utf8.char(10003) end,
         })
-        background=createBackground({AmuletPolicy=AmuletPolicy,QuestPolicy=QuestAssistPolicy,LevelPolicy=HiveLevelPolicy,
+        background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,LevelPolicy=HiveLevelPolicy,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
@@ -2158,7 +2262,7 @@ local function mythicDiscoveryStep(s,p)
         and Policy.count(scan(s),"Baby")>(p.babyGoal or 4)then return false end
     if not Report.Progression or not Report.Progression.DiscoveryPreparation then return false end
     local action,cells,decision=discoverySnapshot(s)
-    Report.MythicDiscovery={Action=action.kind,Reason=action.reason,Type=action.name,Item=action.item,
+    Report.MythicDiscovery={Action=action.kind,Reason=action.reason,Type=action.name,Item=action.item,StarTreatFunded=action.starTreatFunded,
         Amount=action.amount,MaterialsReady=decision.queueMaterialsReady}
     if rollTask and not rollTask.DiscoveryMythic or basicLock then return false end
     if action.kind=="wait" then
@@ -2177,7 +2281,7 @@ local function mythicDiscoveryStep(s,p)
             assert(not env.FullHivePending and not env.FullHiveUncertain and not env.AutoHivePendingRequest and not env.AutoHiveUncertain,"Unresolved request before borrowing Mythic cell")
             local h=assert(hive(),"Hive unavailable")
             discoveryLease={Owner=player.UserId,Job=game.JobId,Hive=h.Name,x=target.x,y=target.y,
-                Original=target.bee.Type,Birth=target.bee.Birth,Mythic=action.name,Phase="acquire",Rolled=false}
+                Original=target.bee.Type,Birth=target.bee.Birth,Mythic=action.name,Phase="acquire",Rolled=false,StarTreatFunded=action.starTreatFunded==true}
             env.FullHiveDiscoveryLease=discoveryLease
             return true
         end
@@ -2747,7 +2851,7 @@ local function readUIStatus()
     local bg=Report.Background or {}
     local slots=tostring(Report.Slots or "?").." slots"
     local jelly=tostring(Report.RoyalJelly or 0).." jelly"
-    local refill=Report.QuotaInventoryOnly and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
+    local refill=(Report.QuotaInventoryOnly or Report.DiscoveryOwnedJelly)and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
     local giftedTypes=Report.DiscoveredGiftedTypes
     if giftedTypes==nil and Cache and Types then
         local ok,stats=pcall(function()return Cache:Get()end)
@@ -2755,7 +2859,7 @@ local function readUIStatus()
     end
     return {
         giftedTypes=giftedTypes,
-        mythicDiscovery=pg.DiscoveryPreparation and not pg.QueueMaterialsReady and "Preparing combined gear materials"
+        mythicDiscovery=pg.DiscoveryPreparation and not pg.QueueMaterialsReady and not(Report.MythicDiscovery and Report.MythicDiscovery.StarTreatFunded)and "Preparing combined gear materials"
             or Report.MythicDiscovery and (Report.MythicDiscovery.Reason or (Report.MythicDiscovery.Action.." · "..tostring(Report.MythicDiscovery.Type or ""))),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
@@ -2767,7 +2871,7 @@ local function readUIStatus()
         gearTarget=FeatherWindUI.describeGear(pg),
         gearQueues=FeatherWindUI.describeQueues(pg),
         materialFarm=FeatherWindUI.describeMaterialFarm(Report.SuperMaterialFarm,
-            Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning),
+            Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
         jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
@@ -2900,7 +3004,7 @@ local function startMaterialFarmBackground()
         while env.FullHiveRunning and not env.FullHiveStop do
             syncHideTokens()
             Report.MaterialFarmBackgroundAt=os.time()
-            if not Report.PauseRequested and progression and not postStarRebuild(Cache:Get())
+            if not Report.PauseRequested and not Report.CoconutSupplyRunning and progression and not postStarRebuild(Cache:Get())
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
                 materialFarmBusy=true
                 local worked,why=pcall(function() progression.materials(Cache:Get()) end)

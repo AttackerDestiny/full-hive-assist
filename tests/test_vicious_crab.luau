@@ -45,6 +45,18 @@ return function(Q,createSwitch,source)
         isButton=function(v)return v==button end,checked=function(b)return b.checked end,
         clock=function()return 0 end,wait=function()error("Unexpected delayed confirmation")end})
     check(fallback("Auto Kill Coconut Crab",true,true) and calls==3,"Virtualized setter uses verified live GUI callback binding")
+    do
+        local reads=0;local anchor={}
+        local cached=createSwitch({anchor=function()return anchor end,tables=function()reads+=1;return tables end,
+            values=function()return {config,button}end,isButton=function(v)return v==button end,checked=function(v)return v.checked end,
+            clock=function()return 0 end,wait=function()error('Unexpected delayed confirmation')end})
+        check(cached('Auto Kill Coconut Crab',true,true),'Cache initial binding is verified')
+        for _=1,100 do check(cached('Auto Kill Coconut Crab',true,true),'Cached checks read real config and UI')end
+        check(reads==1,'One hundred stable checks do not repeat garbage-collector discovery')
+        anchor={};check(cached('Auto Kill Coconut Crab',true,true)and reads==2,'New Atlas anchor rediscovers the switch')
+        button.checked=false;check(not cached('Auto Kill Coconut Crab',true,true),'Mismatched cached UI fails closed')
+        button.checked=config.killcrab
+    end
     local fireflySource=assert(source:match("(    function R.fireflies%(s%).-)\n    function R.goldEggReserve"))
     local makeFirefly=assert(loadstring("return function(H,env,state,player,game,pending,sparklesObjective,clock) local R={};local os={clock=clock,time=function()return 99 end};"
         ..fireflySource.." return R.fireflies,state end"))()

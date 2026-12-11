@@ -39,6 +39,21 @@ return function(H)
             for _,x in pairs(v)do walk(x,depth+1)end
         end
         walk(s.IncomingAmulets,0)
+        -- Some native reward/reconnection popups have no IncomingAmulets entry.
+        -- Match the exact captured package against the live title/description.
+        if H.Popup and H.values then
+            local screen=player.PlayerGui:FindFirstChild("ScreenGui")
+            local frame=screen and screen:FindFirstChild("RewardsPopUp")
+            if frame and frame.Visible then
+                local ok,values=pcall(H.values,Rewards.Show)
+                local package=ok and H.Popup.read(frame,values,Amulets.ModsDescription,Amulets.GetGroup)
+                if package then
+                    local k=fingerprint(package)
+                    if not seen[k]then walk(package,0)end
+                    for _,offer in ipairs(out)do if offer.key==k then offer.popup=true end end
+                end
+            end
+        end
         return out
     end
     local function hasOffer(s,k)for _,o in ipairs(offers(s))do if o.key==k then return true end end;return false end
@@ -50,7 +65,7 @@ return function(H)
         report.LastBackgroundAction={Kind=receipt.Kind,Item=receipt.Item,Quest=receipt.Quest,At=os.time()}
         H.jellyBatchSpent(s.Eggs.RoyalJelly or 0)
     end
-    local function event(remote,args,receipt,proof)
+    local function event(remote,args,receipt,proof,onSent)
         H.checkStop();assert(not pending(),"Unresolved request before background action")
         assert(report.Actions<H.Config.MaxActions,"Action limit reached")
         receipt.Owner=player.UserId;receipt.Job=game.JobId;receipt.Started=os.clock();receipt.Name=remote.Name
@@ -58,6 +73,7 @@ return function(H)
         local ok,err=pcall(function()remote:FireServer(table.unpack(args))end)
         if env.FullHivePending==receipt then env.FullHivePending=nil end
         assert(ok,"Background request uncertain; no retry: "..tostring(err))
+        if onSent then onSent()end
         local untilTime=os.clock()+12
         repeat
             task.wait(0.25);local fresh=H.refresh()
@@ -92,12 +108,22 @@ return function(H)
         local nowTake=A.choose(o.group,(fresh.Amulets or{})[o.group],o.package)
         if nowTake~=take then return false end
         local desc=Amulets.ModsDescription(o.package)
+        local function closeThisOffer()
+            local screen=player.PlayerGui:FindFirstChild("ScreenGui")
+            local frame=screen and screen:FindFirstChild("RewardsPopUp")
+            local body=frame and frame:FindFirstChild("AmuletFrame")
+            local title=body and body:FindFirstChild("Title")
+            local text=body and body:FindFirstChild("InfoNew")
+            if frame and frame.Visible and body and body.Visible and title and text
+                and title.Text==o.package.Type and text.Text==desc then pcall(Rewards.Close)end
+        end
         local remote=take and H.Events.ClientAcceptAmulet or H.Events.ClientRejectAmulet
         local expected=take and o.key or fingerprint(old)
         event(remote,take and{o.group,o.package.Type,desc}or{o.group,o.package.Type},
             {Kind=take and"replace-amulet"or"keep-amulet",Item=o.package.Type,Offer=clone(o.package),Before=clone(old)},
-            function(after)return not hasOffer(after,o.key)and fingerprint((after.Amulets or{})[o.group])==expected end)
-        pcall(Rewards.Close)
+            function(after)return not hasOffer(after,o.key)and fingerprint((after.Amulets or{})[o.group])==expected end,
+            o.popup and closeThisOffer or nil)
+        closeThisOffer()
         state.Amulet=o.group..": "..(take and"replaced"or"kept current")
         return true
     end

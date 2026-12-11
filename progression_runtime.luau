@@ -313,6 +313,7 @@ return function(H)
         local d,f,c=read(s)
         if H.collectDiamond and H.collectDiamond(s,d.gear)then return true end
         if H.collectTreasures and H.collectTreasures(s)then return true end
+        if d.action.kind=="wait"and H.collectCoconut and H.collectCoconut(s,d,f,c)then return true end
         if d.action.kind=="wait" and (d.saveCraftingJelly or
             type(d.action.reason)=="string" and d.action.reason:match("^saving%-")) and f.occupied and f.capacity
             and f.occupied<f.capacity and R.grow(s,f.capacity) then return true end

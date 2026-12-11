@@ -15,6 +15,20 @@ return function(runtime,M)
     local passed=0
     local function check(v,m)assert(v,m);passed+=1 end
     do
+        local source=assert(runtime:match("(local function discoveryOwnedJelly%(s%).-)\nlocal function jellyBatchReady"))
+        local make=assert(loadstring("return function(H)local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return H.hive end;local Report=H.report;local MythicDiscovery=H.M;local function scan()return {}end;local Types={};local Config={Layout50=true};"..source.." return discoveryOwnedJelly end"))()
+        local funded=true
+        local H={lease={StarTreatFunded=true,Owner=1,Job='job',Hive='hive',Phase='acquire'},hive={Name='hive'},
+            report={Progression={DiscoveryPreparation=true,ReservedItems={RoyalJelly=10}}},M={fundedSSA=function()return funded end}}
+        local ready=make(H)
+        check(ready({Eggs={RoyalJelly=90}}),"Funded SSA can use90ownedjelly below normal10k batch without seeding admission")
+        check(not ready({Eggs={RoyalJelly=10}}),"Crafting jelly reservation is held")
+        funded=false;check(not ready({Eggs={RoyalJelly=90}}),"Lost funding revokes acquisition exception")
+        H.lease.Phase='restore';check(ready({Eggs={RoyalJelly=90}}),"Mandatory original-blue restoration may finish with owned jelly after40")
+        H.lease.Job='foreign';check(not ready({Eggs={RoyalJelly=90}}),"Foreign lease cannot gain admission")
+        H.lease.Job='job';H.lease.StarTreatFunded=false;check(not ready({Eggs={RoyalJelly=90}}),"Ordinary discovery batches remain unchanged")
+    end
+    do
         local part=assert(runtime:match("(local function supremeStarFundingStopped%(s%).-)\nlocal function discoverySnapshot"))
         local make=assert(loadstring("return function(env,player,AmuletPolicy,workspace,Reqs,loadModule) "..part.." return supremeStarFundingStopped end"))()
         local requirements={};local present=true;local env={};local ready=false;local fail=false

@@ -56,6 +56,8 @@ try {
     $code+='do local t=compile('+(Literal 'tests/test_atlas_progression_control.luau')+')();local r=t('+(Literal 'atlas_progression_control.luau')+',runtime);total+=r.passed;print("tests/test_atlas_progression_control.luau",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_shy_slot_boundary.luau')+')();local r=t(P,QuestAssist,Progression,T,runtime,'+(Literal 'background_runtime.luau')+');total+=r.passed;print("tests/test_shy_slot_boundary.luau",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_blue_layout50.luau')+')();local r=t(P,T,runtime,Progression,compile('+(Literal 'mythic_discovery.luau')+')(),QuestAssist,'+(Literal 'background_runtime.luau')+');total+=r.passed;print("tests/test_blue_layout50.luau",r.passed)end'+"`n"
+    $code+='do local t=compile('+(Literal 'tests/test_coconut_supply.luau')+')();local r=t(compile('+(Literal 'coconut_supply.luau')+')(),runtime);total+=r.passed;print("coconutSupply",r.passed)end'+"`n"
+    $code+='do local t=compile('+(Literal 'tests/test_amulet_popup.luau')+')();local r=t(compile('+(Literal 'amulet_popup.luau')+')(),compile('+(Literal 'amulet_policy.luau')+')(),'+(Literal 'background_runtime.luau')+');total+=r.passed;print("amuletPopup",r.passed)end'+"`n"
     $code+='print("OFFLINE PASS",total)'+"`n"
     [IO.File]::WriteAllText($taskScript,$code,[Text.UTF8Encoding]::new($false))
     & $LuauPath $taskScript

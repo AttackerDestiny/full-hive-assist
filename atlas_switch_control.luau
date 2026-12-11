@@ -1,8 +1,33 @@
 -- Atlas AddSwitch.Set updates its UI, config and saved setting together.
 -- Read the setter's live binding; never write its captured configuration.
 return function(H)
+    local cached
+    local function alive(binding,name)
+        return binding and H.isButton(binding.button,name)
+            and type(rawget(binding.cell,"killcrab"))=="boolean"
+            and H.checked(binding.button)==rawget(binding.cell,"killcrab")
+            and(not H.anchor or H.anchor()==binding.anchor)
+    end
     return function(name,desired,apply)
         if name~="Auto Kill Coconut Crab" or type(desired)~="boolean" then return false,"Unsupported Atlas switch" end
+        if cached then
+            local valid,yes=pcall(alive,cached,name)
+            if valid and yes then
+                if H.cacheHit then H.cacheHit()end
+                local enabled=rawget(cached.cell,"killcrab")
+                if apply and enabled~=desired then
+                    local changed=pcall(cached.found.Set,desired)
+                    if not changed then cached=nil;return false,"Atlas switch setter failed"end
+                    local deadline=H.clock()+3
+                    while alive(cached,name)and rawget(cached.cell,"killcrab")~=desired and H.clock()<deadline do H.wait(0.05)end
+                end
+                if cached and alive(cached,name)then
+                    enabled=rawget(cached.cell,"killcrab")
+                    return enabled==desired,enabled~=desired and "Atlas switch not confirmed"or nil,enabled
+                end
+            end
+            cached=nil
+        end
         local ok,tables=pcall(H.tables)
         if not ok or type(tables)~="table" then return false,"Atlas switch APIs unavailable" end
         local found
@@ -62,7 +87,10 @@ return function(H)
             while state()~=desired and H.clock()<deadline do H.wait(0.05) end
             enabled=state()
         end
-        if enabled==desired then return true,nil,enabled end
+        if enabled==desired then
+            if H.anchor then cached={found=found,cell=cell,button=button,anchor=H.anchor()}end
+            return true,nil,enabled
+        end
         return false,"Atlas switch not confirmed",enabled
     end
 end

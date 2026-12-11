@@ -426,7 +426,7 @@ end
 function P.refill(slots)
     if slots >= 50 then return 500000, 100000 end
     if slots >= 48 then return 40000, 10000 end
-    if slots >= 47 then return 200000, 100000 end
+    if slots >= 47 then return 40000, 10000 end
     if slots >= 46 then return 10000, 10000 end
     if slots >= 45 then return 10000, 10000 end
     if slots >= 44 then return 4000, 1000 end
