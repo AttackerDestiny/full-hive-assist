@@ -785,6 +785,16 @@ return function(P,workerSource,BlenderReceipt)
         check(r.queueMaterialsReady and r.discoveryPreparation,"All actual combined materials unlock the feeding gate")
         f.ownedGear.Material1=true;r=P.plan(f,c)
         check(r.queueMaterialRequirements.Oil==3,"Queue totals refresh after gear ownership changes")
+        for _,vial in ipairs({"ComfortingVial","InvigoratingVial","MotivatingVial","RefreshingVial","SatisfyingVial"})do
+            c.gear.Material2.items[vial]=2;f.inventory[vial]=1
+            r=P.plan(f,c)
+            check(r.queueMaterialsReady,"Missing nectar vial does not block Mythic discovery: "..vial)
+            check(r.queueMaterialMissing[vial]==1 and r.queueMaterialRequirements[vial]==2,"Actual vial requirement remains visible")
+            check(r.action.kind~="buy-gear","Missing vial still prevents gear purchase")
+            f.inventory.Oil=2;r=P.plan(f,c)
+            check(not r.queueMaterialsReady,"Non-vial shortage still blocks discovery alongside vial")
+            f.inventory.Oil=5;c.gear.Material2.items[vial]=nil;f.inventory[vial]=nil
+        end
         P.stages=stages
     end
     do

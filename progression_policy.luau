@@ -1091,7 +1091,16 @@ local function queuePlan(facts,catalog,primary)
         result.allMaterialDeferred=#queues.B>0 and materialCandidate==nil
         result.discoveryPreparation=facts.discoveryPreparation==true
         result.queueMaterialRequirements=requirements
-        result.queueMaterialsReady=aggregate~=nil and not next(aggregate.missingItems) and #aggregate.crafts==0 and not next(aggregate.queuedItems)
+        -- Nectar vials do not consume the fruit reserved for Mythic discovery.
+        -- Keep their actual gear requirements/reservations in the aggregate.
+        local vials={ComfortingVial=true,InvigoratingVial=true,MotivatingVial=true,RefreshingVial=true,SatisfyingVial=true}
+        local discoveryReady=aggregate~=nil
+        if aggregate then
+            for item in pairs(aggregate.missingItems)do if not vials[item]then discoveryReady=false end end
+            for item in pairs(aggregate.queuedItems)do if not vials[item]then discoveryReady=false end end
+            for _,craft in ipairs(aggregate.crafts)do if not vials[craft.item]then discoveryReady=false end end
+        end
+        result.queueMaterialsReady=discoveryReady
         result.queueMaterialMissing=aggregate and aggregate.missingItems
         result.farmMissing=copy(material and material.missingItems or {})
         local coconut=(facts.inventory or{}).Coconut
