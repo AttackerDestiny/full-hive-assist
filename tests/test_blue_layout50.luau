@@ -34,6 +34,23 @@ return function(P,T,runtime,G,M,Q,background)
         x.eggs.Star=1;x.legendaryRoute='eggs';check(not P.plan(c,T,x).lateCleanup,'Held Star Egg preparation is not bypassed')
         x.eggs.Star=0;x.legendaryRoute='waiting';x.starUsed=1;check(not P.plan(c,T,x).lateCleanup,'Unverified second use does not enable cleanup')
     end
+    do
+        local c={};add(c,"Baby",3,true);add(c,"Music",4,true);add(c,"Shy",2,true)
+        for _,n in ipairs(P.layoutSingles)do add(c,n,1,true)end
+        add(c,"Diamond",1,true)
+        for _,n in ipairs(P.layoutEvents)do add(c,n,1,true)end
+        add(c,"Tadpole",1,true);add(c,"Tadpole",1,false);add(c,"Buoyant",2,false)
+        while #c<44 do add(c,"Frosty",1,true)end
+        local x=ctx(44);x.blueQuotaActive=false
+        local p=P.planLayout50(c,T,x)
+        check(p.reason=="post-star-shy-quota"and p.target.bee.Type=="Frosty","Missing Shy can release a random retained collector")
+        check(not p.keep[P.key(p.target)]and not p.capacityStatus.Conflict,"Released collector fits missing Shy in existing44 cells")
+        local task=P.startRollTask(p.target,c,p);x.activeRollTask=task
+        for _=1,10 do local q=P.planLayout50(c,T,x);check(P.key(q.target)==P.key(task),"Quota lease does not randomly change cell on refresh")end
+        p.target.bee={Type="Shy",Traits={}};task.Rolled=true
+        local q=P.planLayout50(c,T,x)
+        check(q.keep[P.key(p.target)]and P.rollTaskDone(task,p.target,c,T,q),"Third normal Shy satisfies below45 quota and stops its task")
+    end
     for _,bear in ipairs({false,true})do
         local c=fixture(bear);local p=P.plan(c,T,ctx())
         check(#c==50 and p.layout50 and p.complete,"Exact50 composition completes with/without Bear")

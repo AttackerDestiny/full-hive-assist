@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.239"
+local SCRIPT_VERSION = "1.8.240"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2331,6 +2331,10 @@ local function mythicDiscoveryStep(s,p)
     end
     if action.kind=="complete" then return false end
     if action.kind=="acquire" then
+        if not discoveryLease and p.target and not Policy.gifted(p.target)
+            and p.target.bee.Type~="Tadpole"and p.target.bee.Type~="Buoyant"then
+            return false -- Finish existing ordinary cleanup before borrowing a second cell.
+        end
         if not discoveryLease and supremeStarFundingStopped(s)then
             Report.MythicDiscovery={Action="wait",Reason="SSA available; retaining the blue hive target"}
             return false
