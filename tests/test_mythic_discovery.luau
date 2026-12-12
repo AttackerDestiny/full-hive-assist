@@ -30,9 +30,16 @@ return function(M)
         local item=M.fruit[name];s.Eggs[item]=4000
         local a=M.plan(s,h,types,d)
         check(a.kind=="feed" and a.name==name and a.item==item and a.amount==2000,"Correct2000 favorite fruit for "..name)
-        s.Eggs[item]=37;check(M.plan(s,h,types,d).amount==37,"Final fruit remainder is fed before Star Treat fallback");s.Eggs[item]=4000
+        for _,count in ipairs({1,37,1999})do
+            s.Eggs[item]=count;check(M.plan(s,h,types,d).kind=="wait","Sub-2000 fruit stock waits for "..name)
+        end
+        s.Eggs[item]=2000;a=M.plan(s,h,types,d)
+        check(a.kind=="feed"and a.amount==2000,"Exactly 2000 fruit qualifies for "..name)
+        s.Eggs[item]=4000
         local reserve={discoveryPreparation=true,queueMaterialsReady=true,reservedItems={[item]=2500}}
-        check(M.plan(s,h,types,reserve).amount==1500,"Only the unreserved remainder may be consumed")
+        check(M.plan(s,h,types,reserve).kind=="wait","Crafting reservations can reduce stock below 2000")
+        s.Eggs[item]=4500;a=M.plan(s,h,types,reserve)
+        check(a.kind=="feed"and a.amount==2000,"Exactly 2000 unreserved fruit qualifies")
         s.Eggs[item]=0;s.Eggs.StarTreat=1
         a=M.plan(s,h,types,d)
         check(a.kind=="feed" and a.item=="StarTreat" and a.amount==1,"Owned Star Treat fallback for "..name)

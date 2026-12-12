@@ -98,7 +98,8 @@ function M.plan(stats,cells,types,decision)
             end
             local item=M.fruit[name]
             local available=math.max(0,(stats.Eggs[item] or 0)-((decision.reservedItems or {})[item] or 0))
-            if available>0 then return {kind="feed",name=name,item=item,amount=math.min(2000,available),x=c.x,y=c.y} end
+            if available>=2000 then return {kind="feed",name=name,item=item,amount=2000,x=c.x,y=c.y} end
+            if available>0 then return {kind="wait",reason="Waiting for 2000 unreserved "..item,name=name}end
             if not M.eventsGifted(cells,types,decision.layoutEvents) then return {kind="wait",reason="Event bees need Star Treats first",name=name} end
             if (stats.Eggs.StarTreat or 0)>0 then return {kind="feed",name=name,item="StarTreat",amount=1,x=c.x,y=c.y} end
             return {kind="fund-star-treat",name=name}
