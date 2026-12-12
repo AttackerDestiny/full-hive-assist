@@ -51,6 +51,23 @@ return function(P,T,runtime,G,M,Q,background)
         local q=P.planLayout50(c,T,x)
         check(q.keep[P.key(p.target)]and P.rollTaskDone(task,p.target,c,T,q),"Third normal Shy satisfies below45 quota and stops its task")
     end
+    do
+        for _,slots in ipairs({44,45})do
+            local c=fixture(false);while #c>slots do table.remove(c)end
+            local x=ctx(slots);x.postStarReady=true;x.blueQuotaActive=false;x.rebuildPriority=false;x.legendaryRoute="six"
+            c[#c].bee={Type="Lion",Traits={"Gifted"}};c[#c-1].bee={Type="Demon",Traits={"Gifted"}}
+            local p=P.plan(c,T,x)
+            check(p.stage=="blue"and p.layout50,"Verified post-Star44/45 does not regress to Late after rebuild priority ends")
+            for _,name in ipairs({"Lion","Demon"})do
+                local cell=coordinate(c,name)
+                check(p.keep[P.key(cell)]and p.protected[P.key(cell)],"Rebuild protects one existing gifted "..name)
+                check(not P.rollTaskSafe(P.startRollTask(cell,c,p),cell,c,T,p),"Final guard preserves gifted "..name)
+            end
+            for _,n in ipairs(p.needs)do check(n.name~="Lion"and n.name~="Demon","Post-Star planner does not re-hunt released Legendary milestones")end
+            x.legendaryRoute="eggs";check(P.stage(x)=="late","Held-egg route still precedes post-Star context")
+            x.legendaryRoute="six";x.postStarReady=false;check(P.stage(x)==(slots==44 and "late"or "late"),"Unverified post-Star state keeps existing route")
+        end
+    end
     for _,bear in ipairs({false,true})do
         local c=fixture(bear);local p=P.plan(c,T,ctx())
         check(#c==50 and p.layout50 and p.complete,"Exact50 composition completes with/without Bear")

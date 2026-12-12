@@ -413,6 +413,7 @@ function P.legendaryRoute(history,owned)
 end
 function P.stage(ctx)
     if ctx.slots>=44 and ctx.legendaryRoute=="eggs"then return "late"end
+    if ctx.layout50 and ctx.postStarReady and ctx.slots>=44 then return ctx.slots>=50 and "final"or "blue"end
     if ctx.rebuildPriority and ctx.starUsed>=2 then return ctx.slots>=50 and "final"or "blue"end
     if ctx.slots >= 50 and ctx.starUsed >= 2 then return "final" end
     if ctx.slots >= 46 and ctx.starUsed >= 2 then return "blue" end
@@ -558,6 +559,9 @@ function P.planLayout50(cells,types,ctx)
     end
     for _,name in ipairs(P.layoutEvents)do goal(name,1,false)end
     if bear then goal("Bear",1,false)end
+    if not huntBlue then
+        reserve("Lion",1,true);reserve("Demon",1,true)
+    end
     goal("Tadpole",10,false,huntBlue);goal("Buoyant",15,false,huntBlue)
     if not huntBlue then
         -- Original post-egg rebuild: gifted flexible fillers finish their cells.
