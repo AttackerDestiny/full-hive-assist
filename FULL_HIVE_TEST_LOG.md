@@ -2218,3 +2218,4 @@ Live SpiderArceusX/job a349c900-5982-44cd-bfd8-7fda06ccfc43 had4giftedBaby,1gift
 ## December12 / v1.8.237 — full fruit batches for gifted Mythics
 - Positive fruit stock below2000unreserved now waits; >=2000 requests exactly2000. Six-species tests cover1/37/1999/2000,2500reserved from4000blocking and4500allowing2000. Zero-fruit and fundedSSA StarTreat paths unchanged. Runtime already refreshes/replans after travel and requires exact item/coordinate/amount agreement before feeding.
 - OFFLINE10627;42markers/main+embeddedcompile. Native237 sentonce to all5current non02sessions via exact account/job guarded wrappers; runtime verification follows. No forced live fruit feed claimed from fixtures.
+-237 live uggydk runtime/report verified Started1797067743 Version1.8.237 Runningtrue Uncertainfalse. Other accepted session verification unavailable/timedout; no accepted execution replayed. No natural2000fruit/gifted outcome forced or claimed.
