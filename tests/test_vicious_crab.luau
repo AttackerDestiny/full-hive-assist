@@ -121,6 +121,21 @@ return function(Q,createSwitch,source)
         check(not fireflies({})and enabled and calls==0 and stale.FullHiveFirefliesAssistOwner==nil,
             "An old-job ownership marker never changes the current server switch")
     end
+    do
+        local old={Type="Vicious",Lvl=10,Bond=894977,Birth=123,Traits={"Gifted"}}
+        local r={Owner=7,Job="job",Name="ConstructHiveCellFromEgg",Item="Treat",X=2,Y=9,Amount=258752,
+            FeedBefore={Kind="vicious-feed",X=2,Y=9,Amount=258752,Treats=789835,Cells={{x=2,y=9,bee=old}}}}
+        local s={Eggs={Treat=531087},Honeycomb={x2={y9={Type="Vicious",Lvl=12,Bond=4000001,Birth=123,Traits={"Gifted"}}}}}
+        check(Q.viciousFeedProven(r,s,7,"job"),"Level12 proof tolerates four concurrently awarded Treats")
+        s.Eggs.Treat=531082;check(not Q.viciousFeedProven(r,s,7,"job"),"Extra Treat debit blocks receipt repair")
+        s.Eggs.Treat=531087;s.Honeycomb.x2.y9.Lvl=11
+        check(not Q.viciousFeedProven(r,s,7,"job"),"Underlevel cannot prove feed")
+        s.Honeycomb.x2.y9.Lvl=12;s.Honeycomb.x2.y9.Birth=124
+        check(not Q.viciousFeedProven(r,s,7,"job"),"Replacement Vicious cannot prove feed")
+        s.Honeycomb.x2.y9.Birth=123
+        check(not Q.viciousFeedProven(r,s,7,"other"),"Foreign session cannot reconcile")
+        s.Honeycomb.x2.y9.Traits={};check(not Q.viciousFeedProven(r,s,7,"job"),"Trait loss blocks proof")
+    end
     -- Exercise the actual background worker with copied state and fake remotes.
     local segment=assert(source:match("(    local function treatMultiplier%(s%).-)\n    function R.level"))
     local make=assert(loadstring("return function(H,Q,BeeStats,questFacts,pending,clone,key,finish) local R={};local env=H.env;local report=H.Report;local state={};"..segment.." return R end"))()

@@ -114,6 +114,32 @@ function P.motherComplete(completed,quests)
     if type(completed)~="table" then return false end
     return table.find(completed,"The Family Final")~=nil
 end
+function P.viciousFeedProven(r,s,owner,job)
+    local b=type(r)=="table"and r.FeedBefore
+    if type(b)~="table"or b.Kind~="vicious-feed"or r.Owner~=owner or r.Job~=job
+        or r.Name~="ConstructHiveCellFromEgg"or r.Item~="Treat"or r.X~=b.X or r.Y~=b.Y
+        or r.Amount~=b.Amount or type(b.Amount)~="number"or b.Amount<=0 or b.Amount%1~=0
+        or type(b.Treats)~="number"or b.Treats<b.Amount or type(b.Cells)~="table"
+        or type(s)~="table"or type(s.Eggs)~="table"or type(s.Eggs.Treat)~="number"
+        or s.Eggs.Treat<b.Treats-b.Amount or type(s.Honeycomb)~="table"then return false end
+    local found,count=0,0
+    for _,col in pairs(s.Honeycomb)do for _ in pairs(col)do count+=1 end end
+    if count~=#b.Cells then return false end
+    for _,c in ipairs(b.Cells)do
+        local old=c.bee
+        local now=(s.Honeycomb["x"..c.x]or{})["y"..c.y]
+        if not old or not now or not old.Birth or old.Birth~=now.Birth or old.Type~=now.Type then return false end
+        local a,t=old.Traits or{},now.Traits or{}
+        if #a~=#t then return false end
+        for _,trait in ipairs(a)do if not table.find(t,trait)then return false end end
+        if c.x==b.X and c.y==b.Y then
+            if old.Type~="Vicious"or type(old.Lvl)~="number"or old.Lvl>=12
+                or now.Lvl~=12 or type(old.Bond)~="number"or type(now.Bond)~="number"or now.Bond<=old.Bond then return false end
+            found+=1
+        end
+    end
+    return found==1
+end
 function P.viciousTarget(complete,cells,owned,threshold,multiplier)
     if complete~=true or type(owned)~="number" or owned<0 or owned%1~=0
         or type(threshold)~="number" or threshold~=threshold or threshold<=0 or threshold==math.huge

@@ -572,7 +572,7 @@ return function(H)
         report.Phase="background";report.Activity="Feeding Vicious Bee to level 12 in one feed"
         local remaining,ok=H.invokeFeed(before,current.x,current.y,"Treat",current.amount,false)
         local receipt=env.FullHiveUncertain;local fresh=H.refresh()
-        assert(ok and remaining==before.Treats-before.Amount and fresh.Eggs.Treat==remaining,
+        assert(ok and remaining==before.Treats-before.Amount and type(fresh.Eggs.Treat)=="number"and fresh.Eggs.Treat>=remaining,
             "Vicious feeding uncertain; receipt retained; no retry")
         for _,c in ipairs(before.Cells) do
             local b=(fresh.Honeycomb["x"..c.x] or {})["y"..c.y]

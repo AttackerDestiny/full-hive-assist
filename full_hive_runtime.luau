@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.238"
+local SCRIPT_VERSION = "1.8.239"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -184,6 +184,36 @@ if AmuletReconcile and env.FullHiveUncertain and env.FullHiveUncertain.Kind=="ke
             if frame and frame.Visible and body and body.Visible and title and text
                 and title.Text==offer.Type and text.Text==amulets.ModsDescription(offer)then frame.Visible=false end
         end})
+end
+-- Confirm an already dispatched Vicious feed without sending another mutation.
+do
+    local r=env.FullHiveUncertain
+    local function clean()
+        return not env.FullHiveRunning and not env.FullHivePending and not env.AutoHivePendingRequest
+            and not env.AutoHiveUncertain and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning
+    end
+    if clean()and r and r.FeedBefore and r.FeedBefore.Kind=="vicious-feed"
+        and r.Owner==settingsPlayer.UserId and r.Job==game.JobId then
+        local function read()
+            local pending={Name="RetrievePlayerStats",Kind="vicious-proof-read",Owner=r.Owner,Job=r.Job}
+            env.FullHivePending=pending
+            local ok,s=pcall(function()return game.ReplicatedStorage.Events.RetrievePlayerStats:InvokeServer()end)
+            if env.FullHivePending==pending then env.FullHivePending=nil end
+            assert(ok,s);return s
+        end
+        local ok,a,b=pcall(function()local a=read();task.wait(0.3);return a,read()end)
+        if ok and clean()and env.FullHiveUncertain==r
+            and QuestAssistPolicy.viciousFeedProven(r,a,r.Owner,r.Job)
+            and QuestAssistPolicy.viciousFeedProven(r,b,r.Owner,r.Job)then
+            env.FullHiveViciousReconciliations=env.FullHiveViciousReconciliations or{}
+            local id=tostring(r.Owner)..":"..r.Job..":"..tostring(r.Started)
+            if not env.FullHiveViciousReconciliations[id]then
+                env.FullHiveViciousReconciliations[id]={Original=r,At=os.time(),NoReplay=true,
+                    Outcome="same-vicious-level12-confirmed",FirstTreats=a.Eggs.Treat,SecondTreats=b.Eggs.Treat}
+                env.FullHiveUncertain=nil
+            end
+        end
+    end
 end
 local restartToken=FeatherRestart.prepare(env,os.clock,task.wait)
 assert(not env.AutoGiftedStarRunning, "Stop the other hive assist before starting Full Hive")
