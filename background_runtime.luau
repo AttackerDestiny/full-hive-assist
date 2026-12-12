@@ -501,8 +501,7 @@ return function(H)
     end
     local function viciousTarget(s)
         local quests=s.Quests
-        local complete=type(quests)=="table" and type(quests.Active)=="table"
-            and Q.motherComplete(quests.Completed,questFacts(s,nil,true))
+        local complete=type(quests)=="table" and Q.motherComplete(quests.Completed)
         return Q.viciousTarget(complete,H.scan(s),(s.Eggs or {}).Treat or 0,BeeStats.LvlToTotalBond(12),treatMultiplier(s))
     end
     function R.vicious(s)

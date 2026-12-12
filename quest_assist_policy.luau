@@ -111,8 +111,7 @@ function P.motherLevelTarget(quests,cells,levelBond,treatValue,treatMultiplier)
     if best then return objective,best end
 end
 function P.motherComplete(completed,quests)
-    if type(completed)~="table" or type(quests)~="table" then return false end
-    for _,q in ipairs(quests) do if q.npc=="Mother Bear" and q.active then return false end end
+    if type(completed)~="table" then return false end
     return table.find(completed,"The Family Final")~=nil
 end
 function P.viciousTarget(complete,cells,owned,threshold,multiplier)
