@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.243"
+local SCRIPT_VERSION = "1.8.244"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1127,7 +1127,7 @@ local function eventStarHoney(s)
     end
     if not target then return 0 end
     local tickets=math.max(0,(s.Eggs.Ticket or 0)-((pg.ReservedItems or{}).Ticket or 0))
-    if tickets>=1000 then return 0 end
+    if tickets<500 or tickets>=1000 then return 0 end
     local ok,quote=pcall(function()return Packages.GetCost(fixedShopPackage("Ticket",500,"TicketDispenser"),s)end)
     if not ok or not quote or quote.Category~="Honey"or type(quote.Amount)~="number"or quote.Amount<=0 or quote.Amount==math.huge then return 0 end
     Report.EventStarTreatFunding={Target=target,Tickets=tickets,Pack=500,Honey=quote.Amount}
@@ -2185,7 +2185,7 @@ local function eventAction(s,cells,p,mythicOnly)
             return buy("StarTreat",1,"TicketShop",nil,function(fresh) return (available(fresh) or 0)>=1000 end)~=false
         end
         local function fund(fresh,spendable)
-            if not spendable or spendable>=1000 then return false end
+            if not spendable or spendable<500 or spendable>=1000 then return false end
             if progression then
                 local d=progression.inspect(fresh)
                 if d.saveCraftingJelly or d.savingGearHoney or d.requiredTickets then return false end

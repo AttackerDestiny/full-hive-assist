@@ -104,8 +104,9 @@ return function(P,runtime)
         end,function()return cells end,held,{eventCurrency=function(s)return s.Eggs.Ticket end,allowsHive=function()return true end,allowsEventPurchase=function()return false end},
             nil,nil,nil,{Gummy={Rarity="Event"}},nil,{Progression={DiscoveryPreparation=true}},env)
         assert(worker(stats,cells,p)and n==1,"SSA task can buy Event Star Treat without retiring its roll coordinate")
-        env.FullHiveUncertain={};assert(not worker(stats,cells,p)and n==1,"Unresolved receipt blocks parallel Event funding")
+        stats.Eggs.Ticket=499;assert(not worker(stats,cells,p)and n==1,"Below500 cannot reach native ticket quote or buy during SSA")
+        stats.Eggs.Ticket=1000;env.FullHiveUncertain={};assert(not worker(stats,cells,p)and n==1,"Unresolved receipt blocks parallel Event funding")
         assert(held.x==2 and held.y==8 and held.Reason=="ssa-mythic-acquire","Parallel Event work preserves exact task")
     end
-    return {passed=27}
+    return {passed=28}
 end
