@@ -2253,3 +2253,4 @@ Live SpiderArceusX/job a349c900-5982-44cd-bfd8-7fda06ccfc43 had4giftedBaby,1gift
 ## December13 / v1.8.244 — minimum tickets for Event Star Treat honey funding
 - Apply500minimum to Eventhoneyreservation and native500Ticketpurchasepredicate,including freshaftertravel check. Existing unreservedTicket checkprotectsgeartickets. >=1000noTicketpack;ownedStarTreatgiftingunchanged. NochangeMythicStarTreatpath.
 - OFFLINE10734;42markers/compilerpass. Added0/1/499noreserve,500/999reserve,500heldminus1reservedblock,andactualEventAction499shortcircuitwithoutquote/purchase. Deployment/liveverificationfollows.
+-244 nativeacceptedonceQ1/Test03thenQ5/Uggy;Alanunavailablefordispatchinremainingdiscovery. Uggyimmediateold242readwith609Ticket;otherverificationtimeout/invalidclient,so244runtimeconfirmationpending.Noacceptedexecutionreplay.Noquotaliveactionforced.
