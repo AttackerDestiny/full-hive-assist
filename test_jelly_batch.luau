@@ -2,7 +2,7 @@
 return function(runtime,Policy,Types)
     local source=assert(runtime:match("(local function jellyBatchReady%(s%).-)\nlocal function find%(cells,cell%)"))
     local active=assert(runtime:match("(local function activeJellyBatch%(s%).-)\nlocal function context"))
-    local reserve=assert(runtime:match("(local function hiveHoneyReserve%(s%).-)\nlocal function activeJellyBatch"))
+    local reserve=assert(runtime:match("(local function hiveHoneyReserve%(s,excludeEvent%).-)\nlocal function activeJellyBatch"))
     local scan=assert(runtime:match("(local function scan%(s%).-)\nlocal function progressionToyPart"))
     local slotFunding=assert(runtime:match("(local function hiveSlotFundingNeeded%(s%).-)\nlocal function jellyBatchReady"))
     local refillSource=assert(runtime:match("(local function refill%(%)%s.-)\nlocal function eventAction"))

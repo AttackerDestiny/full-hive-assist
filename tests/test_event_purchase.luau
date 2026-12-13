@@ -1,6 +1,6 @@
 return function(P,runtime)
     local source=assert(runtime:match("(local function eventAction%(s,cells,p,mythicOnly%).-)\nlocal function giftedBasic"))
-    local make=assert(loadstring("return function(Policy,buy,scan,rollTask,progression,Packages,fixedShopPackage,hiveHoneyReserve,Types,spend)\n"
+    local make=assert(loadstring("return function(Policy,buy,scan,rollTask,progression,Packages,fixedShopPackage,hiveHoneyReserve,Types,spend,Report,env)\n"
         .."local Config={AutoPurchase=true};local EggTypes={Get=function() return {TicketCost=500} end};local function mode()if progression and progression.onMode then progression.onMode()end end\n"
         ..source.."\nreturn eventAction\nend"))()
     local cells={{x=1,y=1,bee={Type="Basic",Traits={}}}}
@@ -94,5 +94,18 @@ return function(P,runtime)
             {Photon={Rarity='Event'}},function()error('Blocked Star Treat must not travel/spend')end)
         assert(not blocked({Eggs={StarTreat=1}},events,readyPlan),'Reserved Royal Jelly priority rejects Star Treat before mode/travel')
     end
-    return {passed=24}
+    do
+        local held={x=2,y=8,Reason="ssa-mythic-acquire"}
+        local gummy={x=3,y=8,bee={Type="Gummy",Traits={}}}
+        local cells={gummy};for i,name in ipairs({"Tabby","Vicious","Festive","Puppy"})do cells[#cells+1]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end;local p={layout50=true,candidates={},keep={[P.key(gummy)]=true},protected={[P.key(gummy)]=true}}
+        local stats={Eggs={Ticket=1000}};local n=0;local env={}
+        local worker=make(P,function(item,amount,shop,_,validate)
+            assert(item=="StarTreat"and amount==1 and validate(stats));n+=1;return true
+        end,function()return cells end,held,{eventCurrency=function(s)return s.Eggs.Ticket end,allowsHive=function()return true end,allowsEventPurchase=function()return false end},
+            nil,nil,nil,{Gummy={Rarity="Event"}},nil,{Progression={DiscoveryPreparation=true}},env)
+        assert(worker(stats,cells,p)and n==1,"SSA task can buy Event Star Treat without retiring its roll coordinate")
+        env.FullHiveUncertain={};assert(not worker(stats,cells,p)and n==1,"Unresolved receipt blocks parallel Event funding")
+        assert(held.x==2 and held.y==8 and held.Reason=="ssa-mythic-acquire","Parallel Event work preserves exact task")
+    end
+    return {passed=27}
 end

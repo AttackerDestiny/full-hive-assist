@@ -35,18 +35,14 @@ return function(M,runtime)
     worker.update(true,{Pineapple=100})
     check(current=="Pineapple Patch","Pineapple mapping")
     worker.update(true,{Coconut=20})
-    check(current=="Coconut Field"and state.item=="Coconut","Coconut shortage selects Coconut Field")
-    check(M.choose({Coconut=1},function(route)return route.gate=="35 Bee Gate"end).field=="Coconut Field","Coconut route uses verified35 Bee Gate")
-    local coconut=worker.snapshot(true,{Coconut=20})
-    check(coconut.active and coconut.item=="Coconut"and coconut.remaining==20,"Coconut status reports confirmed field and deficit")
-    worker.update(true,{})
-    check(current=="Pine Tree Forest"and state.previous==nil,"Coconut completion returns to normal field")
-    locked["Coconut Field"]=true;before=changes
+    check(current=="Pine Tree Forest"and state.item==nil,"Coconut shortage returns from fruit job without selecting Coconut")
+    check(M.choose({Coconut=1},function()return true end)==nil,"Generic chooser never selects Coconut even when gate is open")
+    current="Coconut Field"
     worker.update(true,{Coconut=20})
-    check(current=="Pine Tree Forest"and changes==before,"Locked Coconut Field never gets selected")
-    locked["Coconut Field"]=nil
-    worker.update(true,{Coconut=1});worker.update(false,{Coconut=1})
-    check(current=="Pine Tree Forest","Disabling Coconut farming restores return field")
+    check(current=="Pine Tree Forest"and state.previous==nil,"Stale Coconut field recovers even without saved return state")
+    current="Coconut Field";state.field="Coconut Field";state.item="Coconut";state.previous=true
+    worker.update(true,{})
+    check(current=="Pine Tree Forest"and state.item==nil,"Legacy Coconut ownership migrates to normal return field")
     current="Bamboo Field"
     worker.update(true,{Pineapple=99})
     worker.update(true,{})

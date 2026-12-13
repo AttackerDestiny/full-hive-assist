@@ -48,7 +48,7 @@ M.routes={
 }
 function M.choose(missing,allowed)
     for _,route in ipairs(M.routes) do
-        if type(missing[route.item])=="number" and missing[route.item]>0 and allowed(route) then return route end
+        if route.item~="Coconut"and type(missing[route.item])=="number" and missing[route.item]>0 and allowed(route) then return route end
     end
 end
 function M.returnRoute(occupied)
@@ -77,6 +77,11 @@ function M.new(H)
             remaining=remaining,error=state.error}
     end
     function worker.update(enabled,missing)
+        if enabled and(state.item=="Coconut"or type(missing.Coconut)=="number"and missing.Coconut>0 and H.get()=="Coconut Field")then
+            state.previous=state.previous or true
+            restore()
+            if state.previous then return end -- Unconfirmed return field; retry without Coconut selection.
+        end
         if not enabled then restore();return end
         if state.field then
             local current=H.get()

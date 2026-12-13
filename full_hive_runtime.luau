@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.241"
+local SCRIPT_VERSION = "1.8.242"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1116,14 +1116,31 @@ local function postStarRebuild(s)
     local p=postStarRebuildPlan(s)
     return p~=nil and p.blueQuotaActive~=true and not p.honeyRebuildComplete and not p.complete and (p.target~=nil or p.growth.Empty>0 or p.capacityStatus.Capacity<50)
 end
-local function hiveHoneyReserve(s)
+local function eventStarHoney(s)
+    local pg=Report.Progression or{}
+    Report.EventStarTreatFunding=nil
+    if not Config.AutoPurchase or not pg.DiscoveryPreparation or not Types
+        or FeatherWindUI.giftedDiscoveryCount(s,Types)>=40 or (s.Eggs.StarTreat or 0)>0 then return 0 end
+    local target
+    for _,c in ipairs(scan(s))do
+        if (c.bee.Type=="Bear"or table.find(Policy.layoutEvents,c.bee.Type))and not Policy.gifted(c)then target=c.bee.Type;break end
+    end
+    if not target then return 0 end
+    local tickets=math.max(0,(s.Eggs.Ticket or 0)-((pg.ReservedItems or{}).Ticket or 0))
+    if tickets>=1000 then return 0 end
+    local ok,quote=pcall(function()return Packages.GetCost(fixedShopPackage("Ticket",500,"TicketDispenser"),s)end)
+    if not ok or not quote or quote.Category~="Honey"or type(quote.Amount)~="number"or quote.Amount<=0 or quote.Amount==math.huge then return 0 end
+    Report.EventStarTreatFunding={Target=target,Tickets=tickets,Pack=500,Honey=quote.Amount}
+    return quote.Amount
+end
+local function hiveHoneyReserve(s,excludeEvent)
     local reserve=Config.HoneyReserve
     if postStarRebuild(s)then return reserve end
     if progression then
         local decision=progression.inspect(s)
         reserve=math.max(reserve,decision.reserveHoney or 0)
     end
-    return reserve
+    return reserve+(not excludeEvent and eventStarHoney and eventStarHoney(s)or 0)
 end
 local function activeJellyBatch(s)
     local batch=env.FullHiveJellyBatch
@@ -2067,7 +2084,11 @@ local function eventAction(s,cells,p,mythicOnly)
             if info and info.Rarity=="Event" and c.bee.Type~="Cobalt"and (not p.layout50 or p.keep[Policy.key(c)])and not Policy.gifted(c) then normalEvent=c;break end
         end
     end
-    if canPlace and normalEvent and (s.Eggs.StarTreat or 0)>0
+    local eventCanWork=canPlace or not basicLock and Report and Report.Progression and Report.Progression.DiscoveryPreparation
+        and not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
+        and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning
+        and normalEvent and(not rollTask or Policy.key(normalEvent)~=Policy.key(rollTask))
+    if eventCanWork and normalEvent and (s.Eggs.StarTreat or 0)>0
         and(not progression or progression.allowsHive(s,"StarTreat"))then
         mode("off")
         if spend(normalEvent,"StarTreat",function(c,_,fresh) return Types[c.bee.Type].Rarity=="Event" and c.bee.Type~="Cobalt"and (not(fresh or{}).layout50 or (c.bee.Type=="Bear"or table.find(Policy.layoutEvents,c.bee.Type))and fresh.keep[Policy.key(c)])and not Policy.gifted(c) end)~=false then
@@ -2149,7 +2170,7 @@ local function eventAction(s,cells,p,mythicOnly)
         end
     end
     if normalEvent then
-        if not Config.AutoPurchase or not canPlace or (s.Eggs.StarTreat or 0)>0 then return false end
+        if not Config.AutoPurchase or not eventCanWork or (s.Eggs.StarTreat or 0)>0 then return false end
         local name=normalEvent.bee.Type
         local function available(fresh)
             if (fresh.Eggs.StarTreat or 0)>0 then return nil end
@@ -2173,7 +2194,7 @@ local function eventAction(s,cells,p,mythicOnly)
             local quote=Packages.GetCost(pkg,fresh)
             local req=Packages.PurchaseRequirements(pkg,fresh)
             local star=Config.AutoAmulets and AmuletPolicy and AmuletPolicy.starTarget(#(fresh.DiscGiftTypes or {}),(fresh.Amulets or {}).Star)
-            local honey=(fresh.Honey or 0)-hiveHoneyReserve(fresh)-(star and star.price or 0)
+            local honey=(fresh.Honey or 0)-hiveHoneyReserve(fresh,true)-(star and star.price or 0)
             return quote and quote.Category=="Honey" and type(quote.Amount)=="number" and quote.Amount>0
                 and honey>=quote.Amount and Packages.CanPurchase(pkg,fresh) and Packages.CanGive(pkg,fresh)
                 and (not req or Reqs.Check(fresh,req))

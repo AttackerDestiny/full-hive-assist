@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$LuauPath = $env:LUAU_PATH,
     [ValidateSet('test_full_hive_policy.luau','test_character_recovery.luau','test_collector_recovery.luau','test_jelly_batch.luau','test_star_jelly.luau','tests/test_star_preflight_offline.luau','tests/test_final_occupancy_offline.luau','tests/test_star_progress_offline.luau','tests/test_connected_review_offline.luau','tests/test_failsafe_only_recovery.luau','tests/test_final_baby_quota.luau','tests/test_auto_progression.luau','tests/test_progression_facts.luau','tests/test_progression_funds.luau','tests/test_progression_hatch_receipt.luau','tests/test_progression_blender_receipt.luau','tests/test_amulet_policy.luau','tests/test_quest_assist_policy.luau')]
     [string[]]$Suites = @('test_full_hive_policy.luau','test_character_recovery.luau','test_collector_recovery.luau','test_jelly_batch.luau','test_star_jelly.luau','tests/test_star_preflight_offline.luau','tests/test_final_occupancy_offline.luau','tests/test_star_progress_offline.luau','tests/test_connected_review_offline.luau','tests/test_failsafe_only_recovery.luau','tests/test_final_baby_quota.luau','tests/test_auto_progression.luau','tests/test_progression_facts.luau','tests/test_progression_funds.luau','tests/test_progression_hatch_receipt.luau','tests/test_progression_blender_receipt.luau','tests/test_amulet_policy.luau','tests/test_quest_assist_policy.luau')
@@ -43,6 +43,8 @@ try {
     if ($bundle -match 'local function loadFeatherWindUI\(staging\)') {
         $code+='do local test=compile('+(Literal 'tests/test_feather_wind_ui.luau')+')();local result=test('+(Literal 'feather_wind_ui.luau')+'); total+=result.passed;print("tests/test_feather_wind_ui.luau",result.passed) end'+"`n"
     }
+    $code+='do local result=compile('+(Literal 'tests/test_material_farm.luau')+')()(compile('+(Literal 'material_farm.luau')+')(),runtime);total+=result.passed;print("materialFarm",result.passed)end'+"`n"
+    $code+='do local result=compile('+(Literal 'tests/test_event_star_funding.luau')+')()(runtime,P);total+=result.passed;print("eventStarFunding",result.passed)end'+"`n"
     $code+='do local test=compile('+(Literal 'tests/test_event_purchase.luau')+')();local result=test(P,runtime); total+=result.passed;print("tests/test_event_purchase.luau",result.passed) end'+"`n"
     if ($bundle -match 'local MythicDiscovery =') {
         $code+='do local m=compile('+(Literal 'mythic_discovery.luau')+')();local t=compile('+(Literal 'tests/test_mythic_discovery.luau')+')();local r=t(m);total+=r.passed;print("tests/test_mythic_discovery.luau",r.passed)end'+"`n"
