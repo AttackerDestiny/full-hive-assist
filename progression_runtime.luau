@@ -133,7 +133,11 @@ return function(H)
             "Package can no longer be purchased")
         local reqs=H.Packages.PurchaseRequirements(package,s)
         assert(not reqs or H.Reqs.Check(s,reqs),"Purchase requirements changed")
-        local funded,why=H.Funds.check(a,decision,H.Packages.GetCost(package,s),s,H.Config.HoneyReserve)
+        local reserve=H.Config.HoneyReserve
+        if (a.kind=="buy-hive-slot"or a.kind=="buy-basic-egg")and H.honeyReserve then
+            reserve=math.max(reserve,H.honeyReserve(s))
+        end
+        local funded,why=H.Funds.check(a,decision,H.Packages.GetCost(package,s),s,reserve)
         if not funded then return false,why end
         local beforeAmount=package.Category=="Eggs" and (s.Eggs[package.Type] or 0) or nil
         local beforeSlots=s.UnlockedCells
@@ -346,6 +350,7 @@ return function(H)
                 return {action={kind="wait",reason="gear-ready"}},f,c
             end
             local reserve=rebuild and H.Config.HoneyReserve or math.max(H.Config.HoneyReserve,current.reserveHoney or 0)
+            if H.honeyReserve then reserve=math.max(reserve,H.honeyReserve(fresh))end
             local d={action=P.growth(f,c,target,reserve,rebuild and {}or current.reservedItems)}
             return d,f,c
         end

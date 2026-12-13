@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.242"
+local SCRIPT_VERSION = "1.8.243"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1713,7 +1713,7 @@ local function initializeProgression()
         Policy=ProgressionPolicy,Funds=ProgressionFunds,HatchReceipt=ProgressionHatchReceipt,
         BlenderReceipt=ProgressionBlenderReceipt,
         env=env,Report=Report,Config=Config,Events=Events,
-        Packages=Packages,Recipes=Recipes,Reqs=Reqs,buildFacts=buildFacts,nectarSeconds=nectarSeconds,OsTime=OsTime,
+        Packages=Packages,Recipes=Recipes,Reqs=Reqs,buildFacts=buildFacts,honeyReserve=hiveHoneyReserve,nectarSeconds=nectarSeconds,OsTime=OsTime,
         checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
         invokeHatch=function(before,x,y,item)
             return invokeRequest(Events.ConstructHiveCellFromEgg,before,x,y,item,1,false)
