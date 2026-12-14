@@ -232,3 +232,5 @@
 - December13/v1.8.243: Optional hive-slot/BasicEgg growth uses fresh shared hiveHoneyReserve including EventStarTreat500Ticket reserve, both growth planning/replanning and final Funds.check before dispatch. Preserve gear/config reservations,do not doublecount Eventreserve,do not change buygear priority. Tickets may still be bought from their ownreservedfund through excludedEventfunding path. Existing no-pending/no-uncertain/identity/durablepurchaseproof remain.
 
 - December13/v1.8.244: Honey saving/native500Ticket topup for EventStarTreat requires500..999 available unreserved tickets. Below500 reserve0andnoEventTicketpurchase;>=1000buysStarTreatwithoutticketpack. Revalidate thresholdaftertravel. OwnedStarTreatgifting and Mythicfruit/Eventpriority rules unchanged. No change separateMythicStarTreatfunding path.
+
+- December14/v1.8.245: FloatingFeathericon supportsmouse/touchdrag,6pxthreshold,gui-safe-areaedgeclamp,ignoreotherfingers,andreleaseactivation suppression250ms. Ordinarytapretainsvisibilitytoggle. DisconnectownedUISlistenerswhenvisibilityGUIisremoved;no progression/pause/task/receiptchanges.

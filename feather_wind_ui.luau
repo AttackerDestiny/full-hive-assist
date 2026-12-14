@@ -202,7 +202,7 @@ function UI.describeJelly(goal)
     return text
 end
 
-function UI.visibility(overlay,onVisibility,button)
+function UI.visibility(overlay,onVisibility,button,canActivate)
     local shown=true
     local function setShown(value)
         shown=value
@@ -211,9 +211,48 @@ function UI.visibility(overlay,onVisibility,button)
         button:SetAttribute("FeatherVisible",value)
         button.BackgroundColor3=value and Color3.fromRGB(24,27,29) or Color3.fromRGB(35,42,54)
     end
-    button.Activated:Connect(function() setShown(not shown) end)
+    button.Activated:Connect(function()
+        if not canActivate or canActivate()then setShown(not shown)end
+    end)
     setShown(true)
     return setShown
+end
+
+function UI.dragToggle(button,gui,input,clock)
+    clock=clock or os.clock
+    local pointer,start,origin,dragged,ignoreUntil
+    local connections={}
+    local function bind(signal,callback)connections[#connections+1]=signal:Connect(callback)end
+    bind(button.InputBegan,function(event)
+        if pointer or(event.UserInputType~=Enum.UserInputType.Touch and event.UserInputType~=Enum.UserInputType.MouseButton1)then return end
+        pointer=event;start=event.Position;origin=button.Position;dragged=false;ignoreUntil=nil
+    end)
+    bind(input.InputChanged,function(event)
+        if not pointer then return end
+        if pointer.UserInputType==Enum.UserInputType.Touch then
+            if event~=pointer then return end
+        elseif event.UserInputType~=Enum.UserInputType.MouseMovement then return end
+        local dx,dy=event.Position.X-start.X,event.Position.Y-start.Y
+        if not dragged and dx*dx+dy*dy<36 then return end
+        dragged=true
+        local size,body=gui.AbsoluteSize,button.AbsoluteSize
+        local ax,ay=button.AnchorPoint.X,button.AnchorPoint.Y
+        local x=origin.X.Scale*size.X+origin.X.Offset+dx
+        local y=origin.Y.Scale*size.Y+origin.Y.Offset+dy
+        x=math.clamp(x,body.X*ax,math.max(body.X*ax,size.X-body.X*(1-ax)))
+        y=math.clamp(y,body.Y*ay,math.max(body.Y*ay,size.Y-body.Y*(1-ay)))
+        button.Position=UDim2.fromOffset(x,y)
+    end)
+    bind(input.InputEnded,function(event)
+        if not pointer or event~=pointer then return end
+        if dragged then ignoreUntil=clock()+0.25 end
+        pointer=nil;start=nil;origin=nil
+    end)
+    gui.Destroying:Connect(function()
+        for _,connection in ipairs(connections)do connection:Disconnect()end
+        pointer=nil
+    end)
+    return function()return not(pointer and dragged)and(not ignoreUntil or clock()>ignoreUntil)end
 end
 
 function UI.mountToggle(parent,overlay,onVisibility)
@@ -228,7 +267,8 @@ function UI.mountToggle(parent,overlay,onVisibility)
     make("ImageLabel","FeatherIcon",button,{
         AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(28,28),
         BackgroundTransparency=1,Image=FeatherTheme.featherIcon,ImageColor3=Color3.fromRGB(205,213,222)})
-    UI.visibility(overlay,onVisibility,button)
+    local canActivate=UI.dragToggle(button,gui,game:GetService("UserInputService"))
+    UI.visibility(overlay,onVisibility,button,canActivate)
     overlay.Destroying:Connect(function() gui:Destroy() end)
     return button
 end

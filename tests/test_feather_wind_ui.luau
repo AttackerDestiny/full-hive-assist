@@ -4,7 +4,7 @@ return function(adapter)
     local function check(ok,message) assert(ok,message); passed+=1 end
     local function signal()
         local event={}
-        function event:Connect(fn) self.callback=fn end
+        function event:Connect(fn) self.callback=fn;local c={};function c:Disconnect()self.disconnected=true end;self.connection=c;return c end
         function event:Fire(...) self.callback(...) end
         return event
     end
@@ -43,10 +43,10 @@ return function(adapter)
     function wind:SetParent(parent) self.parent=parent end
     local fail=false
     local lastStage
-    local make=assert(loadstring("return function(loadFeatherWindUI,Instance,UDim2,Vector2,Color3,workspace,setthreadidentity)\n"..adapter.."\nend"))()
+    local make=assert(loadstring("return function(loadFeatherWindUI,Instance,UDim2,Vector2,Color3,workspace,setthreadidentity,Enum)\n"..adapter.."\nend"))()
     local UI=make(function(stage) if fail then error("unavailable") end; lastStage=stage; return wind end,
         {new=instance},{fromOffset=function(...) return {...} end,fromScale=function(...) return {...} end},
-        {new=function(...) return {...} end},{fromRGB=function(...) return {...} end},{},function(identity)uiAccess=identity==8 end)
+        {new=function(...) return {...} end},{fromRGB=function(...) return {...} end},{},function(identity)uiAccess=identity==8 end,{UserInputType={Touch="Touch",MouseButton1="MouseButton1",MouseMovement="MouseMovement"}})
     local parent,overlay,button=instance(),instance(),instance()
     local types={Basic={ID=1},Cool={ID=2},Music={ID=3}}
     check(UI.giftedDiscoveryCount({DiscGiftTypes={1,"Basic",2,"Music"}},types)==3,"Discovery deduplicates names and IDs")
@@ -180,5 +180,30 @@ return function(adapter)
         {phase="breaking",reason="Breaking Coconut Field sprout",need={held={TropicalDrink=75},craftable=25}})
     check(coconutText:find("Atlas field: Pine Tree Forest",1,true)and coconutText:find("Coconut Field · 90 walk speed",1,true),"Coconut job displays its actual task separately from unchanged Atlas main field")
     check(coconutText:find("75 held + 25 craftable",1,true),"Displays exact Tropical Drink admission stock")
+    do
+        local now=0
+        local gui={AbsoluteSize={X=300,Y=200},Destroying=signal()}
+        local b={InputBegan=signal(),Position={X={Scale=0,Offset=150},Y={Scale=0,Offset=40}},AbsoluteSize={X=52,Y=52},AnchorPoint={X=0.5,Y=0}}
+        local input={InputChanged=signal(),InputEnded=signal()}
+        local canTap=UI.dragToggle(b,gui,input,function()return now end)
+        local touch={UserInputType="Touch",Position={X=150,Y=40}}
+        b.InputBegan:Fire(touch)
+        touch.Position={X=152,Y=41};input.InputChanged:Fire(touch)
+        check(canTap(),"Small finger jitter remains a tap")
+        input.InputChanged:Fire({UserInputType="Touch",Position={X=300,Y=200}})
+        check(canTap(),"Another finger cannot drag the icon")
+        touch.Position={X=999,Y=999};input.InputChanged:Fire(touch)
+        check(b.Position[1]==274 and b.Position[2]==148,"Touch drag clamps icon inside safe-area bounds")
+        check(not canTap(),"Dragging cannot activate visibility")
+        input.InputEnded:Fire(touch);check(not canTap(),"Release click after drag is suppressed")
+        now=1;check(canTap(),"Tap works again after drag ends")
+        b.Position={X={Scale=0,Offset=150},Y={Scale=0,Offset=40}}
+        local mouse={UserInputType="MouseButton1",Position={X=150,Y=40}}
+        b.InputBegan:Fire(mouse)
+        input.InputChanged:Fire({UserInputType="MouseMovement",Position={X=-999,Y=-999}})
+        check(b.Position[1]==26 and b.Position[2]==0,"Mouse drag clamps to top-left bounds")
+        gui.Destroying:Fire()
+        check(input.InputChanged.connection.disconnected and input.InputEnded.connection.disconnected and b.InputBegan.connection.disconnected,"Unload disconnects all drag listeners")
+    end
     return {passed=passed}
 end
