@@ -45,6 +45,7 @@ try {
     }
     $code+='do local r=compile('+(Literal 'tests/test_growth_event_reserve.luau')+')()('+(Literal 'progression_runtime.luau')+',compile('+(Literal 'progression_funds.luau')+')());total+=r.passed;print("growthEventReserve",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_physical_dispatch.luau')+')()(runtime);total+=r.passed;print("physicalDispatch",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_job_handoff.luau')+')()('+(Literal 'progression_runtime.luau')+',runtime);total+=r.passed;print("jobHandoff",r.passed)end'+"`n"
     $code+='do local result=compile('+(Literal 'tests/test_material_farm.luau')+')()(compile('+(Literal 'material_farm.luau')+')(),runtime);total+=result.passed;print("materialFarm",result.passed)end'+"`n"
     $code+='do local result=compile('+(Literal 'tests/test_event_star_funding.luau')+')()(runtime,P);total+=result.passed;print("eventStarFunding",result.passed)end'+"`n"
     $code+='do local test=compile('+(Literal 'tests/test_event_purchase.luau')+')();local result=test(P,runtime); total+=result.passed;print("tests/test_event_purchase.luau",result.passed) end'+"`n"

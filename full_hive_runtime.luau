@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.248"
+local SCRIPT_VERSION = "1.8.249"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1069,15 +1069,13 @@ local function release()
     local errors={}
     local hadLease=leased
     local stop=env.FullHiveStop; env.FullHiveStop=false
-    -- Resume Atlas first so a refill wait never leaves the farm paused while
-    -- settings cleanup is synchronizing.
-    leased=false
-    local ok,err=pcall(setAtlas,false)
-    if not ok then errors[#errors+1]=tostring(err) end
+    -- Finish owned settings cleanup before handing movement back to Atlas.
     if hadLease and previousSettings and not env.FullHivePending then
         local settingsOk,settingsErr=pcall(restoreSettingsDirect,previousSettings)
         if not settingsOk then errors[#errors+1]=tostring(settingsErr) end
     end
+    local ok,err=pcall(setAtlas,false)
+    if not ok then errors[#errors+1]=tostring(err) end
     env.FullHiveStop=stop
     leased=false
     if #errors>0 then Report.CleanupError=table.concat(errors,"; "); warn("[Full Hive] Cleanup: "..Report.CleanupError) end
@@ -2776,6 +2774,8 @@ local function run()
                 and "Crafting blocked; see Progression for recipe requirements"
                 or gear and gear.SavingGearHoney and ("Saving honey for "..gear.Gear)
                 or Report.SavingHiveSlotHoney and ("Saving honey for hive slot "..tostring(Report.SlotFundingTarget))
+                or Report.Background and type(Report.Background.Amulet)=="string"
+                    and Report.Background.Amulet:match("^Saving for ")and Report.Background.Amulet
                 or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and "Waiting for owned Royal Jelly to roll"
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
             s=refresh(); continue

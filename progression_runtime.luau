@@ -309,6 +309,20 @@ return function(H)
             local purchased,why=purchase(action,c,s,fresh)
             if purchased==false then H.release();return true,why end
         end
+        if (action.kind=="cancel-craft"or action.kind=="collect-craft")and not env.FullHivePending
+            and not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
+            and not env.FullHiveStop and not report.PauseRequested then
+            local after=H.refresh()
+            local nextDecision,_,nextCatalog=replan(after)
+            local nextAction=nextDecision.action
+            if nextAction and(nextAction.kind=="craft"or nextAction.kind=="collect-craft"or nextAction.kind=="speedup-blender")
+                and destination(nextAction,nextCatalog)==freshPart then
+                H.near(freshPart)
+                report.WorkLeaseHeld="Continuing Blender job"
+                return true
+            end
+        end
+        report.WorkLeaseHeld=nil
         H.release()
         return true
     end
