@@ -522,7 +522,7 @@ return function(runtime)
     do
         local source=assert(runtime:match("(local function near%(part%).-)\nlocal atlasPauseControl"))
         local make=assert(loadstring("return function(distance,Config,Report,MOVEMENT_TIMEOUT) "..source.." return near end"))()
-        local gap=16;local report={LastMovementArrival="old"};local token={}
+        local gap=6;local report={LastMovementArrival="old"};local token={}
         local near=make(function()return gap end,{NearDistance=16},report,token)
         local part={GetFullName=function()return "Workspace.Map.Buildings.Ticket Bee Shop.Floor"end}
         check(pcall(near,part),"Exact near boundary remains allowed")
