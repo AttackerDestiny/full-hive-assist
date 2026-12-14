@@ -2,13 +2,13 @@ return function(runtime,M)
     local source=assert(runtime:match("(local function mythicDiscoveryStep%(s,p%).-)\nlocal function starReady"))
     local factory=assert(loadstring("return function(H)\n"..
         "local Report,env,Config,Events,MythicDiscovery=H.Report,H.env,H.Config,{},H.M\n"..
-        "local rollTask,basicLock;local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return {Name='hive'}end;local function scan()return H.cells end;local function find(cells,k)for _,c in ipairs(cells)do if c.x==k.x and c.y==k.y then return c end end end;local Types={Spicy={ID=1}};local discoverySnapshot=H.snapshot;local acquire,move,near,release=H.acquire,H.move,H.near,H.release\n"..
+        "local rollTask,basicLock=H.rollTask;local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return {Name='hive'}end;local function scan()return H.cells end;local function find(cells,k)for _,c in ipairs(cells)do if c.x==k.x and c.y==k.y then return c end end end;local Types={Spicy={ID=1}};local discoverySnapshot=H.snapshot;local acquire,move,near,release=H.acquire,H.move,H.near,H.release\n"..
         "local refresh,invokeRequest=H.refresh,H.invoke;local mode=function(name)assert(name=='off')end\n"..
         "local function hiveFloor()return {}end;local function assertAtlasPaused()assert(H.leased)end\n"..
         "local buy,fixedShopPackage,Packages,Reqs,hiveHoneyReserve=H.buy,H.package,H.Packages,H.Reqs,H.reserve\n"..
         "local AmuletPolicy={starTarget=function()end};local progression={eventCurrency=function(s)return s.Eggs.Ticket or 0 end}\n"..
         "local supremeStarFundingStopped=H.ssaReady or function()return false end\n"..
-        "local Policy={blueQuotaReady=function()return H.blueReady==true end,gifted=function(c)return table.find(c.bee.Traits or{},'Gifted')~=nil end}\n"..
+        "local Policy={mythicRollMode=function()return 'mythic'end,blueQuotaReady=function()return H.blueReady==true end,gifted=function(c)return table.find(c.bee.Traits or{},'Gifted')~=nil end}\n"..
         "local function blueQuotaActive(s)return Policy.blueQuotaReady(s)end\n"..
         "local function ensureRollTask(p)H.task={x=p.target.x,y=p.target.y,DiscoveryMythic=p.discoveryMythic}end\n"..
         source.."\nreturn mythicDiscoveryStep\nend"))()
@@ -136,6 +136,13 @@ return function(runtime,M)
         elseif scenario=='pending'then check(not ok and lease.Phase=='acquire'and H.env.FullHiveUncertain~=nil,'Pending uncertainty blocks phase transition')
         elseif scenario=='ssa-gifted-unseen'then check(ok and did and lease.Phase=='acquire'and why:find('history'),'Unconfirmed gifted discovery cannot be discarded')
         else check(ok and lease.Phase=='acquire','Unknown discovery history fails closed')end
+    end
+    do
+        local lease={Owner=1,Job='job',Hive='hive',x=4,y=4,Original='Tadpole',Mythic='Spicy',Phase='acquire',Rolled=true}
+        local task={Owner=1,Job='job',Hive='hive',x=4,y=4,DiscoveryMythic='Spicy',Reason='ssa-mythic-acquire',Mode='mythic',Rolled=true}
+        local H={M=M,lease=lease,rollTask=task,ssaReady=function()return true end,env={FullHiveDiscoveryLease=lease},Report={RefillAmount=40000},cells={{x=4,y=4,bee={Type='Looker',Traits={}}}}}
+        check(factory(H)({DiscGiftTypes={}},{})==true and lease.Phase=='restore','Actual runtime with active idle task exits SSA restoration deadlock')
+        check(task.x==4 and task.y==4 and task.DiscoveryMythic=='Tadpole'and task.Mode=='mythic','Actual runtime preserves cell and assigns original species mode')
     end
     local schedule=assert(runtime:match('(        local discoveryDid,discoveryWhy.-)\n        if p.complete'))
     -- The production scheduling block contains continue; compile it in its loop.
