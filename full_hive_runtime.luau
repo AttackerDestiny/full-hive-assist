@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.250"
+local SCRIPT_VERSION = "1.8.251"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1061,6 +1061,23 @@ local function restoreSettingsDirect(desired)
     until os.clock()>deadline
     error("Roll settings cleanup did not synchronize",0)
 end
+local function finishSettingsCleanup(desired)
+    local ok,why=pcall(restoreSettingsDirect,desired)
+    if ok then return end
+    if why~=STATS_READ_TIMEOUT then error(why,0)end
+    local pending=env.FullHivePending
+    assert(pending and pending.Name=="RetrievePlayerStats","Settings cleanup read identity unavailable")
+    Report.SettingsCleanupWaiting=true
+    local deadline=os.clock()+60
+    while env.FullHivePending==pending and os.clock()<deadline do task.wait(0.25)end
+    Report.SettingsCleanupWaiting=nil
+    assert(not env.FullHivePending,"Settings cleanup stats read still pending; no overlapping retry")
+    assert(not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
+        and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,"Workflow changed during settings cleanup; receipts preserved")
+    Report.SettingsCleanupReadRecoveries=(Report.SettingsCleanupReadRecoveries or 0)+1
+    -- Idempotent settings confirmation only, after the original read completed.
+    restoreSettingsDirect(desired)
+end
 local function release()
     Report.RollLeaseHeld=false
     if cleanupMove then cleanupMove(); cleanupMove=nil end
@@ -1071,8 +1088,9 @@ local function release()
     local stop=env.FullHiveStop; env.FullHiveStop=false
     -- Finish owned settings cleanup before handing movement back to Atlas.
     if hadLease and previousSettings and not env.FullHivePending then
-        local settingsOk,settingsErr=pcall(restoreSettingsDirect,previousSettings)
-        if not settingsOk then errors[#errors+1]=tostring(settingsErr) end
+        local settingsOk,settingsErr=pcall(finishSettingsCleanup,previousSettings)
+        if not settingsOk then errors[#errors+1]=settingsErr==STATS_READ_TIMEOUT
+            and "Player stats read timed out during settings cleanup; pending read retained"or tostring(settingsErr)end
     end
     local ok,err=pcall(setAtlas,false)
     if not ok then errors[#errors+1]=tostring(err) end
