@@ -1182,6 +1182,22 @@ return function(P,workerSource,BlenderReceipt)
         check(r.gear=="Jar"and r.action.kind~="cancel-craft","Explicit combined-queue preparation keeps an order needed by its active aggregate goal")
         P.stages=stages
     end
+    do
+        local f=facts();f.inventory={TropicalDrink=148};f.craft={item="TropicalDrink",count=8,startTime=100,completedUnits=3,ready=false}
+        local c=catalog("Clippers",100,{TropicalDrink=150})
+        local r=P.plan(f,c)
+        check(r.action.kind=="cancel-craft"and r.reason=="blender-order-exceeds-tropical-deficit","New sprout drops resize an oversized eight-drink order")
+        f.craft.count=2;f.craft.completedUnits=0
+        check(P.plan(f,c).action.kind~="cancel-craft","Exact fresh deficit order is kept")
+        f.inventory.TropicalDrink=150;r=P.plan(f,c)
+        check(r.action.kind=="cancel-craft","Fully held Tropical Drink target cancels remaining unfinished output")
+        f.pending=true;check(P.plan(f,c).action.kind~="cancel-craft","Pending work blocks excess-order cancellation")
+        f.pending=false;f.craft.ready=true
+        check(P.plan(f,c).action.kind=="collect-craft","Finished order is collected normally")
+        f.craft=false;f.inventory={TropicalDrink=148,Coconut=20,Oil=4,Enzymes=4}
+        r=P.plan(f,c)
+        check(r.action.kind=="craft"and r.action.item=="TropicalDrink"and r.action.amount==2,"After verified cancel only the actual remaining two drinks are replanned")
+    end
     if workerSource and BlenderReceipt then
         local source=assert(workerSource:match("(    local function cancel%(a,c,s,facts%).-)\n    local function speedup"))
         local make=assert(loadstring("return function(H,env,report,finishReceipt) "..source.." return cancel end"))()

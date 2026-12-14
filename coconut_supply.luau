@@ -32,6 +32,7 @@ function M.evaluate(inventory,spec)
     local result={held=held,craftable=craftable,potential=held.TropicalDrink+craftable,
         tropicalMissing=math.max(0,neededTropical-held.TropicalDrink),
         coconutMissing=math.max(0,neededCoconut-held.Coconut)}
+    if spec.excessTropicalOrder==true then return result,"Yielding to resize excess Tropical Drink order at Blender"end
     if result.tropicalMissing==0 and result.coconutMissing==0 then return result,"Supplies complete"end
     if result.potential<100 then return result,"Waiting for 100 held or craftable Tropical Drinks"end
     -- Let the existing bounded Blender job free storage; never raise the500 cap.

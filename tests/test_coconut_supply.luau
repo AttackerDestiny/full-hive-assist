@@ -88,5 +88,7 @@ return function(M,runtime)
     w,c,e,r=fixture({multi=true})
     check(w.step()and c.plant==3 and c.farm==3,"Three consecutive sprouts run in one serialized lease until supplies complete")
     check(c.acquire==1 and c.release==1 and c.restore==1,"No repeated Atlas/movement handoff between sprouts")
+    local excess=table.clone(spec);excess.excessTropicalOrder=true;local resize,why=M.evaluate(stock,excess)
+    check(not resize.ready and why=="Yielding to resize excess Tropical Drink order at Blender","Sprout worker yields to physical Blender resizing")
     return {passed=passed}
 end

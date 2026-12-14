@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.247"
+local SCRIPT_VERSION = "1.8.248"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1648,6 +1648,8 @@ local function initializeProgression()
         return {eligible=queued and quote~=nil and ProgressionPolicy.gearPrerequisite(f,"Coconut Canister")==true
                 and type(f.capacity)=="number"and f.capacity>=46 and not f.ownedGear["Coconut Canister"],
             TropicalDrink=quote and quote.items and quote.items.TropicalDrink,
+            excessTropicalOrder=d.action and d.action.kind=="cancel-craft"and d.action.item=="TropicalDrink"
+                and d.reason=="blender-order-exceeds-tropical-deficit"or false,
             Coconut=quote and quote.items and quote.items.Coconut,recipe=c.recipes and c.recipes.TropicalDrink}
     end
     local function coconutAllowed(s)

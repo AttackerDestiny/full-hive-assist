@@ -827,7 +827,7 @@ function P.describe(result,facts,catalog)
     local action=result.action or {kind="wait",reason="unknown-action"}
     local phase=result.materialPhase and "materials" or action.kind=="buy-gear" and "gear-ready"
         or action.reason=="saving-gear-honey" and "saving-gear-honey" or action.kind
-    local labels={['buy-gear']='Buying gear',craft='Crafting materials',['collect-craft']='Collecting materials',['cancel-craft']='Cancelling unrelated Blender order',
+    local labels={['buy-gear']='Buying gear',craft='Crafting materials',['collect-craft']='Collecting materials',['cancel-craft']='Adjusting Blender order',
         ['purchase-pack']='Buying crafting supplies',['purchase-material']='Buying gear materials',
         ['speedup-blender']='Completing Blender order',['redeem-code']='Redeeming code',hive='Hive progression'}
     local reason=action.reason or result.reason
@@ -1174,15 +1174,21 @@ function P.plan(facts,catalog)
         and type(order.startTime)=="number"and order.startTime==order.startTime and math.abs(order.startTime)<math.huge
         and integer(order.completedUnits)and order.completedUnits<=order.count
         and not facts.pending and not facts.uncertain
-        and (result.action.kind=="wait"or result.action.kind=="speedup-blender")then
+        and (result.action.kind=="wait"or result.action.kind=="speedup-blender"
+            or order.item=="TropicalDrink"and result.action.kind=="buy-gear")then
         local gear=(catalog.gear or {})[result.gear]
         local requirements=result.discoveryPreparation and result.queueMaterialRequirements or gear and gear.items
         local related=P.materialRelevant(order.item,requirements,catalog)
+        local held=(facts.inventory or{}).TropicalDrink or 0
+        local tropicalExcess=order.item=="TropicalDrink"and type(requirements)=="table"
+            and integer(requirements.TropicalDrink)and integer(held)
+            and order.count>math.max(0,requirements.TropicalDrink-held)
         result.blenderRelevant=related
-        if related==false then
+        if related==false or tropicalExcess then
             result.action={kind="cancel-craft",gear=result.gear,item=order.item,amount=order.count,
                 orderCount=order.count,orderStartTime=order.startTime}
-            result.reason="blender-order-unrelated";result.optionalHiveAllowed=false;result.saveCraftingJelly=false
+            result.reason=tropicalExcess and "blender-order-exceeds-tropical-deficit"or"blender-order-unrelated"
+            result.optionalHiveAllowed=false;result.saveCraftingJelly=false
         end
     end
     result.status=P.describe(result,type(facts)=="table" and facts or {},type(catalog)=="table" and catalog or {})
