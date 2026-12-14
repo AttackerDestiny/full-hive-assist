@@ -2,6 +2,19 @@
 local M={}
 M.fruit={Spicy="Strawberry",Vector="SunflowerSeed",Precise="SunflowerSeed",Tadpole="Blueberry",Buoyant="Blueberry",Fuzzy="Pineapple"}
 M.order={"Spicy","Vector","Precise","Tadpole","Buoyant","Fuzzy"}
+function M.beginRestore(lease,task,blocked)
+    if blocked or not lease or lease.Phase~="acquire"then return false,"Unresolved work before restoration"end
+    if task then
+        if task.Owner~=lease.Owner or task.Job~=lease.Job or task.Hive~=lease.Hive
+            or task.x~=lease.x or task.y~=lease.y or task.DiscoveryMythic~=lease.Mythic then
+            return false,"Active task does not match the borrowed Mythic cell"
+        end
+        task.DiscoveryMythic=lease.Original
+        task.Reason="ssa-mythic-restore"
+    end
+    lease.Phase="restore";lease.Rolled=false
+    return true
+end
 function M.borrow(cells,random)
     local eligible={}
     for _,c in ipairs(cells)do

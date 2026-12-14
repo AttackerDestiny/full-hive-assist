@@ -2,6 +2,15 @@ return function(M)
     local passed=0
     local function check(v,m)assert(v,m);passed+=1 end
     local function clone(t)local out={};for k,v in pairs(t)do out[k]=type(v)=="table" and clone(v)or v end;return out end
+    do
+        local l={Owner=1,Job="job",Hive="Hive3",x=4,y=4,Mythic="Fuzzy",Original="Tadpole",Phase="acquire",Rolled=true}
+        local admission={Amount=40000};local t={Owner=1,Job="job",Hive="Hive3",x=4,y=4,DiscoveryMythic="Fuzzy",Reason="ssa-mythic-acquire",Rolled=true,Admission=admission}
+        check(not M.beginRestore(l,t,true)and l.Phase=="acquire"and t.DiscoveryMythic=="Fuzzy","Pending request never transitions restoration")
+        t.x=3;check(not M.beginRestore(l,t,false)and l.Phase=="acquire","Wrong cell task fails closed")
+        t.x=4;check(M.beginRestore(l,t,false),"Idle unfinished task transitions without waiting for an impossible new request")
+        check(l.Phase=="restore"and t.DiscoveryMythic=="Tadpole"and t.Reason=="ssa-mythic-restore","Same task now restores original species")
+        check(t.x==4 and t.y==4 and t.Admission==admission and t.Rolled,"Coordinate admission and request history retained")
+    end
     local types,cells={},{}
     local legends={"Music","Baby","Shy","Diamond","Lion","Demon"}
     local function add(name,rarity,gifted)

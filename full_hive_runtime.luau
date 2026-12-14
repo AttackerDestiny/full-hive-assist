@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.249"
+local SCRIPT_VERSION = "1.8.250"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2338,14 +2338,22 @@ local function mythicDiscoveryStep(s,p)
         if p.discoveryBlocked then return true,p.discoveryBlocked end
         local seen=MythicDiscovery.discovered(s,Types)
         if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or supremeStarFundingStopped(s))then
-            if rollTask then return true,"Finishing the active Mythic request before restoration"end
             local c=find(scan(s),discoveryLease)
             if c and Policy.gifted(c)and c.bee.Type==discoveryLease.Mythic and not seen[discoveryLease.Mythic]then
                 return true,"Waiting for gifted discovery history before restoration"
             end
             assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
-                and not env.AutoHiveUncertain,"Unresolved request before Mythic restoration")
-            discoveryLease.Phase="restore";discoveryLease.Rolled=false
+                and not env.AutoHiveUncertain and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
+                "Unresolved request before Mythic restoration")
+            local changed,why=MythicDiscovery.beginRestore(discoveryLease,rollTask,
+                env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
+                    or env.FullHiveStarRunning or env.AutoGiftedStarRunning)
+            if not changed then return true,why end
+            if rollTask then
+                rollTask.Mode=Policy.mythicRollMode({mode=rollTask.Mode,discoveryLease=discoveryLease,
+                    discoveryMythic=discoveryLease.Original},Report.RefillAmount,rollTask)
+                Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
+            end
             return true
         end
         if discoveryLease.Phase=="restore"then
