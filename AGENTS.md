@@ -234,3 +234,5 @@
 - December13/v1.8.244: Honey saving/native500Ticket topup for EventStarTreat requires500..999 available unreserved tickets. Below500 reserve0andnoEventTicketpurchase;>=1000buysStarTreatwithoutticketpack. Revalidate thresholdaftertravel. OwnedStarTreatgifting and Mythicfruit/Eventpriority rules unchanged. No change separateMythicStarTreatfunding path.
 
 - December14/v1.8.245: FloatingFeathericon supportsmouse/touchdrag,6pxthreshold,gui-safe-areaedgeclamp,ignoreotherfingers,andreleaseactivation suppression250ms. Ordinarytapretainsvisibilitytoggle. DisconnectownedUISlistenerswhenvisibilityGUIisremoved;no progression/pause/task/receiptchanges.
+
+- December14/v1.8.246: Coconut sprout job uses0.6sneeded-tokenquietwindow instead of fixed20slootdeadline/returnmainloop. ChainnextbeaninsideexistingserializedAtlas/speedlease;waitnativecooldownin100mschecks,dayrecheckedaftercanPlant;freshstats1s,gates/crab/cap500/storagecrafting,300sboundedjob,cleanup,pending/uncertainbeanreceiptsunchanged. Monsterfilterignoresfinished/deadmodels andpositiveHunterUserIdmappingtoverifieddifferentPlayers;own/unknownliveownerblocks. LocalnativeCoconutCrabcooldownstillrequired.

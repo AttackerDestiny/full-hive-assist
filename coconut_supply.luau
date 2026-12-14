@@ -1,5 +1,10 @@
 -- Serialized Coconut Canister sprout farming using the supplied Atlas routines.
 local M={}
+function M.crabBlocks(user,health,finished,hunter,knownPlayer)
+    if finished==true or type(health)=="number"and health<=0 then return false end
+    if knownPlayer==true and type(hunter)=="number"and hunter>0 and hunter~=user then return false end
+    return true -- Own or unverified ownership remains blocking.
+end
 local function count(t,k)
     local n=t and t[k]
     if type(n)~="number"or n<0 or n%1~=0 or n==math.huge then return nil end
@@ -74,7 +79,7 @@ function M.new(H)
             if not need then status("waiting",why);return end
             restoreSpeed=H.speed(90)
             local started=H.clock()
-            local lootUntil
+            local lootIdleSince
             local nextFresh=0
             local hadSprout=false
             while H.clock()-started<300 do
@@ -85,19 +90,26 @@ function M.new(H)
                     if not need then status("waiting",why);break end
                 end
                 sprout=H.sprout()
+                local readyToken=H.token(need)
                 if sprout then
-                    hadSprout=true;lootUntil=nil
+                    hadSprout=true;lootIdleSince=nil
                     status("breaking","Breaking Coconut Field sprout",need)
                 elseif hadSprout then
-                    lootUntil=lootUntil or H.clock()+20
-                    if H.clock()>=lootUntil then status("yielding","Sprout loot collected; replanning",need);break end
+                    if readyToken then lootIdleSince=nil else lootIdleSince=lootIdleSince or H.clock()end
+                    if lootIdleSince and H.clock()-lootIdleSince>=0.6 then
+                        hadSprout=false;lootIdleSince=nil
+                        status("planting","Needed loot clear; preparing next sprout",need)
+                        H.wait(0.1);continue
+                    end
                     status("collecting","Collecting Tropical Drink, then Coconut",need)
                 else
                     if not H.day()then status("waiting","Waiting for daytime",need);break end
                     need,why=fresh()
-                    if not need or need.held.MagicBean<1 or not H.canPlant()or not H.day()then
+                    if not need or need.held.MagicBean<1 or not H.day()then
                         status("waiting",why or(not H.day()and "Waiting for daytime"or "Magic Bean not ready"),need);break
                     end
+                    if not H.canPlant()then status("waiting","Waiting for native sprout cooldown",need);H.wait(0.1);continue end
+                    if not H.day()then status("waiting","Waiting for daytime",need);break end
                     -- One durable receipt per native PlayerActivesCommand. Never replay uncertainty.
                     local receipt={Kind="coconut-sprout",Owner=H.owner,Job=H.job,Before=need.held.MagicBean,
                         State="pending",At=H.clock()}
@@ -123,7 +135,7 @@ function M.new(H)
                     hadSprout=true
                 end
                 H.walk(90)
-                local token=H.token(need)
+                local token=readyToken
                 if token then H.collect(token)elseif sprout then H.farm()end
                 H.wait(0.1)
             end

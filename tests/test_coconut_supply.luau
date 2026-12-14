@@ -29,7 +29,7 @@ return function(M,runtime)
     local function fixture(options)
         options=options or{}
         local clock=0;local env={};local report={};local calls={acquire=0,release=0,plant=0,speed=0,restore=0,farm=0,collect=0}
-        local inv={TropicalDrink=100,Coconut=200,Oil=0,Enzymes=0,MagicBean=2}
+        local inv={TropicalDrink=100,Coconut=200,Oil=0,Enzymes=0,MagicBean=options.multi and 4 or 2}
         local present=options.existing==true
         local moved=false;local plantChecked=false
         local H={env=env,report=report,owner=1,job="test",clock=function()return clock end,
@@ -46,7 +46,7 @@ return function(M,runtime)
             plant=function()calls.plant+=1;if options.fireError then error("dispatch failure")end;if not options.uncertain then inv.MagicBean-=1;present=true end end,
             token=function()return options.token and {}end,
             collect=function()calls.collect+=1;inv.TropicalDrink=150;inv.Coconut=250 end,
-            farm=function()check(report.CoconutSupplyRunning==true,"Background field changes suspended during serialized supply job");calls.farm+=1;if options.sentinel then error(options.sentinel)end;if options.farmError then error("collector failure")end;inv.TropicalDrink=150;inv.Coconut=250 end}
+            farm=function()check(report.CoconutSupplyRunning==true,"Background field changes suspended during serialized supply job");calls.farm+=1;if options.sentinel then error(options.sentinel)end;if options.farmError then error("collector failure")end;if options.multi then inv.TropicalDrink+=20;inv.Coconut+=20;present=false else inv.TropicalDrink=150;inv.Coconut=250 end end}
         return M.new(H),calls,env,report,inv
     end
     for _,options in ipairs({{crab=true},{night=true},{disabled=true},{pending=true},{noBridge=true}})do
@@ -80,5 +80,13 @@ return function(M,runtime)
     local ok,err=pcall(w.step)
     check(not ok and err==sentinel and c.release==1 and c.restore==1,"Character recovery sentinel survives cleanup without conversion to text")
     check(runtime:find('return false\n            end\n            if not route.gate',1,true)~=nil,"Coconut never uses main-field setter")
+    check(not M.crabBlocks(1,192951,false,2,true),"Verified other-player Crab does not block local cooldown")
+    check(M.crabBlocks(1,192951,false,1,true),"Own living Crab blocks")
+    check(M.crabBlocks(1,192951,false,nil,false),"Unknown owner remains blocked")
+    check(not M.crabBlocks(1,0,false,1,true),"Dead model does not block")
+    check(not M.crabBlocks(1,192951,true,1,true),"Finished model does not block")
+    w,c,e,r=fixture({multi=true})
+    check(w.step()and c.plant==3 and c.farm==3,"Three consecutive sprouts run in one serialized lease until supplies complete")
+    check(c.acquire==1 and c.release==1 and c.restore==1,"No repeated Atlas/movement handoff between sprouts")
     return {passed=passed}
 end

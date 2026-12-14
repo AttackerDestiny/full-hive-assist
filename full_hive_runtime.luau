@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.245"
+local SCRIPT_VERSION = "1.8.246"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1642,7 +1642,15 @@ local function initializeProgression()
             local req=gate and gate:FindFirstChild("Requirements")
             if not req or Reqs.Check(s,loadModule(req))~=true then return false end
             for _,monster in ipairs(workspace.Monsters:GetChildren())do
-                if monster.Name:find("Coconut Crab",1,true)then return false end
+                if monster.Name:find("Coconut Crab",1,true)then
+                    local humanoid=monster:FindFirstChildOfClass("Humanoid")
+                    local finished=monster:FindFirstChild("Finished")
+                    local hunter=monster:FindFirstChild("Hunter")
+                    local owner=hunter and hunter:IsA("NumberValue")and hunter.Value
+                    local known=type(owner)=="number"and game.Players:GetPlayerByUserId(owner)~=nil
+                    if CoconutSupply.crabBlocks(player.UserId,humanoid and humanoid.Health,
+                        finished and finished.Value,owner,known)then return false end
+                end
             end
             return loadModule(RS.ClientMonsterTools).CheckSpawnerCooldown("CoconutCrab")==true
         end)
