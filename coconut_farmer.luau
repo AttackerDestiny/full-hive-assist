@@ -5,7 +5,7 @@ if env.CoconutFarmer then
     assert(not env.CoconutFarmer.Pending and not env.CoconutFarmer.Receipt,"Unresolved Coconut Farmer request; no restart")
     env.CoconutFarmer.Unload()
 end
-local A={Version="1.0.2",Running=false,Plant=false,Status="Stopped",Pending=nil,Receipt=nil}
+local A={Version="1.0.3",Running=false,Plant=false,Status="Stopped",Pending=nil,Receipt=nil}
 env.CoconutFarmer=A
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -24,6 +24,7 @@ local attempts=setmetatable({},{__mode="k"})
 local tokenRows,nextTokenScan,collectionTarget={},0,nil
 local timingByID,timingByKey,timingByBody={},{},setmetatable({},{__mode="k"})
 local timingConnected=false
+local collectorConnection
 A.Collection={Scans=0,Reached=0,Blocked=0,Preemptions=0}
 local modules
 local identity
@@ -222,7 +223,7 @@ local function chooseToken(rows,current)
     end
     -- Hold direction unless a higher priority or meaningfully earlier expiry needs attention.
     if held and(not best or best.Priority>held.Priority or best.Priority==held.Priority
-        and(current.ArrivedAt or not best.ExpiresAt or best.ExpiresAt+0.75>=(held.ExpiresAt or math.huge)))then return held end
+        and(held.Distance<=2 or not best.ExpiresAt or best.ExpiresAt+0.75>=(held.ExpiresAt or math.huge)))then return held end
     return best
 end
 local function tokenPositionKey(icon,p)
@@ -240,6 +241,7 @@ local function observeTokenSpawn(data,body)
     local row={ID=data.ID,ExpiresAt=data.SpawnTime+data.Dur,Key=key}
     timingByID[data.ID]=row
     timingByKey[key]=timingByKey[key]or{};table.insert(timingByKey[key],row)
+    nextTokenScan=math.min(nextTokenScan,os.clock()+0.05)
     if body then timingByBody[body]=row end
     A.Collection.TimedSpawns=(A.Collection.TimedSpawns or 0)+1
 end
@@ -340,10 +342,7 @@ local function token(s)
         end
     end
     local chosen=chooseToken(tokenRows,collectionTarget)
-    if not chosen then
-        if collectionTarget then player.Character:FindFirstChildOfClass("Humanoid"):MoveTo(position)end
-        collectionTarget=nil;A.Collection.Target=nil;return nil
-    end
+    if not chosen then collectionTarget=nil;A.Collection.Target=nil;return nil end
     if collectionTarget and collectionTarget.Key==chosen.Key then
         collectionTarget.Item=chosen.Item;collectionTarget.Aliases=chosen.Aliases
         collectionTarget.Position=chosen.Position;collectionTarget.Distance=chosen.Distance;collectionTarget.Priority=chosen.Priority
@@ -367,24 +366,40 @@ local function collectToken(target,h)
             if reached then
                 attempts[item]=(attempts[item]or 0)+1
                 -- Atlas hidden entries expire on Dur, rather than on pickup. Never revisit a reached hidden entry.
-                ignored[item]=type(item)=="table"and math.huge or attempts[item]>=3 and math.huge or now+2
+                ignored[item]=type(item)=="table"and not target.ExpiresAt and math.huge or attempts[item]>=3 and math.huge or now+1.5
             else ignored[item]=now+3 end
         end
         A.Collection[reached and "Reached"or "Blocked"]+=1
-        collectionTarget=nil;A.Collection.Target=nil;nextTokenScan=0
+        collectionTarget=nil;A.Collection.Target=nil;nextTokenScan=math.min(nextTokenScan,now+0.1)
     end
-    if target.Distance<=2.5 then
-        if not target.ArrivedAt then target.ArrivedAt=now;h:MoveTo(root().Position)end
-        local dwell=type(target.Item)=="table"and 0.25 or 0.45
-        if now-target.ArrivedAt>=dwell then retire(true)end
-        return
+    if target.Distance<=2 then
+        retire(true)
+        return "reached" -- Chain the next target in this same pulse; do not issue a stop command.
     end
-    target.ArrivedAt=nil
     if target.Distance<target.BestDistance-0.5 then target.BestDistance=target.Distance;target.ProgressAt=now end
-    if now>target.Deadline or now-target.ProgressAt>1.2 then retire(false);return end
+    if now>target.Deadline or now-target.ProgressAt>1.2 then retire(false);return "blocked"end
     if not target.IssuedAt or now-target.IssuedAt>=0.4 then
         local p=target.Position
         h:MoveTo(Vector3.new(p.X,root().Position.Y,p.Z));target.IssuedAt=now
+    end
+end
+local function makeCollectionPulse(H)
+    local busy=false
+    return function()
+        if busy or not H.enabled()then return end
+        busy=true
+        local ok,why=pcall(function()
+            local s=H.inventory()
+            -- Bounded close-token chaining avoids both pickup dwell and an unbounded frame loop.
+            for _=1,4 do
+                local target,priority=H.select(s)
+                if not target then H.empty();return end
+                H.target(target,priority)
+                if H.collect(target)~="reached"then return end
+            end
+        end)
+        busy=false
+        if not ok then H.failed(why)end
     end
 end
 local function sprout()
@@ -429,17 +444,19 @@ local function readyOrder(s)
 end
 local function craft(s)
     local b=s.BlenderState
-    local collect=b and b.Recipe=="TropicalDrink"and readyOrder(s)
+    local collect=b and readyOrder(s)
     if not collect and(b or count(s,"Coconut")<500 or count(s,"Oil")<100 or count(s,"Enzymes")<100)then return false end
     move(blenderPart());s=refresh(true);near(blenderPart());check()
     b=s.BlenderState
     if b then
-        if b.Recipe~="TropicalDrink"or not readyOrder(s)then return true end
-        local before=count(s,"TropicalDrink")
+        if not readyOrder(s)then return true end
+        local item=b.Recipe
+        assert(modules.Recipes.Get(item)and type(b.Count)=="number"and b.Count>0 and b.Count%1==0,"Completed Blender order unavailable")
+        local before=count(s,item)
         local receipt={Kind="collect",Order={Recipe=b.Recipe,Count=b.Count,StartTime=b.StartTime},Before=before,Owner=player.UserId,Job=game.JobId};A.Receipt=receipt
         near(blenderPart());request(Events.BlenderCommand,"StopOrder")
         local after=refresh(true)
-        assert(not after.BlenderState and count(after,"TropicalDrink")>=before+b.Count,"Blender collection uncertain; no retry")
+        assert(not after.BlenderState and count(after,item)>=before+b.Count,"Blender collection uncertain; no retry")
         receipt.Verified=true;A.LastReceipt=receipt;A.Receipt=nil;s=after
     end
     if not s.BlenderState and count(s,"Coconut")>=500 and count(s,"Oil")>=100 and count(s,"Enzymes")>=100 then
@@ -476,6 +493,7 @@ local function acquire()
 end
 local function release()
     local errors={}
+    if collectorConnection then collectorConnection:Disconnect();collectorConnection=nil end
     if movementCleanup then local ok,e=pcall(movementCleanup);movementCleanup=nil;if not ok then errors[#errors+1]=tostring(e)end end
     if restoreSpeed then local ok,e=pcall(restoreSpeed);restoreSpeed=nil;if not ok then errors[#errors+1]=tostring(e)end end
     if A.Pending or A.Receipt then
@@ -491,7 +509,7 @@ local function release()
 end
 local function worker()
     modules={Reqs=require(RS.StatReqs),Monsters=require(RS.ClientMonsterTools),Recipes=require(RS.BlenderRecipes),
-        OsTime=require(RS.OsTime),Actives=require(RS.PlayerActives),Collect=require(RS.Collectors.LocalCollect).Run,Icons={}}
+        OsTime=require(RS.OsTime),Actives=require(RS.PlayerActives),Collect=require(RS.Collectors.LocalCollect).Run,Cache=require(RS.ClientStatCache),Icons={}}
     local eggs=require(RS.EggTypes)
     for _,name in ipairs({"TropicalDrink","Ticket","Coconut"})do modules.Icons[name]=assert(tostring(eggs.Get(name).Icon):match("%d+"))end
     local s=refresh(true);local yes,why=allowed(s);assert(yes,why)
@@ -500,17 +518,49 @@ local function worker()
     local h=player.Character:FindFirstChildOfClass("Humanoid");local original=h.WalkSpeed
     restoreSpeed=function()if h.Parent then h:MoveTo(root().Position);if h.WalkSpeed==90 then h.WalkSpeed=original end end end
     local nextMove,nextDig,nextGate=0,0,0;local lootClear=os.clock()
+    local collectionEnabled,hasTokens,collectionError=true,false,nil
+    local function inventory()
+        local live=identity(function()return modules.Cache:Get()end)
+        return type(live)=="table"and type(live.Eggs)=="table"and live or cachedStats
+    end
+    local pulse=makeCollectionPulse({
+        enabled=function()return collectionEnabled and A.Running end,
+        inventory=function()
+            assert(h.Parent==player.Character and h.Health>0,"Character changed during collection")
+            assert(cleanShared(),"Feather has unresolved work")
+            if env.FullHiveRunning then assert(featherPause and env.FullHiveReport==featherPause.Report
+                and featherPause.Report.PauseRequested and featherPause.Report.Phase=="paused"and not env.FullHiveAtlasOwned,"Feather resumed during collection")end
+            local binding=pauseBinding();assert(rawget(binding.Cell,binding.Key)==true,"Atlas resumed during collection")
+            return inventory()
+        end,
+        select=token,
+        empty=function()hasTokens=false end,
+        target=function(_,priority)
+            hasTokens=true;lootClear=os.clock()
+            status(priority==1 and "Collecting Tropical Drink"or priority==2 and "Collecting Ticket"or "Collecting Coconut")
+        end,
+        collect=function(target)return collectToken(target,h)end,
+        failed=function(why)collectionError=tostring(why);collectionEnabled=false;A.Running=false end,
+    })
+    local nextPulse=0
+    collectorConnection=RunService.Heartbeat:Connect(function()
+        if os.clock()<nextPulse then return end;nextPulse=os.clock()+0.03
+        local ok,why=pcall(identity,pulse)
+        if not ok then collectionError=tostring(why);collectionEnabled=false;A.Running=false end
+    end)
     while A.Running do
         check();assert(identity(function()local b=pauseBinding();return rawget(b.Cell,b.Key)end)==true,"Atlas was resumed externally")
         assert(h.Parent==player.Character,"Character changed; Coconut job stopped")
-        s=refresh()
+        s=inventory() -- Local native cache reads do not stop collection for a server round trip.
         if os.clock()>nextGate then local ok,reason=allowed(s);assert(ok,reason);nextGate=os.clock()+1.5 end
-        if craft(s)then check();s=refresh(true);local ok,reason=allowed(s);assert(ok,reason);collectionTarget=nil;nextTokenScan=0;move(field())end
+        collectionEnabled=false
+        local didCraft=craft(s)
+        if didCraft then check();s=refresh(true);local ok,reason=allowed(s);assert(ok,reason);collectionTarget=nil;nextTokenScan=0;move(field())end
+        collectionEnabled=true
         if h.WalkSpeed~=90 then h.WalkSpeed=90 end
-        local t,priority=identity(token,s);local sp=sprout()
-        if t then
-            lootClear=os.clock();status(priority==1 and "Collecting Tropical Drink"or priority==2 and "Collecting Ticket"or "Collecting Coconut")
-            identity(collectToken,t,h)
+        local sp=sprout()
+        if hasTokens then
+            lootClear=os.clock()
         elseif sp then
             lootClear=os.clock();status("Breaking Coconut Field sprout")
             if os.clock()>=nextDig then
@@ -521,7 +571,7 @@ local function worker()
                 end)
                 nextDig=os.clock()+0.1
             end
-            if os.clock()>=nextMove then
+            if not hasTokens and os.clock()>=nextMove then
                 local f=field();local v=f.CFrame:PointToWorldSpace(Vector3.new((math.random()*2-1)*math.max(1,f.Size.X/2-5),0,(math.random()*2-1)*math.max(1,f.Size.Z/2-5)))
                 h:MoveTo(Vector3.new(v.X,root().Position.Y,v.Z));nextMove=os.clock()+0.6
             end
@@ -529,12 +579,15 @@ local function worker()
             if not plant(s)then
                 if not A.Plant then status("Planting OFF; waiting for sprouts / collecting drinks, tickets and Coconuts")end
                 if count(s,"Coconut")>=500 then
-                    status(s.BlenderState and "500 Coconuts; Blender busy. Collecting drinks and tickets"or "500 Coconuts; need 100 Oil + 100 Enzymes to craft 50 drinks")
+                    local b=s.BlenderState
+                    status(b and "500 Coconuts; Blender busy: "..tostring(b.Recipe).." ×"..tostring(b.Count)
+                        or "500 Coconuts; missing Oil "..math.max(0,100-count(s,"Oil"))..", Enzymes "..math.max(0,100-count(s,"Enzymes")))
                 end
             end
         end
         task.wait(0.05)
     end
+    if collectionError then error(collectionError,0)end
 end
 local function redraw()
     identity(function()
@@ -572,7 +625,7 @@ end
 gui=ui("ScreenGui",{Name="CoconutFarmerUI",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},identity(function()return type(gethui)=="function"and gethui()or game:GetService("CoreGui")end))
 local frame=ui("Frame",{Size=UDim2.fromOffset(330,242),Position=UDim2.new(0.5,-165,0.5,-121),BackgroundColor3=Color3.fromRGB(20,23,29),BorderSizePixel=0},gui)
 ui("UICorner",{CornerRadius=UDim.new(0,12)},frame)
-local title=ui("TextLabel",{Size=UDim2.new(1,-50,0,42),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Text="Coconut Farmer  ·  1.0.2",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Active=true},frame)
+local title=ui("TextLabel",{Size=UDim2.new(1,-50,0,42),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Text="Coconut Farmer  ·  1.0.3",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Active=true},frame)
 local close=ui("TextButton",{Size=UDim2.fromOffset(34,34),Position=UDim2.new(1,-40,0,4),BackgroundTransparency=1,Text="×",TextSize=25,TextColor3=Color3.new(1,1,1)},frame)
 statusLabel=ui("TextLabel",{Size=UDim2.new(1,-32,0,60),Position=UDim2.fromOffset(16,45),BackgroundTransparency=1,Text="Stopped",TextWrapped=true,TextSize=14,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(200,207,217),TextXAlignment=Enum.TextXAlignment.Left},frame)
 runButton=ui("TextButton",{Size=UDim2.new(1,-32,0,40),Position=UDim2.fromOffset(16,110),BackgroundColor3=Color3.fromRGB(43,105,170),TextColor3=Color3.new(1,1,1),TextSize=15,Font=Enum.Font.GothamBold},frame)

@@ -21,9 +21,9 @@ return function(source)
     check(choose({a,b},a)==b,'Meaningfully earlier expiry can interrupt the same priority')
     b.ExpiresAt=109.8
     check(choose({a,b},a)==a,'Small expiry differences cannot cause target oscillation')
-    b.ExpiresAt=101;a.ArrivedAt=1
+    b.ExpiresAt=101;a.Distance=1.5
     check(choose({a,b},a)==a,'Finish a pickup already in reach before changing same-priority target')
-    a.ArrivedAt=nil;b.Valid=false
+    a.Distance=10;b.Valid=false
     check(choose({a,b},nil)==a,'Expired or unreachable rows are excluded')
     a.ExpiresAt=nil;b.Valid=true;b.ExpiresAt=nil
     check(choose({a,b},nil)==b,'Unknown lifetimes use nearest distance without invented expiry')
@@ -57,9 +57,9 @@ return function(source)
     local mover={Calls=0,MoveTo=function(self)self.Calls+=1 end}
     local f,state=collectMake({clock=function()return now end},function()return {Position={Y=0}}end,{new=function()return{}end},report,ignored,attempts)
     local target={Distance=2,Item=record,Aliases={{Item=record}}}
-    f(target,mover);now=0.3;f(target,mover)
-    check(ignored[record]==math.huge and report.Collection.Reached==1,'Reached hidden data is not revisited until native entry disappears')
-    local active,scan=state();check(active==nil and scan==0,'Reached target releases lock and refreshes candidates')
+    local result=f(target,mover)
+    check(result=='reached'and ignored[record]==math.huge and report.Collection.Reached==1 and mover.Calls==0,'Close pickup hands off without a stop or dwell')
+    local active,scan=state();check(active==nil and scan==0.1,'Reached target releases lock while retaining the usable candidate cache')
     now=2;record={};target={Distance=20,BestDistance=20,ProgressAt=0,Deadline=5,Aliases={{Item=record}}}
     f(target,mover);check(ignored[record]==5 and report.Collection.Blocked==1,'Blocked target gets a bounded cooldown rather than endless MoveTo')
     now=3;target={Distance=20,BestDistance=20,ProgressAt=3,Deadline=9,Position={X=1,Z=1}}
@@ -81,7 +81,7 @@ return function(source)
                 assert(atMachine,'Command requires physical Blender arrival')
                 calls[#calls+1]={Command=command,Args=args}
                 if options.uncertain then return nil end
-                if command=='StopOrder'then s.Eggs.TropicalDrink+=s.BlenderState.Count;s.BlenderState=nil;return true end
+                if command=='StopOrder'then local item=s.BlenderState.Recipe;s.Eggs[item]=(s.Eggs[item]or 0)+s.BlenderState.Count;s.BlenderState=nil;return true end
                 assert(command=='PlaceOrder'and args.Recipe=='TropicalDrink'and args.Count==50)
                 s.BlenderState={Recipe='TropicalDrink',Count=50,StartTime=123}
                 s.Eggs.Coconut-=500;s.Eggs.Oil-=100;s.Eggs.Enzymes-=100
@@ -100,6 +100,8 @@ return function(source)
     ok,_,a,c=fixture({order={Recipe='TropicalDrink',Count=50},ready=false});check(ok and #c==0,'Do not cancel unfinished Tropical Drinks')
     ok,_,a,c=fixture({order={Recipe='TropicalDrink',Count=50,StartTime=0},ready=true})
     check(ok and #c==2 and c[1].Command=='StopOrder'and c[2].Command=='PlaceOrder'and not a.Receipt,'Collect completed batch before a new 50-drink batch')
+    ok,_,a,c=fixture({order={Recipe='RedExtract',Count=232,StartTime=0},ready=true})
+    check(ok and #c==2 and c[1].Command=='StopOrder'and c[2].Args.Recipe=='TropicalDrink'and not a.Receipt,'Collect a finished other recipe to free Blender before crafting 50 drinks')
     ok,_,a,c=fixture({uncertain=true});check(not ok and #c==1 and a.Receipt~=nil,'Uncertain craft preserves receipt without retry')
     local plantBody=assert(source:match('(local function plant%(s%).-)\nlocal function blenderPart'))
     local plantMake=assert(loadstring('return function(A,game,status,count)'..plantBody..';return plant end'))()
@@ -108,12 +110,26 @@ return function(source)
     planting=plantMake({Plant=true},{Lighting={ClockTime=0}},function()end,function()return 1 end)
     check(planting({})==false,'No nighttime bean dispatch')
     local releaseBody=assert(source:match('(local function release%(%).-)%s*local function worker'))
-    local releaseMake=assert(loadstring('return function(A,env,report,calls)local movementCleanup=function()calls.movement=true end;local restoreSpeed=function()calls.speed=true end;local atlasPrevious=false;local featherPause={Report=report,Previous=false};local setAtlas=function(v)calls.atlas=v;calls.released=true end;'..releaseBody..';return release end'))()
+    local releaseMake=assert(loadstring('return function(A,env,report,calls)local collectorConnection={Disconnect=function()calls.disconnected=true end};local movementCleanup=function()calls.movement=true end;local restoreSpeed=function()calls.speed=true end;local atlasPrevious=false;local featherPause={Report=report,Previous=false};local setAtlas=function(v)calls.atlas=v;calls.released=true end;'..releaseBody..';return release end'))()
     local report={PauseRequested=true};local calls={}
     releaseMake({Receipt={}},{FullHiveReport=report},report,calls)()
     check(calls.movement and calls.speed and not calls.released and report.PauseRequested,'Uncertain request restores physical state but retains automation pause')
     report={PauseRequested=true};calls={}
     releaseMake({},{FullHiveReport=report},report,calls)()
-    check(calls.released and calls.atlas==false and report.PauseRequested==false,'Clean stop restores Atlas and the owned Feather pause')
+    check(calls.disconnected and calls.released and calls.atlas==false and report.PauseRequested==false,'Clean stop disconnects collection before restoring Atlas and the owned Feather pause')
+    local pulse=assert(loadstring('return '..assert(source:match('(function makeCollectionPulse%b().-)\nlocal function sprout')):gsub('function makeCollectionPulse','function')))()
+    local moves,selected,reads,enabled,failed=0,0,0,true,nil
+    local step=pulse({enabled=function()return enabled end,inventory=function()reads+=1;return{}end,
+        select=function()selected+=1;return{},3 end,target=function()end,empty=function()end,
+        collect=function()moves+=1;return 'reached' end,failed=function(e)failed=e end})
+    step();check(moves==4 and selected==4 and reads==1 and not failed,'Chain close pickups immediately with a finite four-target frame budget')
+    enabled=false;step();check(moves==4,'Travel/Blender suspension prevents field collector movement')
+    local empty=0
+    step=pulse({enabled=function()return true end,inventory=function()return{}end,
+        select=function()return nil end,target=function()error('unexpected')end,empty=function()empty+=1 end,
+        collect=function()error('unexpected')end,failed=function(e)failed=e end})
+    step();check(empty==1 and not failed,'Empty collection frame yields without a polling wait')
+    step=pulse({enabled=function()return true end,inventory=function()error('character changed',0)end,failed=function(e)failed=e end})
+    step();check(failed=='character changed','Collector errors reach the serialized worker cleanup')
     return n
 end
