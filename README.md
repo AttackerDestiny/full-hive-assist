@@ -1,3 +1,5 @@
+December16: [Standalone Coconut Farmer](COCONUT_FARMER.md) is available separately as [coconut_farmer.luau](coconut_farmer.luau). Independent Run/Plant switches; Tropical Drink then Coconut collection; physical Blender trips for exact 50-drink batches at 500 Coconuts. This does not replace Feather's progression bundle.
+
 December11 / v1.8.233: funded SSA missing-Mythic hunts use the game's Until Gifted mode at every refill stage, including10k. Existing task/slot and restoration safeguards are preserved. Bulk hunting waits while Royal Jelly is reserved for crafting.
 
 December11 / v1.8.232: Vicious level12 follow-up may buy the exact Treat shortfall when held Treats plus spendable honey fully fund one feed to12. Preserves gear/SSA honey reservations, checks fresh target and quote after travel, and retains any unconfirmed purchase receipt. Mother Bear completion and all existing full-feed guards still apply.

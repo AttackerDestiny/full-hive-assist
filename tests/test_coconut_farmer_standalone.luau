@@ -1,0 +1,61 @@
+return function(source)
+    local n=0
+    local function check(v,why)assert(v,why);n+=1 end
+    local priority=assert(loadstring('return '..assert(source:match('(function tokenPriority%b().-\nend)')):gsub('function tokenPriority','function')))()
+    local icons={TropicalDrink='drink',Coconut='coconut'}
+    check(priority('drink',icons,500)==1,'Tropical Drinks remain eligible at full Coconut storage')
+    check(priority('coconut',icons,499)==2,'Coconuts are second priority below cap')
+    check(priority('coconut',icons,500)==nil,'No Coconut target at storage cap')
+    check(priority('jelly',icons,0)==nil,'Other tokens are ignored')
+    local body=assert(source:match('(local function craft%(s%).-)\nlocal function acquire'))
+    local make=assert(loadstring('return function(move,blenderPart,refresh,near,check,readyOrder,modules,count,A,player,game,Events,status,request)'..body..';return craft end'))()
+    local function fixture(options)
+        options=options or{}
+        local s={Eggs={Coconut=options.coconut or 500,Oil=options.oil or 100,Enzymes=options.enzymes or 100,TropicalDrink=0},BlenderState=options.order}
+        local A={};local calls={};local atMachine=false
+        local function count(v,k)return v.Eggs[k]or 0 end
+        local f=make(function()atMachine=true;if options.lost then s.Eggs.Coconut=400 end end,function()return 'Blender' end,
+            function()return s end,function()assert(atMachine,'Remote attempted away from machine')end,function()end,
+            function()return options.ready==true end,
+            {Recipes={Get=function()return {Requirements={},Ingredients={{Type='Coconut',Category='Eggs',Amount=10},{Type='Oil',Category='Eggs',Amount=2},{Type='Enzymes',Category='Eggs',Amount=2}}}end},Reqs={Check=function()return true end}},
+            count,A,{UserId=1},{JobId='same-job'},{BlenderCommand='BlenderCommand'},function()end,
+            function(_,command,args)
+                assert(atMachine,'Command requires physical Blender arrival')
+                calls[#calls+1]={Command=command,Args=args}
+                if options.uncertain then return nil end
+                if command=='StopOrder'then s.Eggs.TropicalDrink+=s.BlenderState.Count;s.BlenderState=nil;return true end
+                assert(command=='PlaceOrder'and args.Recipe=='TropicalDrink'and args.Count==50)
+                s.BlenderState={Recipe='TropicalDrink',Count=50,StartTime=123}
+                s.Eggs.Coconut-=500;s.Eggs.Oil-=100;s.Eggs.Enzymes-=100
+                return s.BlenderState
+            end)
+        local ok,why=pcall(f,s)
+        return ok,why,A,calls,s,atMachine
+    end
+    local ok,_,a,c,s,arrived=fixture()
+    check(ok and arrived and #c==1 and c[1].Args.Count==50 and s.Eggs.Coconut==0 and not a.Receipt,'Exact 50-drink craft at Blender, with verified receipt')
+    ok,_,a,c=fixture({oil=99});check(ok and #c==0,'Insufficient Oil never starts a partial craft')
+    ok,_,a,c=fixture({enzymes=99});check(ok and #c==0,'Insufficient Enzymes never starts a partial craft')
+    ok,_,a,c=fixture({coconut=499});check(ok and #c==0,'Wait for actual 500 Coconuts')
+    ok,_,a,c=fixture({lost=true});check(ok and #c==0,'Revalidate ingredients after travel')
+    ok,_,a,c=fixture({order={Recipe='Oil',Count=1}});check(ok and #c==0,'Leave another Blender order untouched')
+    ok,_,a,c=fixture({order={Recipe='TropicalDrink',Count=50},ready=false});check(ok and #c==0,'Do not cancel unfinished Tropical Drinks')
+    ok,_,a,c=fixture({order={Recipe='TropicalDrink',Count=50,StartTime=0},ready=true})
+    check(ok and #c==2 and c[1].Command=='StopOrder'and c[2].Command=='PlaceOrder'and not a.Receipt,'Collect completed batch before a new 50-drink batch')
+    ok,_,a,c=fixture({uncertain=true});check(not ok and #c==1 and a.Receipt~=nil,'Uncertain craft preserves receipt without retry')
+    local plantBody=assert(source:match('(local function plant%(s%).-)\nlocal function blenderPart'))
+    local plantMake=assert(loadstring('return function(A,game,status,count)'..plantBody..';return plant end'))()
+    local planting=plantMake({Plant=false},{Lighting={ClockTime=12}},function()end,function()return 1 end)
+    check(planting({})==false,'Planting OFF does not spend a bean or require a cooldown callback')
+    planting=plantMake({Plant=true},{Lighting={ClockTime=0}},function()end,function()return 1 end)
+    check(planting({})==false,'No nighttime bean dispatch')
+    local releaseBody=assert(source:match('(local function release%(%).-)%s*local function worker'))
+    local releaseMake=assert(loadstring('return function(A,env,report,calls)local movementCleanup=function()calls.movement=true end;local restoreSpeed=function()calls.speed=true end;local atlasPrevious=false;local featherPause={Report=report,Previous=false};local setAtlas=function(v)calls.atlas=v;calls.released=true end;'..releaseBody..';return release end'))()
+    local report={PauseRequested=true};local calls={}
+    releaseMake({Receipt={}},{FullHiveReport=report},report,calls)()
+    check(calls.movement and calls.speed and not calls.released and report.PauseRequested,'Uncertain request restores physical state but retains automation pause')
+    report={PauseRequested=true};calls={}
+    releaseMake({},{FullHiveReport=report},report,calls)()
+    check(calls.released and calls.atlas==false and report.PauseRequested==false,'Clean stop restores Atlas and the owned Feather pause')
+    return n
+end
