@@ -5,7 +5,7 @@ if env.CoconutFarmer then
     assert(not env.CoconutFarmer.Pending and not env.CoconutFarmer.Receipt,"Unresolved Coconut Farmer request; no restart")
     env.CoconutFarmer.Unload()
 end
-local A={Version="1.0.1",Running=false,Plant=false,Status="Stopped",Pending=nil,Receipt=nil}
+local A={Version="1.0.2",Running=false,Plant=false,Status="Stopped",Pending=nil,Receipt=nil}
 env.CoconutFarmer=A
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -20,12 +20,18 @@ local gui,statusLabel,runButton,plantButton
 local movementCleanup,restoreSpeed,atlasBinding,atlasPrevious,featherPause
 local cachedStats,statsAt,tracked,nextTracker= nil,0,nil,0
 local ignored=setmetatable({},{__mode="k"})
+local attempts=setmetatable({},{__mode="k"})
+local tokenRows,nextTokenScan,collectionTarget={},0,nil
+local timingByID,timingByKey,timingByBody={},{},setmetatable({},{__mode="k"})
+local timingConnected=false
+A.Collection={Scans=0,Reached=0,Blocked=0,Preemptions=0}
 local modules
+local identity
 local function status(s)
     A.Status=s
-    if statusLabel and statusLabel.Text~=s then statusLabel.Text=s end
+    if statusLabel then identity(function()if statusLabel.Text~=s then statusLabel.Text=s end end)end
 end
-local function identity(f,...)
+identity=function(f,...)
     local get=getthreadidentity or getidentity
     local set=setthreadidentity or setidentity
     local before=type(get)=="function"and get()or nil
@@ -203,25 +209,183 @@ end
 local function tokenPriority(icon,icons,coconuts)
     return icon==icons.TropicalDrink and 1 or icon==icons.Ticket and 2 or icon==icons.Coconut and coconuts<500 and 3 or nil
 end
-local function token(s)
-    local best,rank,dist;local seen={}
-    local function consider(item)
-        if seen[item]then return end;seen[item]=true
-        if ignored[item]and ignored[item]>os.clock()then return end
-        local virtual=type(item)=="table"and item.Name==true
-        if not virtual and not(typeof(item)=="Instance"and item:IsA("BasePart")and item.Parent)then return end
-        if typeof(item.Position)~="Vector3"or not inside(item.Position)then return end
-        local decal=not virtual and item:FindFirstChild("FrontDecal")
-        local icon=tostring(virtual and item.Icon or decal and decal.Texture or ""):match("%d+")
-        local priority=tokenPriority(icon,modules.Icons,count(s,"Coconut"))
-        if not priority then return end
-        local d=(root().Position-item.Position).Magnitude
-        if not best or priority<rank or priority==rank and d<dist then best,rank,dist=item,priority,d end
+local function chooseToken(rows,current)
+    local best,held
+    for _,row in ipairs(rows)do
+        if row.Valid then
+            if current and row.Key==current.Key then held=row end
+            local expiry=row.ExpiresAt or math.huge
+            local bestExpiry=best and(best.ExpiresAt or math.huge)or math.huge
+            if not best or row.Priority<best.Priority or row.Priority==best.Priority
+                and(expiry<bestExpiry or expiry==bestExpiry and row.Distance<best.Distance)then best=row end
+        end
     end
-    local t=getTracker();if t then for item in pairs(t.tokens)do consider(item)end end
-    local folder=workspace:FindFirstChild("Collectibles")
-    for _,item in ipairs(folder and folder:GetChildren()or{})do consider(item)end
-    return best,rank
+    -- Hold direction unless a higher priority or meaningfully earlier expiry needs attention.
+    if held and(not best or best.Priority>held.Priority or best.Priority==held.Priority
+        and(current.ArrivedAt or not best.ExpiresAt or best.ExpiresAt+0.75>=(held.ExpiresAt or math.huge)))then return held end
+    return best
+end
+local function tokenPositionKey(icon,p)
+    return icon..":"..math.floor(p.X*2+0.5)..":"..math.floor(p.Z*2+0.5)
+end
+local function observeTokenSpawn(data,body)
+    if type(data)~="table"or data.ID==nil or typeof(data.Pos)~="Vector3"or not inside(data.Pos)then return end
+    local icon=tostring(data.Icon or ""):match("%d+")
+    if not tokenPriority(icon,modules.Icons,0)then return end
+    if type(data.SpawnTime)~="number"or data.SpawnTime~=data.SpawnTime or math.abs(data.SpawnTime)==math.huge
+        or type(data.Dur)~="number"or data.Dur~=data.Dur or data.Dur<=0 or data.Dur==math.huge then return end
+    local old=timingByID[data.ID]
+    if old then if body then timingByBody[body]=old end;return end
+    local key=tokenPositionKey(icon,data.Pos)
+    local row={ID=data.ID,ExpiresAt=data.SpawnTime+data.Dur,Key=key}
+    timingByID[data.ID]=row
+    timingByKey[key]=timingByKey[key]or{};table.insert(timingByKey[key],row)
+    if body then timingByBody[body]=row end
+    A.Collection.TimedSpawns=(A.Collection.TimedSpawns or 0)+1
+end
+local function connectTokenTiming()
+    if timingConnected then return end
+    timingConnected=true
+    connections[#connections+1]=Events.CollectibleEvent.OnClientEvent:Connect(function(operation,data)
+        local ok,why=pcall(identity,function()
+            if operation=="Spawn"then observeTokenSpawn(data)
+            elseif operation=="Collect"or operation=="Destroy"then
+                local id=type(data)=="table"and data.ID or data
+                local row=timingByID[id]
+                if row then row.Inactive=true end
+            end
+        end)
+        if not ok then A.Collection.TimingError=tostring(why)end
+    end)
+    -- Seed only the known native animator Update token table; no GC scan or hooks.
+    local animator=require(RS.CollectiblesAnimator)
+    for _,v in pairs(debug.getupvalues(animator.Update))do
+        if type(v)=="table"then
+            local seen=0
+            for id,row in pairs(v)do
+                seen+=1;if seen>4096 then break end
+                if type(row)=="table"and typeof(rawget(row,"Body"))=="Instance"then
+                    local body=row.Body;local decal=body:FindFirstChild("FrontDecal")
+                    if body:IsA("BasePart")and decal then
+                        observeTokenSpawn({ID=id,Pos=body.Position,Icon=decal.Texture,Dur=row.Dur,SpawnTime=row.SpawnTime},body)
+                    end
+                end
+            end
+        end
+    end
+end
+local function tokenExpiry(row,serverNow)
+    local direct=timingByBody[row.Item]
+    if direct then return direct.ExpiresAt,direct.Inactive==true end
+    local known,best=false,nil
+    for _,v in ipairs(timingByKey[row.Key]or{})do
+        known=true
+        if not v.Inactive and v.ExpiresAt>serverNow and(not best or v.ExpiresAt<best)then best=v.ExpiresAt end
+    end
+    return best,known and best==nil
+end
+local function tokenLive(item,source,now)
+    if ignored[item]and ignored[item]>now then return false end
+    if type(item)=="table"then return item.Name==true and source and source[item]~=nil end
+    return typeof(item)=="Instance"and item:IsA("BasePart")and item.Parent~=nil and item.Transparency<0.95
+end
+local function token(s)
+    local now=os.clock();local position=root().Position
+    local tick=workspace:FindFirstChild("ServerTick")
+    local serverNow=tick and tick.Value
+    if now>=nextTokenScan then
+        nextTokenScan=now+0.25;tokenRows={};local groups={};local seen={}
+        local function consider(item,source)
+            if seen[item]then return end;seen[item]=true
+            if not tokenLive(item,source,now)then return end
+            local virtual=type(item)=="table"
+            if typeof(item.Position)~="Vector3"or not inside(item.Position)or math.abs(item.Position.Y-position.Y)>8 then return end
+            local decal=not virtual and item:FindFirstChild("FrontDecal")
+            local icon=tostring(virtual and item.Icon or decal and decal.Texture or ""):match("%d+")
+            if not tokenPriority(icon,modules.Icons,count(s,"Coconut"))then return end
+            local key=tokenPositionKey(icon,item.Position)
+            local row=groups[key]
+            if not row then row={Key=key,Icon=icon,Item=item,Aliases={}};groups[key]=row;tokenRows[#tokenRows+1]=row end
+            row.Aliases[#row.Aliases+1]={Item=item,Source=source}
+            if not virtual then row.Item=item end -- Prefer a real visual over its hidden-data duplicate.
+        end
+        local t=getTracker();if t then for item in pairs(t.tokens)do consider(item,t.tokens)end end
+        local folder=workspace:FindFirstChild("Collectibles")
+        for _,item in ipairs(folder and folder:GetChildren()or{})do consider(item)end
+        if type(serverNow)=="number"then
+            for key,list in pairs(timingByKey)do
+                for i=#list,1,-1 do
+                    local v=list[i]
+                    if v.ExpiresAt+3<serverNow then timingByID[v.ID]=nil;table.remove(list,i)end
+                end
+                if #list==0 then timingByKey[key]=nil end
+            end
+        end
+        A.Collection.Scans+=1
+    end
+    for _,row in ipairs(tokenRows)do
+        row.Valid=false
+        for _,alias in ipairs(row.Aliases)do
+            if tokenLive(alias.Item,alias.Source,now)then row.Valid=true;row.Item=alias.Item;if typeof(alias.Item)=="Instance"then break end end
+        end
+        row.Priority=tokenPriority(row.Icon,modules.Icons,count(s,"Coconut"))
+        local delta=row.Item.Position-position
+        row.Position=row.Item.Position;row.Distance=Vector3.new(delta.X,0,delta.Z).Magnitude
+        row.Valid=row.Valid and row.Priority~=nil and math.abs(delta.Y)<=8
+        row.ExpiresAt=nil;row.Remaining=nil
+        if type(serverNow)=="number"then
+            local expiry,inactive=tokenExpiry(row,serverNow)
+            row.ExpiresAt=expiry;row.Remaining=expiry and expiry-serverNow or nil
+            if inactive or row.Remaining and row.Remaining<=row.Distance/90+0.3 then row.Valid=false end
+        end
+    end
+    local chosen=chooseToken(tokenRows,collectionTarget)
+    if not chosen then
+        if collectionTarget then player.Character:FindFirstChildOfClass("Humanoid"):MoveTo(position)end
+        collectionTarget=nil;A.Collection.Target=nil;return nil
+    end
+    if collectionTarget and collectionTarget.Key==chosen.Key then
+        collectionTarget.Item=chosen.Item;collectionTarget.Aliases=chosen.Aliases
+        collectionTarget.Position=chosen.Position;collectionTarget.Distance=chosen.Distance;collectionTarget.Priority=chosen.Priority
+        collectionTarget.ExpiresAt=chosen.ExpiresAt;collectionTarget.Remaining=chosen.Remaining
+    else
+        if collectionTarget and chosen.Priority<collectionTarget.Priority then A.Collection.Preemptions+=1 end
+        collectionTarget={Key=chosen.Key,Item=chosen.Item,Aliases=chosen.Aliases,Position=chosen.Position,
+            Distance=chosen.Distance,Priority=chosen.Priority,Started=now,ProgressAt=now,BestDistance=chosen.Distance,
+            ExpiresAt=chosen.ExpiresAt,Remaining=chosen.Remaining,
+            Deadline=now+math.max(2,math.min(6,chosen.Distance/90+1.5))}
+    end
+    A.Collection.Candidates=#tokenRows
+    A.Collection.Target={Key=collectionTarget.Key,Priority=collectionTarget.Priority,Distance=collectionTarget.Distance,Remaining=collectionTarget.Remaining}
+    return collectionTarget,collectionTarget.Priority
+end
+local function collectToken(target,h)
+    local now=os.clock()
+    local function retire(reached)
+        for _,alias in ipairs(target.Aliases)do
+            local item=alias.Item
+            if reached then
+                attempts[item]=(attempts[item]or 0)+1
+                -- Atlas hidden entries expire on Dur, rather than on pickup. Never revisit a reached hidden entry.
+                ignored[item]=type(item)=="table"and math.huge or attempts[item]>=3 and math.huge or now+2
+            else ignored[item]=now+3 end
+        end
+        A.Collection[reached and "Reached"or "Blocked"]+=1
+        collectionTarget=nil;A.Collection.Target=nil;nextTokenScan=0
+    end
+    if target.Distance<=2.5 then
+        if not target.ArrivedAt then target.ArrivedAt=now;h:MoveTo(root().Position)end
+        local dwell=type(target.Item)=="table"and 0.25 or 0.45
+        if now-target.ArrivedAt>=dwell then retire(true)end
+        return
+    end
+    target.ArrivedAt=nil
+    if target.Distance<target.BestDistance-0.5 then target.BestDistance=target.Distance;target.ProgressAt=now end
+    if now>target.Deadline or now-target.ProgressAt>1.2 then retire(false);return end
+    if not target.IssuedAt or now-target.IssuedAt>=0.4 then
+        local p=target.Position
+        h:MoveTo(Vector3.new(p.X,root().Position.Y,p.Z));target.IssuedAt=now
+    end
 end
 local function sprout()
     local folder=workspace:FindFirstChild("Sprouts")
@@ -331,7 +495,8 @@ local function worker()
     local eggs=require(RS.EggTypes)
     for _,name in ipairs({"TropicalDrink","Ticket","Coconut"})do modules.Icons[name]=assert(tostring(eggs.Get(name).Icon):match("%d+"))end
     local s=refresh(true);local yes,why=allowed(s);assert(yes,why)
-    acquire();check();identity(getTracker);move(field())
+    acquire();check();identity(getTracker);identity(connectTokenTiming)
+    collectionTarget=nil;tokenRows={};nextTokenScan=0;move(field())
     local h=player.Character:FindFirstChildOfClass("Humanoid");local original=h.WalkSpeed
     restoreSpeed=function()if h.Parent then h:MoveTo(root().Position);if h.WalkSpeed==90 then h.WalkSpeed=original end end end
     local nextMove,nextDig,nextGate=0,0,0;local lootClear=os.clock()
@@ -340,13 +505,12 @@ local function worker()
         assert(h.Parent==player.Character,"Character changed; Coconut job stopped")
         s=refresh()
         if os.clock()>nextGate then local ok,reason=allowed(s);assert(ok,reason);nextGate=os.clock()+1.5 end
-        if craft(s)then check();s=refresh(true);local ok,reason=allowed(s);assert(ok,reason);move(field())end
+        if craft(s)then check();s=refresh(true);local ok,reason=allowed(s);assert(ok,reason);collectionTarget=nil;nextTokenScan=0;move(field())end
         if h.WalkSpeed~=90 then h.WalkSpeed=90 end
         local t,priority=identity(token,s);local sp=sprout()
         if t then
             lootClear=os.clock();status(priority==1 and "Collecting Tropical Drink"or priority==2 and "Collecting Ticket"or "Collecting Coconut")
-            h:MoveTo(t.Position)
-            if(root().Position-t.Position).Magnitude<4 then ignored[t]=os.clock()+0.7 end
+            identity(collectToken,t,h)
         elseif sp then
             lootClear=os.clock();status("Breaking Coconut Field sprout")
             if os.clock()>=nextDig then
@@ -369,13 +533,15 @@ local function worker()
                 end
             end
         end
-        task.wait(0.1)
+        task.wait(0.05)
     end
 end
 local function redraw()
-    runButton.Text=A.Running and "Stop farmer"or "Run farmer"
-    plantButton.Text="Plant Sprouts: "..(A.Plant and "ON"or "OFF")
-    plantButton.BackgroundColor3=A.Plant and Color3.fromRGB(38,130,91)or Color3.fromRGB(48,52,61)
+    identity(function()
+        runButton.Text=A.Running and "Stop farmer"or "Run farmer"
+        plantButton.Text="Plant Sprouts: "..(A.Plant and "ON"or "OFF")
+        plantButton.BackgroundColor3=A.Plant and Color3.fromRGB(38,130,91)or Color3.fromRGB(48,52,61)
+    end)
 end
 function A.SetRunning(value)
     if not value then A.Running=false;redraw();return end
@@ -397,7 +563,7 @@ end
 function A.Unload()
     assert(not A.Running and not A.Busy and not A.Pending and not A.Receipt and not A.CleanupError,"Stop and finish cleanup before unloading")
     for _,c in ipairs(connections)do c:Disconnect()end
-    if gui then gui:Destroy()end
+    if gui then identity(function()gui:Destroy()end)end
     if env.CoconutFarmer==A then env.CoconutFarmer=nil end
 end
 local function ui(class,props,parent)
@@ -406,7 +572,7 @@ end
 gui=ui("ScreenGui",{Name="CoconutFarmerUI",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},identity(function()return type(gethui)=="function"and gethui()or game:GetService("CoreGui")end))
 local frame=ui("Frame",{Size=UDim2.fromOffset(330,242),Position=UDim2.new(0.5,-165,0.5,-121),BackgroundColor3=Color3.fromRGB(20,23,29),BorderSizePixel=0},gui)
 ui("UICorner",{CornerRadius=UDim.new(0,12)},frame)
-local title=ui("TextLabel",{Size=UDim2.new(1,-50,0,42),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Text="Coconut Farmer  ·  1.0.1",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Active=true},frame)
+local title=ui("TextLabel",{Size=UDim2.new(1,-50,0,42),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Text="Coconut Farmer  ·  1.0.2",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Active=true},frame)
 local close=ui("TextButton",{Size=UDim2.fromOffset(34,34),Position=UDim2.new(1,-40,0,4),BackgroundTransparency=1,Text="×",TextSize=25,TextColor3=Color3.new(1,1,1)},frame)
 statusLabel=ui("TextLabel",{Size=UDim2.new(1,-32,0,60),Position=UDim2.fromOffset(16,45),BackgroundTransparency=1,Text="Stopped",TextWrapped=true,TextSize=14,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(200,207,217),TextXAlignment=Enum.TextXAlignment.Left},frame)
 runButton=ui("TextButton",{Size=UDim2.new(1,-32,0,40),Position=UDim2.fromOffset(16,110),BackgroundColor3=Color3.fromRGB(43,105,170),TextColor3=Color3.new(1,1,1),TextSize=15,Font=Enum.Font.GothamBold},frame)
@@ -417,7 +583,7 @@ connections[#connections+1]=runButton.Activated:Connect(function()A.SetRunning(n
 connections[#connections+1]=plantButton.Activated:Connect(function()A.Plant=not A.Plant;redraw()end)
 connections[#connections+1]=close.Activated:Connect(function()if A.Running then A.SetRunning(false);status("Stopping; close again after cleanup")else local ok,e=pcall(A.Unload);if not ok then status(tostring(e))end end end)
 local drag,start,pos
-connections[#connections+1]=title.InputBegan:Connect(function(i)if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then drag=i;start=i.Position;pos=frame.Position end end)
-connections[#connections+1]=Input.InputChanged:Connect(function(i)if drag and(i==drag or i.UserInputType==Enum.UserInputType.MouseMovement)then local d=i.Position-start;frame.Position=pos+UDim2.fromOffset(d.X,d.Y)end end)
+connections[#connections+1]=title.InputBegan:Connect(function(i)if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then drag=i;start=i.Position;pos=identity(function()return frame.Position end)end end)
+connections[#connections+1]=Input.InputChanged:Connect(function(i)if drag and(i==drag or i.UserInputType==Enum.UserInputType.MouseMovement)then local d=i.Position-start;identity(function()frame.Position=pos+UDim2.fromOffset(d.X,d.Y)end)end end)
 connections[#connections+1]=Input.InputEnded:Connect(function(i)if i==drag then drag=nil end end)
 redraw()
