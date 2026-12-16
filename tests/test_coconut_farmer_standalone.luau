@@ -2,9 +2,10 @@ return function(source)
     local n=0
     local function check(v,why)assert(v,why);n+=1 end
     local priority=assert(loadstring('return '..assert(source:match('(function tokenPriority%b().-\nend)')):gsub('function tokenPriority','function')))()
-    local icons={TropicalDrink='drink',Coconut='coconut'}
+    local icons={TropicalDrink='drink',Ticket='ticket',Coconut='coconut'}
     check(priority('drink',icons,500)==1,'Tropical Drinks remain eligible at full Coconut storage')
-    check(priority('coconut',icons,499)==2,'Coconuts are second priority below cap')
+    check(priority('ticket',icons,500)==2,'Tickets are second priority even at full Coconut storage')
+    check(priority('coconut',icons,499)==3,'Coconuts are third priority below cap')
     check(priority('coconut',icons,500)==nil,'No Coconut target at storage cap')
     check(priority('jelly',icons,0)==nil,'Other tokens are ignored')
     local body=assert(source:match('(local function craft%(s%).-)\nlocal function acquire'))

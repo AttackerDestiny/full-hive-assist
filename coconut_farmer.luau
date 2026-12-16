@@ -5,7 +5,7 @@ if env.CoconutFarmer then
     assert(not env.CoconutFarmer.Pending and not env.CoconutFarmer.Receipt,"Unresolved Coconut Farmer request; no restart")
     env.CoconutFarmer.Unload()
 end
-local A={Version="1.0.0",Running=false,Plant=false,Status="Stopped",Pending=nil,Receipt=nil}
+local A={Version="1.0.1",Running=false,Plant=false,Status="Stopped",Pending=nil,Receipt=nil}
 env.CoconutFarmer=A
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -201,7 +201,7 @@ local function getTracker()
     tracked=found;return tracked
 end
 local function tokenPriority(icon,icons,coconuts)
-    return icon==icons.TropicalDrink and 1 or icon==icons.Coconut and coconuts<500 and 2 or nil
+    return icon==icons.TropicalDrink and 1 or icon==icons.Ticket and 2 or icon==icons.Coconut and coconuts<500 and 3 or nil
 end
 local function token(s)
     local best,rank,dist;local seen={}
@@ -329,7 +329,7 @@ local function worker()
     modules={Reqs=require(RS.StatReqs),Monsters=require(RS.ClientMonsterTools),Recipes=require(RS.BlenderRecipes),
         OsTime=require(RS.OsTime),Actives=require(RS.PlayerActives),Collect=require(RS.Collectors.LocalCollect).Run,Icons={}}
     local eggs=require(RS.EggTypes)
-    for _,name in ipairs({"TropicalDrink","Coconut"})do modules.Icons[name]=assert(tostring(eggs.Get(name).Icon):match("%d+"))end
+    for _,name in ipairs({"TropicalDrink","Ticket","Coconut"})do modules.Icons[name]=assert(tostring(eggs.Get(name).Icon):match("%d+"))end
     local s=refresh(true);local yes,why=allowed(s);assert(yes,why)
     acquire();check();identity(getTracker);move(field())
     local h=player.Character:FindFirstChildOfClass("Humanoid");local original=h.WalkSpeed
@@ -344,7 +344,7 @@ local function worker()
         if h.WalkSpeed~=90 then h.WalkSpeed=90 end
         local t,priority=identity(token,s);local sp=sprout()
         if t then
-            lootClear=os.clock();status(priority==1 and "Collecting Tropical Drink"or "Collecting Coconut")
+            lootClear=os.clock();status(priority==1 and "Collecting Tropical Drink"or priority==2 and "Collecting Ticket"or "Collecting Coconut")
             h:MoveTo(t.Position)
             if(root().Position-t.Position).Magnitude<4 then ignored[t]=os.clock()+0.7 end
         elseif sp then
@@ -363,9 +363,9 @@ local function worker()
             end
         elseif os.clock()-lootClear>=0.6 then
             if not plant(s)then
-                if not A.Plant then status("Planting OFF; waiting for sprouts / collecting drinks and Coconuts")end
+                if not A.Plant then status("Planting OFF; waiting for sprouts / collecting drinks, tickets and Coconuts")end
                 if count(s,"Coconut")>=500 then
-                    status(s.BlenderState and "500 Coconuts; Blender busy. Collecting Tropical Drinks"or "500 Coconuts; need 100 Oil + 100 Enzymes to craft 50 drinks")
+                    status(s.BlenderState and "500 Coconuts; Blender busy. Collecting drinks and tickets"or "500 Coconuts; need 100 Oil + 100 Enzymes to craft 50 drinks")
                 end
             end
         end
@@ -406,13 +406,13 @@ end
 gui=ui("ScreenGui",{Name="CoconutFarmerUI",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},identity(function()return type(gethui)=="function"and gethui()or game:GetService("CoreGui")end))
 local frame=ui("Frame",{Size=UDim2.fromOffset(330,242),Position=UDim2.new(0.5,-165,0.5,-121),BackgroundColor3=Color3.fromRGB(20,23,29),BorderSizePixel=0},gui)
 ui("UICorner",{CornerRadius=UDim.new(0,12)},frame)
-local title=ui("TextLabel",{Size=UDim2.new(1,-50,0,42),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Text="Coconut Farmer  ·  1.0.0",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Active=true},frame)
+local title=ui("TextLabel",{Size=UDim2.new(1,-50,0,42),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Text="Coconut Farmer  ·  1.0.1",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Active=true},frame)
 local close=ui("TextButton",{Size=UDim2.fromOffset(34,34),Position=UDim2.new(1,-40,0,4),BackgroundTransparency=1,Text="×",TextSize=25,TextColor3=Color3.new(1,1,1)},frame)
 statusLabel=ui("TextLabel",{Size=UDim2.new(1,-32,0,60),Position=UDim2.fromOffset(16,45),BackgroundTransparency=1,Text="Stopped",TextWrapped=true,TextSize=14,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(200,207,217),TextXAlignment=Enum.TextXAlignment.Left},frame)
 runButton=ui("TextButton",{Size=UDim2.new(1,-32,0,40),Position=UDim2.fromOffset(16,110),BackgroundColor3=Color3.fromRGB(43,105,170),TextColor3=Color3.new(1,1,1),TextSize=15,Font=Enum.Font.GothamBold},frame)
 plantButton=ui("TextButton",{Size=UDim2.new(1,-32,0,38),Position=UDim2.fromOffset(16,158),TextColor3=Color3.new(1,1,1),TextSize=15,Font=Enum.Font.Gotham},frame)
 for _,b in ipairs({runButton,plantButton})do ui("UICorner",{CornerRadius=UDim.new(0,8)},b)end
-ui("TextLabel",{Size=UDim2.new(1,-32,0,28),Position=UDim2.fromOffset(16,202),BackgroundTransparency=1,Text="Drinks → Coconuts  |  Walk 90 · Tween 40",TextSize=12,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(140,151,168)},frame)
+ui("TextLabel",{Size=UDim2.new(1,-32,0,28),Position=UDim2.fromOffset(16,202),BackgroundTransparency=1,Text="Drink → Ticket → Coconut  |  90 / 40",TextSize=12,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(140,151,168)},frame)
 connections[#connections+1]=runButton.Activated:Connect(function()A.SetRunning(not A.Running)end)
 connections[#connections+1]=plantButton.Activated:Connect(function()A.Plant=not A.Plant;redraw()end)
 connections[#connections+1]=close.Activated:Connect(function()if A.Running then A.SetRunning(false);status("Stopping; close again after cleanup")else local ok,e=pcall(A.Unload);if not ok then status(tostring(e))end end end)

@@ -1,4 +1,4 @@
-December16: [Standalone Coconut Farmer](COCONUT_FARMER.md) is available separately as [coconut_farmer.luau](coconut_farmer.luau). Independent Run/Plant switches; Tropical Drink then Coconut collection; physical Blender trips for exact 50-drink batches at 500 Coconuts. This does not replace Feather's progression bundle.
+December16: [Standalone Coconut Farmer](COCONUT_FARMER.md) is available separately as [coconut_farmer.luau](coconut_farmer.luau). Independent Run/Plant switches; Tropical Drink, Ticket, then Coconut collection; physical Blender trips for exact 50-drink batches at 500 Coconuts. This does not replace Feather's progression bundle.
 
 December11 / v1.8.233: funded SSA missing-Mythic hunts use the game's Until Gifted mode at every refill stage, including10k. Existing task/slot and restoration safeguards are preserved. Bulk hunting waits while Royal Jelly is reserved for crafting.
 
@@ -272,3 +272,4 @@ For an explicitly authorized no-spend movement check,queue `getgenv().FullHiveLa
 ### Fixed Gold Egg and Star Jelly pickups (v1.8.192)
 `gated_treasure_pickup.luau` runs in the serialized progression worker. It selects real visible parts inside verified fixed-spawn neighborhoods and uses the existing AlignPosition/noclip pickup movement. Gold Cave requires the actual 15 Bee Gate; the Blender and inner-room Star Jellies require their actual badge gates; Dapper and Petal passage use their own actual gate requirements. Gummy Lair also requires the supplied Atlas source's Goo rank2 prerequisite. Unknown, missing, or unmet entry checks wait without travel. No rejoin or token-setting changes occur.
 Per-location account/job receipts retain baselines and failed-attempt history. Verification requires the specific location's collected visual plus an inventory gain and new server treasure record, preventing a different Star Jelly pickup from confirming an earlier failed trip. A still-visible, uncollected passive pickup may retry after30 seconds and fresh access checks; pending/uncertain item requests remain blocking and are never replayed. Tests are in `tests/test_gated_treasure_pickup.luau` and the connected suite.
+
