@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.251"
+local SCRIPT_VERSION = "1.8.252"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2342,6 +2342,7 @@ local function discoverySnapshot(s)
     local cells=scan(s)
     local decision=progression and progression.inspect(s) or {}
     decision.discoveryLease=discoveryLease
+    decision.ssaAvailable=supremeStarFundingStopped(s)
     if Config.Layout50 and select(2,scan(s))>=46 and starEggUses(s)>=2 then
         decision.layoutEvents={Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=Policy.count(cells,"Bear")>0}
     end
@@ -2355,6 +2356,9 @@ local function mythicDiscoveryStep(s,p)
         end
         if p.discoveryBlocked then return true,p.discoveryBlocked end
         local seen=MythicDiscovery.discovered(s,Types)
+        if discoveryLease.Phase=="acquire"and not seen and supremeStarFundingStopped(s)then
+            return true,"Waiting for gifted discovery history before restoration"
+        end
         if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or supremeStarFundingStopped(s))then
             local c=find(scan(s),discoveryLease)
             if c and Policy.gifted(c)and c.bee.Type==discoveryLease.Mythic and not seen[discoveryLease.Mythic]then
@@ -2387,6 +2391,11 @@ local function mythicDiscoveryStep(s,p)
             if not rollTask and p.target then ensureRollTask(p)end
             return false
         end
+    end
+    local completed=MythicDiscovery.completion(s,Types,supremeStarFundingStopped(s))
+    if completed then
+        Report.MythicDiscovery={Action="complete",Reason=completed}
+        return false
     end
     if not discoveryLease and not rollTask and p.layout50 and p.target and p.target.bee.Type=="Baby"
         and Policy.count(scan(s),"Baby")>(p.babyGoal or 4)then return false end
@@ -2459,6 +2468,7 @@ local function mythicDiscoveryStep(s,p)
                 and (not req or Reqs.Check(fresh,req))
         end
         if funded(s) then return buy("Ticket",500,"TicketDispenser",nil,funded)~=false end
+        if supremeStarFundingStopped(s)then return false end
         return true,"Saving honey for the next 500-ticket Star Treat pack"
     end
     if action.kind~="feed" then return false end
@@ -2472,6 +2482,10 @@ local function mythicDiscoveryStep(s,p)
     assert(Report.Actions<Config.MaxActions,"Action limit reached")
     local baseline=MythicDiscovery.feedBaseline(s,freshCells,freshAction)
     near(hiveFloor());assertAtlasPaused()
+    if supremeStarFundingStopped(Cache:Get())then
+        Report.MythicDiscovery={Action="complete",Reason="Supreme Star Amulet available; discovery feeding stopped"}
+        release();return false
+    end
     Report.Phase="mythic-discovery";Report.Activity="Feeding "..action.amount.." "..action.item.." to "..action.name
     local remaining,accepted,comb=invokeRequest(Events.ConstructHiveCellFromEgg,baseline,action.x,action.y,action.item,action.amount,false)
     local receipt=assert(env.FullHiveUncertain,"Feeding receipt missing")
@@ -2989,14 +3003,14 @@ local function readUIStatus()
     local jelly=tostring(Report.RoyalJelly or 0).." jelly"
     local refill=(Report.QuotaInventoryOnly or Report.DiscoveryOwnedJelly)and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
     local giftedTypes=Report.DiscoveredGiftedTypes
-    if giftedTypes==nil and Cache and Types then
+    local uiStats={}
+    if Cache and Types then
         local ok,stats=pcall(function()return Cache:Get()end)
-        if ok then giftedTypes=FeatherWindUI.giftedDiscoveryCount(stats,Types) end
+        if ok then uiStats=stats;if giftedTypes==nil then giftedTypes=FeatherWindUI.giftedDiscoveryCount(stats,Types)end end
     end
     return {
         giftedTypes=giftedTypes,
-        mythicDiscovery=pg.DiscoveryPreparation and not pg.QueueMaterialsReady and not(Report.MythicDiscovery and Report.MythicDiscovery.StarTreatFunded)and "Preparing combined gear materials"
-            or Report.MythicDiscovery and (Report.MythicDiscovery.Reason or (Report.MythicDiscovery.Action.." · "..tostring(Report.MythicDiscovery.Type or ""))),
+        mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
             or (env.FullHiveStarRunning and env.AutoGiftedStarReport and

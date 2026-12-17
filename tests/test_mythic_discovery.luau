@@ -30,6 +30,19 @@ return function(M)
     stats.Eggs.Star=2;check(not M.unlocked(history,stats,cells,44),"Unused Star Eggs block feeding");stats.Eggs.Star=0
     cells[1].bee.Traits={};check(not M.unlocked(history,stats,cells,44),"All six gifted Legendary goals required");cells[1].bee.Traits={"Gifted"}
     local d={discoveryPreparation=true,queueMaterialsReady=true,reservedItems={}}
+    do
+        local s=clone(stats);s.Amulets={Star={Type="Supreme Star Amulet",Mods={}}};s.Eggs.Pineapple=5000
+        check(M.plan(s,cells,types,{}).kind=="complete","Equipped SSA finishes discovery even with no preparation flag")
+        check(M.status(s,types,nil,{},nil):find("equipped",1,true)~=nil,"SSA UI overrides the misleading post-Star preparation fallback")
+        check(M.status(s,types,{Action='feed',Type='Fuzzy'},{DiscoveryPreparation=true,QueueMaterialsReady=false},nil):find("feeding stopped",1,true)~=nil,"Fresh SSA UI overrides stale feeding/material status")
+        check(M.status(s,types,nil,{}, {Original='Tadpole'}):find("restoring borrowed Tadpole",1,true)~=nil,"SSA completion does not conceal mandatory borrowed-cell restoration")
+        check(M.plan(stats,cells,types,{ssaAvailable=true}).kind=='complete','Verified SSA availability stops discovery before material/quest gates')
+        local t,history={},{}
+        for i=1,40 do t['Bee'..i]={ID=i};history[#history+1]=i end
+        check(M.plan({DiscGiftTypes=history,Eggs={}},cells,t,{}).kind=='complete','Forty verified distinct types stop fruit hunting without needing all six gifted Mythics')
+        history[40]=39
+        check(M.completion({DiscGiftTypes=history},t)==nil,'Duplicate discovery entries cannot invent forty types')
+    end
     check(M.plan(stats,cells,types,{}).kind=="wait","Preparation flag required")
     d.queueMaterialsReady=false;check(M.plan(stats,cells,types,d).kind=="wait","All queued gear materials required");d.queueMaterialsReady=true
     check(M.plan(stats,cells,types,d).kind=="acquire","No normal Mythic requests ordinary safe-slot acquisition")

@@ -66,6 +66,28 @@ function M.discovered(stats,types)
     end
     return out
 end
+function M.completion(stats,types,available)
+    local star=(stats.Amulets or{}).Star
+    if type(star)=="table"and star.Type=="Supreme Star Amulet"and type(star.Mods)=="table"then
+        return "Complete · Supreme Star Amulet equipped; discovery feeding stopped"
+    end
+    local seen=M.discovered(stats,types);local count=0
+    for _ in pairs(seen or{})do count+=1 end
+    if count>=40 then return "Complete · 40 gifted types discovered; discovery feeding stopped"end
+    if available==true then return "Complete · Supreme Star Amulet unlocked; discovery feeding stopped"end
+end
+function M.status(stats,types,report,progression,lease)
+    local done=M.completion(stats,types)
+    if done then
+        if lease then return "SSA ready · restoring borrowed "..tostring(lease.Original).." before finishing"end
+        return done
+    end
+    if progression.DiscoveryPreparation and not progression.QueueMaterialsReady and not(report and report.StarTreatFunded)then
+        return "Preparing combined gear materials"
+    end
+    if report then return report.Reason or(report.Action.." · "..tostring(report.Type or""))end
+    return "Waiting for post-Star preparation"
+end
 function M.eventsGifted(cells,types,allowed)
     for _,c in ipairs(cells) do
         local info=c.bee and types[c.bee.Type]
@@ -91,6 +113,8 @@ function M.fundedSSA(stats,cells,types,decision)
     return treats~=nil and tickets~=nil and treats+math.floor(tickets/1000)>=40-discovered
 end
 function M.plan(stats,cells,types,decision)
+    local done=M.completion(stats,types,decision.ssaAvailable)
+    if done then return {kind="complete",reason=done}end
     if not decision.discoveryPreparation then return {kind="wait",reason="post-Star goals incomplete"} end
     local funded=M.fundedSSA(stats,cells,types,decision)
     if not decision.queueMaterialsReady and not funded then return {kind="wait",reason="preparing combined material queue"} end

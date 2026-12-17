@@ -4,7 +4,7 @@ return function(runtime,M)
         "local Report,env,Config,Events,MythicDiscovery=H.Report,H.env,H.Config,{},H.M\n"..
         "local rollTask,basicLock=H.rollTask;local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return {Name='hive'}end;local function scan()return H.cells end;local function find(cells,k)for _,c in ipairs(cells)do if c.x==k.x and c.y==k.y then return c end end end;local Types={Spicy={ID=1}};local discoverySnapshot=H.snapshot;local acquire,move,near,release=H.acquire,H.move,H.near,H.release\n"..
         "local refresh,invokeRequest=H.refresh,H.invoke;local mode=function(name)assert(name=='off')end\n"..
-        "local function hiveFloor()return {}end;local function assertAtlasPaused()assert(H.leased)end\n"..
+        "local Cache={Get=function()return H.current or{}end};local function hiveFloor()return {}end;local function assertAtlasPaused()assert(H.leased);if H.afterPause then H.afterPause()end end\n"..
         "local buy,fixedShopPackage,Packages,Reqs,hiveHoneyReserve=H.buy,H.package,H.Packages,H.Reqs,H.reserve\n"..
         "local AmuletPolicy={starTarget=function()end};local progression={eventCurrency=function(s)return s.Eggs.Ticket or 0 end}\n"..
         "local supremeStarFundingStopped=H.ssaReady or function()return false end\n"..
@@ -45,14 +45,17 @@ return function(runtime,M)
         env.FullHiveSSAFundingStop=nil
         check(worker({Amulets={Star={rank=5}}}),"Owned Supreme Star Amulet proves access")
     end
-    for _,scenario in ipairs({"feed","early-gift","reject","changed-decision","tickets","overshoot","treat","unaffordable","acquire","ssa-ready","ssa-final-guard"})do
+    for _,scenario in ipairs({"feed","early-gift","reject","changed-decision","tickets","overshoot","treat","unaffordable","acquire","ssa-ready","ssa-final-guard","ssa-feed-start","ssa-feed-travel","ssa-feed-dispatch"})do
         local H={M=M,Report={Actions=0,Progression={DiscoveryPreparation=true}},env={},Config={AutoPurchase=true,MaxActions=100},calls=0}
         local cell={x=1,y=1,bee={Type="Fuzzy",Traits={},Birth=9}}
         if scenario=="acquire"then cell.bee.Type="Tadpole"end
         local s={Honey=1000,UnlockedCells=44,Eggs={Pineapple=2500,Ticket=750},Honeycomb={x1={y1=cell.bee}}}
+        H.current=s
         local action={kind="feed",name="Fuzzy",item="Pineapple",amount=2000,x=1,y=1}
         if scenario=="tickets" or scenario=="overshoot" or scenario=="treat" or scenario=="unaffordable"or scenario=="ssa-ready"or scenario=="ssa-final-guard"then action={kind="fund-star-treat",name="Fuzzy"}end
-        local readyChecks=0;H.ssaReady=function()readyChecks+=1;return scenario=="ssa-ready"or scenario=="ssa-final-guard"and readyChecks>=4 end
+        local readyChecks=0;H.ssaReady=function()readyChecks+=1;return scenario=="ssa-ready"or scenario=="ssa-final-guard"and readyChecks>=4
+            or scenario=="ssa-feed-start"or scenario=="ssa-feed-travel"and H.leased==true or scenario=="ssa-feed-dispatch"and H.dispatchReady==true end
+        if scenario=="ssa-feed-dispatch"then H.afterPause=function()H.dispatchReady=true end end
         if scenario=="overshoot"then s.Eggs.Ticket=999 end
         if scenario=="treat"then s.Eggs.Ticket=1250 end
         if scenario=="unaffordable"then s.Honey=99 end
@@ -85,7 +88,9 @@ return function(runtime,M)
         end
         local worker=factory(H);local p={candidates={cell},complete=true}
         local ok,did=pcall(worker,s,p)
-        if scenario=="ssa-ready"or scenario=="ssa-final-guard"then check(ok and not did and not H.bought and H.calls==0,"SSA eligibility stops discovery funding before any purchase")
+        if scenario=="ssa-feed-start"or scenario=="ssa-feed-travel"or scenario=="ssa-feed-dispatch"then
+            check(ok and not did and H.calls==0 and not H.leased,"SSA readiness blocks fruit feeding at start, after travel and immediately before dispatch")
+        elseif scenario=="ssa-ready"or scenario=="ssa-final-guard"then check(ok and not did and not H.bought and H.calls==0,"SSA eligibility stops discovery funding before any purchase")
         elseif scenario=="reject"then check(not ok and H.env.FullHiveUncertain~=nil and H.calls==1,"Rejected feed stays unresolved and is never replayed")
         elseif scenario=="feed"or scenario=="early-gift"then
             check(ok and did and H.env.FullHiveUncertain==nil and not H.leased,"Verified feed clears only its own receipt and releases Atlas")
