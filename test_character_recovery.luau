@@ -2,8 +2,8 @@
 return function(runtime)
     local helpers=assert(runtime:match("(local CHARACTER_UNAVAILABLE = {}.-)\nlocal function distance"),"Character helpers missing")
     local recovery=assert(runtime:match("(local function runWithCharacterRecovery%(%)%s.-)\nlocal function makeUI"),"Recovery loop missing")
-    local factory=assert(loadstring("return function(player,env,Report,run,release,checkStop,task)\nlocal STATS_READ_TIMEOUT={}\nlocal PAUSE_REQUESTED={}\n"..helpers.."\n"..recovery..
-        "\nreturn runWithCharacterRecovery,root,characterRoot,CHARACTER_UNAVAILABLE,MOVEMENT_TIMEOUT,STATS_READ_TIMEOUT,PAUSE_REQUESTED\nend"))()
+    local factory=assert(loadstring("return function(player,env,Report,run,release,checkStop,task)\nlocal STATS_READ_TIMEOUT={}\nlocal PAUSE_REQUESTED={}\nlocal lastTimedStatsRead,recoveredStatsRead;local game={JobId='job'};player.UserId=player.UserId or 1;\n"..helpers.."\n"..recovery..
+        "\nreturn runWithCharacterRecovery,root,characterRoot,CHARACTER_UNAVAILABLE,MOVEMENT_TIMEOUT,STATS_READ_TIMEOUT,PAUSE_REQUESTED,function(r)lastTimedStatsRead=r end,function()return recoveredStatsRead end\nend"))()
     local checked=0
     local function check(value,message) assert(value,message); checked+=1 end
     do
@@ -173,13 +173,14 @@ return function(runtime)
     end
     -- Scheduler-only stats recovery tests. No transport wrapper or remote is
     -- run: the rejected historical transport fixture remains excluded.
-    for _,failure in ipairs({"resolved","late-read","stuck","twice","mutation-pending","uncertain",
+    for _,failure in ipairs({"resolved","late-read","stuck","twice","mutation-pending","uncertain","child-uncertain",
         "star-pending","star-running","child-running","request-replaced","uncertain-during-wait","stop","release-failure"})do
         local read={Name="RetrievePlayerStats"};local lease={x=4,y=8};local batch={Amount=4000}
         local env={FullHiveRollTask=lease,FullHiveJellyBatch=batch,FullHiveAtlasOwned=true}
         if failure=="late-read"or failure=="stuck"or failure=="request-replaced"or failure=="uncertain-during-wait"then env.FullHivePending=read end
         if failure=="mutation-pending"then env.FullHivePending={Name="ItemPackageEvent"}end
         if failure=="uncertain"then env.FullHiveUncertain={Unresolved=true}end
+        if failure=="child-uncertain"then env.AutoHiveUncertain={Unresolved=true}end
         if failure=="star-pending"then env.AutoHivePendingRequest={Unresolved=true}end
         if failure=="star-running"then env.FullHiveStarRunning=true end
         if failure=="child-running"then env.AutoGiftedStarRunning=true end
@@ -219,6 +220,25 @@ return function(runtime)
         end
         check(env.FullHiveRollTask==lease and env.FullHiveJellyBatch==batch,"Read recovery preserves task/admission identity")
         check(report.Actions==19 and report.RoyalJellyUsed==285,"Read recovery preserves spending counters")
+    end
+    do
+        local report={StatsReadSuccesses=5,Actions=0};local env={};local reads={}
+        for i=1,2 do reads[i]={Name='RetrievePlayerStats',Owner=1,Job='job',Completed=true,Ok=true,CompletedAt=0,Stats={Eggs={}}}end
+        local runs,releases=0,0;local token,setRead,getRecovered
+        local loop,_,_,_,_,sentinel,_,set,get=factory({Character=character(100,true)},env,report,function()
+            runs+=1
+            if runs==1 then setRead(reads[1]);error(token,0)end
+            if runs==2 then
+                check(getRecovered()==reads[1],'Recovery retains the actual completed original response')
+                report.StatsReadSuccesses+=1
+                setRead(reads[2]);error(token,0)
+            end
+            check(getRecovered()==reads[2],'Later independent timeout retains its own native response')
+        end,function()releases+=1 end,function()end,{wait=function()error('Unexpected wait')end})
+        token=sentinel;setRead=set;getRecovered=get
+        local ok=pcall(loop)
+        check(ok and runs==3 and releases==2 and report.StatsReadRecoveries==2,'A successful read resets recovery eligibility instead of a lifetime one-shot stop')
+        check(report.Actions==0 and not env.FullHiveUncertain,'Repeated read recovery never invents or replays an item action')
     end
     do
         local floorSource=assert(runtime:match("(local function hiveFloor%(%).-)%-%- A private error token"))
