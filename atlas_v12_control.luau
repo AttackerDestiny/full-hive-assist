@@ -17,10 +17,13 @@ return function(H)
         end
         return enabled
     end
+    local function attached(meta)
+        return meta.Instance:IsDescendantOf(H.root())or(H.attached and H.attached(meta.Instance)==true)
+    end
     local function registry()
         if cached then
             local p=cached.home and cached.home.stop_everything
-            if switch(p)and p.Instance:IsDescendantOf(H.root())then return cached end
+            if switch(p)and attached(p)then return cached end
             cached=nil;nextSearch=0
         end
         if H.clock()<nextSearch then return nil end
@@ -28,7 +31,7 @@ return function(H)
         local found
         for _,r in ipairs(H.tables())do
             local home=rawget(r,"home");local p=type(home)=="table"and rawget(home,"stop_everything")
-            if switch(p)and p.Text=="Stop Everything"and p.Instance:IsDescendantOf(H.root())then
+            if switch(p)and p.Text=="Stop Everything"and attached(p)then
                 assert(not found or found==r,"Multiple live Atlas 1.2 registries")
                 found=r
             end
@@ -119,3 +122,4 @@ return function(H)
     end
     return N
 end
+

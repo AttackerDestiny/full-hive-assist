@@ -1,6 +1,6 @@
 return function(create)
  local n=0;local function check(v,m)assert(v,m);n+=1 end
- local function fixture()
+ local function fixture(detachedBinding)
   local root={};local now,searches,clicks=0,0,0;local callbacks,values={},{}
   local function instance(v,k)return type(v)=='table'and(v.Class==k or k=='GuiObject'and(v.Class=='Frame'or v.Class=='TextButton'))end
   local function control(text,config,key)
@@ -20,7 +20,7 @@ return function(create)
   callbacks[option.MouseButton1Click]={{Function=function()clicks+=1;cfg.field1='Sunflower Field';button.Text='   Field: Sunflower Field'end}}
   r.farming.field1={Value1=cfg,Value2='field1',Button=button,Items={['Sunflower Field']={option}}}
   local tables={r}
-  local api=create({root=function()return root end,clock=function()return now end,wait=function(dt)now+=dt end,
+  local api=create({root=function()return root end,attached=function(part)return detachedBinding==true and part==pause.Instance end,clock=function()return now end,wait=function(dt)now+=dt end,
    instance=instance,tables=function()searches+=1;return tables end,connections=function(signal)return callbacks[signal]or{}end,
    values=function(f)return values[f]or{}end})
   return {api=api,r=r,pause=pause,prog=prog,config=config,values=values,callbacks=callbacks,
@@ -53,6 +53,10 @@ return function(create)
  f.time(6);f.api.named('Stop Everything');searches=f.counts();check(searches==2,'Unavailable registry is retried after cooldown')
  f=fixture();f.pause.Instance.Attached=false
  missing,_,native=f.api.named('Stop Everything');check(not missing and not native,'Detached old registry cannot control a live Atlas session')
+ f=fixture(true);f.pause.Instance.Attached=false
+ row,_,native=f.api.named('Stop Everything')
+ check(native and row.Cell==f.pause,'Exact native tab callback binding proves detached active Home contents')
+ f.api.set(row,true);check(f.pause.Toggled,'Detached native Home switch remains callable and verified')
  f=fixture();local second=fixture();f.tables({f.r,second.r})
  -- Both fixtures must point at the same actual UI root for the ambiguity test.
  second.pause.Instance.IsDescendantOf=function()return true end

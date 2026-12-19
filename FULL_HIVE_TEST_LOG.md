@@ -2341,3 +2341,7 @@ Live SpiderArceusX/job a349c900-5982-44cd-bfd8-7fda06ccfc43 had4giftedBaby,1gift
 Gear dependency checks accept verified ownership without equipment. Exact saved ownership arrays/maps are read before native fallback; table-valued dependency lists are flattened. Slot/badge/quest/inventory/quota guards remain. Offline PASS 10922; bundle UTF8 and 42 compatibility markers validated.
 Live Yzzz450 inventory confirmed purchased Beekeeper's Mask (equipped at inspection, earlier unequipped report not reproduced). Regression covers swapped-out saved ownership. Safe maintenance verified runtime/report/UI 1.8.255: Yzzz450 StartedAt 1797671183, uggydk 1797671190, both running without reported errors/pending uncertainty; Yzzz material target Bubble Mask. QuackTest02 excluded. No item action required to prove this change.
 
+
+## v1.8.256 - Detached Atlas Home switch
+Yzzz450 stopped after three actions with Stop Everything unavailable during movement cleanup; current native registry and checkbox subsequently readable. Native inactive-tab detachment could exclude Home registry from discovery. Added exact live tab-callback ancestry fallback. Regression includes detached recognized Home and rejects unbound detached registry. OFFLINE PASS 10924; UTF8/42 markers valid. Yzzz deployment blocked by existing CleanupError/Atlas ownership; retained without clearing or replay. Uggy execution scheduled once, verified separately below.
+

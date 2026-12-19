@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.255"
+local SCRIPT_VERSION = "1.8.256"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -100,7 +100,10 @@ local function uiParent()
     end
     return game:GetService("CoreGui")
 end
-local atlasV12=createAtlasV12Control({root=uiParent,clock=os.clock,wait=task.wait,values=atlasValues,
+local atlasV12=createAtlasV12Control({attached=function(part)
+    for _,tab in ipairs(atlasTabs(uiParent()))do if part:IsDescendantOf(tab)then return true end end
+    return false
+end,root=uiParent,clock=os.clock,wait=task.wait,values=atlasValues,
     call=function(callback)return atlasAccess(callback)end,
     connections=function(signal)return getconnections(signal)end,
     tables=function()return type(filtergc)=="function"and filtergc("table",{Keys={"home","farming","toys","uicolor"}},false)or{}end,
@@ -3269,4 +3272,5 @@ if not ok then
     if not stoppedByUser then Report.Error=err; warn("[Full Hive] "..err) end
 end
 env.FullHiveRunning=false
+
 
