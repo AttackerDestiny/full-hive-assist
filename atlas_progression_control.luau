@@ -122,6 +122,10 @@ return function(H)
         return rows
     end
     local function controls()
+        if H.nativeRows then
+            local rows,why,detected=H.nativeRows(disabled)
+            if detected then return rows,why end
+        end
         if cached then
             local ok,alive=pcall(cachedAlive)
             if ok and alive then counters.CacheHits+=1;return cached.Rows end
@@ -135,7 +139,8 @@ return function(H)
         local result={}
         for _,row in ipairs(rows) do
             if rawget(row.Cell,row.Key)==true and apply then
-                assert(H.activate(row.Button,row.Callback),"Cannot disable Atlas "..row.Name)
+                if row.Native then H.nativeSet(row,false)
+                else assert(H.activate(row.Button,row.Callback),"Cannot disable Atlas "..row.Name)end
                 local deadline=os.clock()+3
                 while rawget(row.Cell,row.Key)==true and os.clock()<deadline do task.wait(0.05) end
             end

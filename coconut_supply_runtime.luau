@@ -27,6 +27,7 @@ return function(H)
     end
     local function token(need)
         local best,bestPriority,bestDistance
+        if tracked.Refresh then tracked.Refresh()end
         for item in pairs(tracked.tokens)do
             local virtual=type(item)=="table"and item.Name==true
             if virtual or typeof(item)=="Instance"and item:IsA("BasePart")and item.Parent then

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.253"
+local SCRIPT_VERSION = "1.8.254"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -100,6 +100,16 @@ local function uiParent()
     end
     return game:GetService("CoreGui")
 end
+local atlasV12=createAtlasV12Control({root=uiParent,clock=os.clock,wait=task.wait,values=atlasValues,
+    call=function(callback)return atlasAccess(callback)end,
+    connections=function(signal)return getconnections(signal)end,
+    tables=function()return type(filtergc)=="function"and filtergc("table",{Keys={"home","farming","toys","uicolor"}},false)or{}end,
+    instance=function(v,class)return typeof(v)=="Instance"and v:IsA(class)end})
+local atlasV12Tokens=createAtlasV12Tokens({
+    access=function(callback)return atlasAccess(callback)end,
+    anchor=function()local row=atlasV12.named("Stop Everything");return row and row.Button end,
+    tables=function()return filtergc("table",{Keys={"field","tokensmap","dupedtokens"}},false)end,
+    vector=function(v)return typeof(v)=="Vector3"end,clock=os.clock})
 local function activateRaw(button, callback)
     -- Native GuiButton activation is the reliable path on Arceus Android.
     -- Executor signal APIs may return success without dispatching the UI event.
@@ -471,6 +481,10 @@ local function near(part)
 end
 local atlasPauseControl
 local function atlasToggleRaw()
+    if atlasV12 then
+        local native,why,detected=atlasV12.named("Stop Everything")
+        if detected then assert(native,why);return native.Button,{Cell=native.Cell,Key=native.Key},native.Callback end
+    end
     local coreGui = uiParent()
     local cached=atlasPauseControl
     if cached and cached.Button.Parent and cached.Label.Parent==cached.Button
@@ -550,6 +564,10 @@ local function atlasControl(timeout)
     error("Atlas Stop Everything was not ready: "..tostring(lastError),0)
 end
 local function atlasNamedToggleRaw(labelText,key)
+    if atlasV12 then
+        local native,why,detected=atlasV12.named(labelText,key)
+        if detected then return (assert(native,why))end
+    end
     assert(type(getconnections)=="function","Atlas UI callbacks unavailable")
     local roots={uiParent()};for _,tab in ipairs(atlasTabs(roots[1]))do roots[#roots+1]=tab end
     local matches,seen={},{}
@@ -637,6 +655,8 @@ local function syncHideTokens()
                 end,
                 animator=function()return require(assert(game.ReplicatedStorage:FindFirstChild("CollectiblesAnimator"),"CollectiblesAnimator unavailable"))end,
                 bridge=function()
+                    local nativeFilter,nativeTracked,detected=atlasAccess(atlasV12Tokens)
+                    if detected then return nativeFilter,nativeTracked end
                     assert(type(filtergc)=="function","Token tracker discovery unavailable")
                     local filter,tracked
                     for _,v in ipairs(filtergc("table",{Keys={"TokenSpawn","DupedTokenSpawn","list"}},false))do
@@ -1439,6 +1459,8 @@ local function initializeProgression()
     local reader=atlasValues
     assert(type(reader)=="function" and type(getconnections)=="function","Atlas spending controls cannot be verified on this executor")
     atlasFarmOnly=createAtlasProgressionControl({core=uiParent(),
+        nativeRows=function(disabled)return atlasV12.rows(disabled)end,
+        nativeSet=function(row,value)return atlasV12.set(row,value)end,
         findLabels=function(text) return findText(uiParent(),text) end,
         window=function() return atlasWindow(uiParent()) end,
         upvalues=reader,connections=getconnections,activate=activate})
@@ -1490,12 +1512,20 @@ local function initializeProgression()
         occupied=function() return #scan(Cache:Get()) end,
         get=function()
             return fieldAccess(function()
+            if atlasV12 then
+                local field,why,detected=atlasV12.field()
+                if detected then assert(field,why);return field end
+            end
             local control=fieldControl()
             return control and control.Text:match("^%s*Field:%s*(.-)%s*$")
             end)
         end,
         set=function(field)
             return fieldAccess(function()
+            if atlasV12 then
+                local observed,why,detected=atlasV12.field(field)
+                if detected then assert(observed,why);return observed==field end
+            end
             local control=fieldControl()
             if not control or type(getconnections)~="function" then return false end
             if control.Text:match("^%s*Field:%s*(.-)%s*$")==field then return true end
@@ -1736,6 +1766,8 @@ local function initializeProgression()
             local hook=env.FullHiveTokenVisualHook
             local owner=hook and hook.Owner
             if owner and owner.Enabled and owner.Tracked then return owner.Tracked end
+            local _,nativeTracked,detected=atlasAccess(atlasV12Tokens)
+            if detected then return nativeTracked end
             if coconutTracker then return coconutTracker end
             local found
             for _,value in ipairs(filtergc("table",{Keys={"tokens","tokenlink","dupedtokens"}},false))do
@@ -1813,7 +1845,7 @@ local function initializeProgression()
         end,
     })
     if createBackground then
-        local crabSwitch=createAtlasSwitchControl({
+        local legacyCrabSwitch=createAtlasSwitchControl({
             anchor=function()return select(1,atlasToggle())end,
             cacheHit=function()Report.AtlasCrabSwitchCacheHits=(Report.AtlasCrabSwitchCacheHits or 0)+1 end,
             tables=function()
@@ -1841,6 +1873,18 @@ local function initializeProgression()
             end,
             checked=function(button) return button.Text==utf8.char(10003) end,
         })
+        local function crabSwitch(name,desired,apply)
+            return atlasAccess(function()
+            local row,why,detected=atlasV12.named("Auto Kill Coconut Crab","crab")
+            if detected then
+                if not row then return false,why end
+                if apply then atlasV12.set(row,desired)end
+                local enabled=rawget(row.Cell,row.Key)
+                return enabled==desired,enabled~=desired and "Atlas 1.2 Coconut Crab state differs"or nil,enabled
+            end
+            return legacyCrabSwitch(name,desired,apply)
+            end)
+        end
         background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,LevelPolicy=HiveLevelPolicy,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,

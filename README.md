@@ -1,3 +1,5 @@
+December19 / v1.8.254: Feather supports the grouped UI controls and field-token map in [Atlas 1.2](https://github.com/AttackerDestiny/ball2/blob/main/ball2.lua), alongside the existing Atlas1.0 bindings. Native pause/resume, managed spender controls, Field1, Fireflies, Coconut Crab and token-data integration were adapted. Tested on Uggy; existing pause/preferences and item receipts are preserved.
+
 December16: [Standalone Coconut Farmer](COCONUT_FARMER.md) is available separately as [coconut_farmer.luau](coconut_farmer.luau). Independent Run/Plant switches; Tropical Drink, Ticket, then Coconut collection; physical Blender trips for exact 50-drink batches at 500 Coconuts. This does not replace Feather's progression bundle.
 
 December11 / v1.8.233: funded SSA missing-Mythic hunts use the game's Until Gifted mode at every refill stage, including10k. Existing task/slot and restoration safeguards are preserved. Bulk hunting waits while Royal Jelly is reserved for crafting.

@@ -48,6 +48,8 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_job_handoff.luau')+')()('+(Literal 'progression_runtime.luau')+',runtime);total+=r.passed;print("jobHandoff",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_settings_cleanup.luau')+')()(runtime);total+=r.passed;print("settingsCleanup",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_stats_refresh.luau')+')()(runtime);total+=r.passed;print("statsRefresh",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_atlas_v12_control.luau')+')()(compile('+(Literal 'atlas_v12_control.luau')+')());total+=r.passed;print("atlasV12",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_atlas_v12_tokens.luau')+')()(compile('+(Literal 'atlas_v12_tokens.luau')+')());total+=r.passed;print("atlasV12Tokens",r.passed)end'+"`n"
     $code+='do local n=compile('+(Literal 'tests/test_coconut_farmer_standalone.luau')+')()('+(Literal 'coconut_farmer.luau')+');total+=n;print("coconutFarmerStandalone",n)end'+"`n"
     $code+='do local result=compile('+(Literal 'tests/test_material_farm.luau')+')()(compile('+(Literal 'material_farm.luau')+')(),runtime);total+=result.passed;print("materialFarm",result.passed)end'+"`n"
     $code+='do local result=compile('+(Literal 'tests/test_event_star_funding.luau')+')()(runtime,P);total+=result.passed;print("eventStarFunding",result.passed)end'+"`n"
