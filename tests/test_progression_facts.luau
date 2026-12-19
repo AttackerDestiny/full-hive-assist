@@ -326,7 +326,9 @@ return function(factory,Policy)
             check(reads[id]==(id=="Porcelain Dipper"and"Collector"or"Accessory"),"Correct package category: "..id)
         end
         equipped["Beekeeper's Mask"]=false;f=factory(deps)(s)
-        check(f.ownedGear["Beekeeper's Mask"]and f.equippedGear["Beekeeper's Mask"]==false,"Owned-but-swapped mask does not qualify")
+        check(f.ownedGear["Beekeeper's Mask"]and f.equippedGear["Beekeeper's Mask"]==false,"Owned-but-swapped mask remains a valid owned prerequisite")
+        s.owns["Beekeeper's Mask"]=false;s.Accessories={"Beekeeper's Mask"};f=factory(deps)(s)
+        check(f.ownedGear["Beekeeper's Mask"]==true and f.equippedGear["Beekeeper's Mask"]==false,"Saved bought-item list proves ownership despite a negative package check and unequipped state")
         -- Stronger same-slot gear cannot manufacture the exact prerequisite.
         s.owns["Beekeeper's Boots"]=false;s.owns["Coconut Clogs"]=true;f=factory(deps)(s)
         check(f.ownedGear["Beekeeper's Boots"]==false,"Dependency normalization preserves actual false ownership after upgrade-chain normalization")

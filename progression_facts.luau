@@ -105,6 +105,8 @@ return function(deps)
         local key=pack.Category..":"..pack.Type..":"..tostring(pack.Amount)
         local memo=ownershipMemo[key]
         if memo~=nil then return memo end
+        local collection=pack.Category=="Accessory"and s.Accessories or pack.Category=="Collector"and s.Collectors or pack.Category=="Sprinkler"and s.Sprinklers
+        if type(collection)=="table"and(table.find(collection,pack.Type)or collection[pack.Type]==true)then ownershipMemo[key]=true;return true end
         local result,ok=call(deps.Packages,"PlayerHas",pack,s)
         if ok and type(result)=="boolean" then ownershipMemo[key]=result;return result end
         return nil
@@ -282,15 +284,16 @@ return function(deps)
         end
         facts.equippedGear={}
         local inspected={}
-        local requirements={};for _,id in pairs(Policy.ownershipRequirements or{})do requirements[#requirements+1]=id end
+        local requirements={};for _,id in pairs(Policy.ownershipRequirements or{})do
+            if type(id)=="table"then for _,name in ipairs(id)do requirements[#requirements+1]=name end
+            else requirements[#requirements+1]=id end
+        end
         for _,ids in pairs(Policy.loadoutRequirements or{})do for _,id in ipairs(ids)do requirements[#requirements+1]=id end end
         for _,required in ipairs(requirements)do
             if not inspected[required]then
                 inspected[required]=true
                 local package={Category=collectorRanks[required]and"Collector"or sprinklerRanks[required]and"Sprinkler"or"Accessory",Type=required}
-                local owned,ownedKnown=call(deps.Packages,"PlayerHas",package,s)
-                if ownedKnown and type(owned)=="boolean"then facts.ownedGear[required]=owned
-                else facts.ownedGear[required]=nil end
+                facts.ownedGear[required]=knownOwnership(package,s)
                 local equipped,known=call(deps.Packages,"PlayerHasEquipped",package,s)
                 if known and type(equipped)=="boolean"then facts.equippedGear[required]=equipped end
             end

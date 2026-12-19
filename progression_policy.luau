@@ -51,7 +51,6 @@ function P.gearPrerequisite(facts,id)
     local loadout=P.loadoutRequirements[id]or{}
     for _,required in ipairs(loadout)do
         if (facts.ownedGear or{})[required]~=true then return false,"Requires owned "..table.concat(loadout,", ")end
-        if (facts.equippedGear or{})[required]~=true then return false,"Requires equipped "..table.concat(loadout,", ")end
     end
     local bees=P.beeRequirements[id]
     if bees then
@@ -88,8 +87,7 @@ function P.gearPrerequisite(facts,id)
     local badgeException=id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true
     local owned=not badgeException and P.ownershipRequirements[id]
     if owned and (facts.ownedGear or {})[type(owned)=="table"and owned[1]or owned]~=true then return false,"Requires owned "..(type(owned)=="table"and table.concat(owned,", ")or owned) end
-    local equipped=not badgeException and P.equipmentRequirements[id]
-    if equipped and (facts.equippedGear or {})[type(equipped)=="table"and equipped[1]or equipped]~=true then return false,"Requires equipped "..(type(equipped)=="table"and table.concat(equipped,", ")or equipped) end
+    -- Required gear must be owned; switching the equipped loadout does not revoke queue eligibility.
     return true
 end
 P.bannedCraft = {Gumdrops=true, MoonCharm=true, StarJelly=true, SoftWax=true, HardWax=true}
@@ -1210,7 +1208,7 @@ function P.routeStatus(facts,catalog,decision)
             row.capacityRequired=P.capacityRequirements[id]
             row.inventoryRequired=P.inventoryRequirements[id]
             row.ownershipRequired=P.ownershipRequirements[id]or(P.loadoutRequirements[id]and table.concat(P.loadoutRequirements[id],", "))
-            row.equipmentRequired=P.equipmentRequirements[id]or(P.loadoutRequirements[id]and table.concat(P.loadoutRequirements[id],", "))
+            row.equipmentRequired=nil
             if id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true then
                 row.ownershipRequired=nil;row.equipmentRequired=nil;row.drencherBadgeException=true
             end

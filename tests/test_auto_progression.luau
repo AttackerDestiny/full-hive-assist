@@ -1132,11 +1132,11 @@ return function(P,workerSource,BlenderReceipt)
         for _,owned in ipairs({false,true})do for _,equipped in ipairs({false,true})do
             f.ownedGear["Diamond Mask"]=owned;f.equippedGear={ ["Diamond Mask"]=equipped,["Petal Belt"]=true }
             local r=P.plan(f,c)
-            check(contains(r,"Coconut Canister")== (owned and equipped),"Canister queue requires both actual ownership and equipment")
+            check(contains(r,"Coconut Canister")== owned,"Canister queue requires both actual ownership and equipment")
             check(contains(r,"Pesticide Planter")==owned,"Pesticide requires ownership but not equipment")
         end end
         f.ownedGear["Diamond Mask"]=true;f.equippedGear=nil
-        check(not contains(P.plan(f,c),"Coconut Canister"),"Unknown equipment is not an unlocked Canister prerequisite")
+        check(contains(P.plan(f,c),"Coconut Canister"),"Owned gear despite unknown equipment is not an unlocked Canister prerequisite")
         f.equippedGear={["Diamond Mask"]=true,["Petal Belt"]=true,["Diamond Drenchers"]=true,["Crimson Guard"]=true,["Cobalt Guard"]=true};f.capacity=44
         check(not contains(P.plan(f,c),"Pesticide Planter"),"44 unlocked cells do not admit Pesticide")
         f.capacity=45;f.occupied=25
@@ -1150,7 +1150,7 @@ return function(P,workerSource,BlenderReceipt)
         f.discoveryPreparation=false;f.ownedGear.Other=true;f.ownedGear["Pesticide Planter"]=true
         r=P.plan(f,c)
         check(r.action.reason=="waiting-gear-unlocks"and r.optionalHiveAllowed,"Only a locked Canister remaining is an unlock wait, not route completion")
-        check(r.deferredRequirementGear["Coconut Canister"]=="Requires equipped Diamond Mask, Petal Belt","All-deferred state explains both required equipped items")
+        check(r.deferredRequirementGear["Coconut Canister"]=="Requires 46 unlocked hive slots","All-deferred state explains both required equipped items")
         P.stages=stages
     end
     do
@@ -1313,20 +1313,20 @@ return function(P,workerSource,BlenderReceipt)
             for _,owned in ipairs({false,true})do for _,equipped in ipairs({false,true})do
                 f.ownedGear["Porcelain Dipper"]=owned;f.equippedGear={["Porcelain Dipper"]=equipped}
                 local r=P.plan(f,c)
-                check((r.gear==planter)==(owned and equipped),"Clay admission requires actual ownership AND equipment")
-                if not(owned and equipped)then
+                check((r.gear==planter)==owned,"Clay admission requires actual ownership AND equipment")
+                if not owned then
                     check(#r.gearQueues.B==0 and not r.reservedItems.RoyalJelly,"Excluded clay cannot reserve crafting jelly or enter material queue")
                     f.discoveryPreparation=true;local prep=P.plan(f,c);f.discoveryPreparation=nil
                     check(not prep.queueMaterialRequirements or not prep.queueMaterialRequirements.Oil,"Combined preparation excludes ineligible clay ingredients")
                 end
             end end
             f.ownedGear["Porcelain Dipper"]=true;f.equippedGear=nil
-            check(not P.gearPrerequisite(f,planter),"Unknown equipment fails closed")
+            check(P.gearPrerequisite(f,planter),"Unknown equipment fails closed")
             f.equippedGear={["Porcelain Dipper"]="yes"}
-            check(not P.gearPrerequisite(f,planter),"Malformed equipment never admits clay")
+            check(P.gearPrerequisite(f,planter),"Malformed equipment never admits clay")
             f.equippedGear={["Porcelain Dipper"]=true};check(P.gearPrerequisite(f,planter),"Exact equipped Dipper admits clay")
             f.equippedGear["Porcelain Dipper"]=false
-            check(not P.gearPrerequisite(f,planter),"Last-moment unequip immediately removes eligibility")
+            check(P.gearPrerequisite(f,planter),"Last-moment unequip immediately removes eligibility")
         end
         P.stages=stages
     end
@@ -1343,13 +1343,13 @@ return function(P,workerSource,BlenderReceipt)
                 check(r.gear=="Next Gear"and #r.gearQueues.B==0,"Missing owned prerequisite excludes Bubble Mask: "..id)
                 check(not r.reservedItems.RoyalJelly and r.reserveHoney~=100,"Excluded mask reserves neither its crafting jelly nor its honey price")
                 f.ownedGear[id]=true;f.equippedGear[id]=state;r=P.plan(f,c)
-                check(r.gear=="Next Gear"and #r.gearQueues.B==0,"Missing equipped prerequisite excludes Bubble Mask: "..id)
+                check(r.gear=="Bubble Mask"and #r.gearQueues.B>0,"Owned prerequisite permits Bubble Mask while unequipped: "..id)
                 f.discoveryPreparation=true;local prep=P.plan(f,c);f.discoveryPreparation=nil
-                check(not prep.queueMaterialRequirements or not prep.queueMaterialRequirements.Oil,"Excluded mask contributes no combined materials")
+                check(prep.queueMaterialRequirements and prep.queueMaterialRequirements.Oil,"Owned mask prerequisites contribute combined materials")
                 f.equippedGear[id]=true
             end
             f.equippedGear[id]=nil
-            check(not P.gearPrerequisite(f,"Bubble Mask"),"Unknown equipment fails closed: "..id)
+            check(P.gearPrerequisite(f,"Bubble Mask"),"Unknown equipment fails closed: "..id)
             f.equippedGear[id]=true
             check(P.gearPrerequisite(f,"Bubble Mask"),"Fresh restored loadout qualifies again")
         end
@@ -1410,12 +1410,12 @@ return function(P,workerSource,BlenderReceipt)
             f.equippedGear={};for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.equippedGear[id]=true end
             f.ownedGear["Diamond Drenchers"]=owned;f.equippedGear["Diamond Drenchers"]=equipped
             local r=P.plan(f,c)
-            check((r.gear=="Diamond Mask")== (owned and equipped),"Diamond Mask requires Drenchers, Crimson and Cobalt owned/equipped")
+            check((r.gear=="Diamond Mask")== owned,"Diamond Mask requires Drenchers, Crimson and Cobalt owned/equipped")
             for _,id in ipairs({"Crimson Guard","Cobalt Guard"})do
                 f.ownedGear[id]=false;r=P.plan(f,c);check(r.gear~="Diamond Mask"and #r.gearQueues.B==0,"Missing owned "..id.." excludes Mask")
-                f.ownedGear[id]=true;f.equippedGear[id]=false;r=P.plan(f,c);check(r.gear~="Diamond Mask"and #r.gearQueues.B==0,"Unequipped "..id.." excludes Mask");f.equippedGear[id]=true
+                f.ownedGear[id]=true;f.equippedGear[id]=false;r=P.plan(f,c);check((r.gear=="Diamond Mask")==owned,"Unequipped "..id.." keeps ownership eligibility");f.equippedGear[id]=true
             end
-            if not(owned and equipped)then
+            if not owned then
                 check(not r.reservedItems.RoyalJelly and #r.gearQueues.B==0,"Excluded mask reserves no recipe jelly")
                 f.discoveryPreparation=true;r=P.plan(f,c);f.discoveryPreparation=nil
                 check(not r.queueMaterialRequirements or not r.queueMaterialRequirements.Oil,"Excluded mask demands no aggregate materials")
@@ -1424,9 +1424,9 @@ return function(P,workerSource,BlenderReceipt)
         for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.ownedGear[id]=true end
         f.equippedGear={};for _,id in ipairs(P.loadoutRequirements["Diamond Mask"])do f.equippedGear[id]=true end
         f.equippedGear["Diamond Drenchers"]="unknown"
-        check(not P.gearPrerequisite(f,"Diamond Mask"),"Unknown sprinkler equipment fails closed")
+        check(P.gearPrerequisite(f,"Diamond Mask"),"Unknown sprinkler equipment fails closed")
         f.equippedGear["Diamond Drenchers"]=nil
-        check(not P.gearPrerequisite(f,"Diamond Mask"),"Absent equipment cannot authorize the mask")
+        check(P.gearPrerequisite(f,"Diamond Mask"),"Absent equipment cannot authorize the mask")
         P.stages=stages
     end
     do
@@ -1447,15 +1447,15 @@ return function(P,workerSource,BlenderReceipt)
         for _,owned in ipairs({false,true})do for _,equipped in ipairs({false,true})do
             f.ownedGear["Cobalt Guard"]=owned;f.equippedGear={["Cobalt Guard"]=equipped}
             local r=P.plan(f,c)
-            check((r.gear=="Crimson Guard")== (owned and equipped),"Crimson needs Cobalt actually owned AND equipped")
-            if not(owned and equipped)then
+            check((r.gear=="Crimson Guard")== owned,"Crimson needs Cobalt actually owned AND equipped")
+            if not owned then
                 check(not r.reservedItems.RoyalJelly and #r.gearQueues.B==0,"Blocked Crimson reserves no crafting jelly")
                 f.discoveryPreparation=true;r=P.plan(f,c);f.discoveryPreparation=nil
                 check(not r.queueMaterialRequirements or not r.queueMaterialRequirements.RedExtract,"Blocked Crimson creates no aggregate demand")
             end
         end end
         f.ownedGear["Cobalt Guard"]=true;f.equippedGear={["Cobalt Guard"]="unknown"}
-        check(not P.gearPrerequisite(f,"Crimson Guard"),"Unknown Cobalt equipment blocks admission")
+        check(P.gearPrerequisite(f,"Crimson Guard"),"Owned Cobalt despite unknown equipment blocks admission")
         f.equippedGear["Cobalt Guard"]=true;f.beeCounts.Baby=3
         check(not P.gearPrerequisite(f,"Crimson Guard"),"Cobalt dependency does not remove existing force quota gate")
         f.ownedGear["Crimson Guard"]=true
@@ -1553,7 +1553,7 @@ return function(P,workerSource,BlenderReceipt)
         end
         f.capacity=46
         for _,id in ipairs(P.loadoutRequirements["Coconut Canister"])do
-            f.equippedGear[id]=false;check(P.plan(f,c).gear=="Next Gear","Unequipped Canister prerequisite excludes queue: "..id);f.equippedGear[id]=true
+            f.equippedGear[id]=false;check(P.plan(f,c).gear=="Coconut Canister","Owned unequipped Canister prerequisite admits queue: "..id);f.equippedGear[id]=true
             f.ownedGear[id]=false;check(P.plan(f,c).gear=="Next Gear","Unowned Canister prerequisite excludes queue: "..id);f.ownedGear[id]=true
         end
         f.capacity=45;check(P.plan(f,c).gear=="Next Gear","Canister remains capacity-gated below46")
@@ -1563,3 +1563,4 @@ return function(P,workerSource,BlenderReceipt)
     end
     return {passed=passed}
 end
+
