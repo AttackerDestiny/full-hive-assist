@@ -1492,8 +1492,10 @@ return function(P,workerSource,BlenderReceipt)
         for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
         for _,id in ipairs({"Diamond Drenchers","Crimson Guard","Cobalt Guard"})do f.ownedGear[id]=true;f.equippedGear[id]=true end
         local c={gear={["Diamond Mask"]={honey=100,items={Oil=1}},["Next Gear"]={honey=200,items={}}}}
+        f.ownedGear['Diamond Drenchers']=false;f.equippedGear['Diamond Drenchers']=false
         f.diamondDrenchersBadgeBlocked=true;local r=P.plan(f,c)
         check(r.gear=='Diamond Mask','Verified Master badge restriction waives missing Drenchers')
+        for _,guard in ipairs({'Crimson Guard','Cobalt Guard'})do f.ownedGear[guard]=false;check(P.plan(f,c).gear~='Diamond Mask','Drenchers exception preserves guard ownership');f.ownedGear[guard]=true end
         f.capacity=39;check(P.plan(f,c).gear~='Diamond Mask','Badge exception never waives40-capacity')
         f.capacity=40
         for _,state in ipairs({false,'unknown'})do f.diamondDrenchersBadgeBlocked=state;f.ownedGear['Diamond Drenchers']=false;f.equippedGear['Diamond Drenchers']=false;check(P.plan(f,c).gear=='Next Gear','Known eligible or unknown badge status retains Drenchers prerequisite')end
@@ -1563,4 +1565,5 @@ return function(P,workerSource,BlenderReceipt)
     end
     return {passed=passed}
 end
+
 

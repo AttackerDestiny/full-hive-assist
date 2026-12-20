@@ -48,9 +48,11 @@ function P.gearPrerequisite(facts,id)
             return false,"Requires at least 10 Tadpole/Buoyant bees combined (normal or gifted)"
         end
     end
+    local badgeException=id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true
+    local function waived(required)return badgeException and required=="Diamond Drenchers"end
     local loadout=P.loadoutRequirements[id]or{}
     for _,required in ipairs(loadout)do
-        if (facts.ownedGear or{})[required]~=true then return false,"Requires owned "..table.concat(loadout,", ")end
+        if not waived(required)and(facts.ownedGear or{})[required]~=true then return false,"Requires owned "..required end
     end
     local bees=P.beeRequirements[id]
     if bees then
@@ -84,9 +86,10 @@ function P.gearPrerequisite(facts,id)
             return false,"Requires "..required.amount.." "..required.item:gsub("(%l)(%u)","%1 %2").." in inventory"
         end
     end
-    local badgeException=id=="Diamond Mask"and facts.diamondDrenchersBadgeBlocked==true
-    local owned=not badgeException and P.ownershipRequirements[id]
-    if owned and (facts.ownedGear or {})[type(owned)=="table"and owned[1]or owned]~=true then return false,"Requires owned "..(type(owned)=="table"and table.concat(owned,", ")or owned) end
+    local owned=P.ownershipRequirements[id]
+    for _,required in ipairs(type(owned)=="table"and owned or owned and{owned}or{})do
+        if not waived(required)and(facts.ownedGear or{})[required]~=true then return false,"Requires owned "..required end
+    end
     -- Required gear must be owned; switching the equipped loadout does not revoke queue eligibility.
     return true
 end

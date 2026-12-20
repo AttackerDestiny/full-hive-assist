@@ -267,3 +267,6 @@
 
 - v1.8.256: Atlas 1.2 Stop Everything discovery accepts detached Home contents only when the exact tab is retained by the live Atlas window's native tab-click callback. Keep checkbox/config/callback checks and ambiguity rejection. Unbound stale detached registries remain rejected. Yzzz450's existing failed movement cleanup is retained; do not bypass it to deploy.
 
+
+- v1.8.257: Diamond Mask's verified10-Master badge exception must apply to BOTH loadout and ownership checks, waiving only Diamond Drenchers. Never waive Crimson/Cobalt ownership or40-slot gate. Regression must actually mark Drenchers unowned; owning it in a fixture does not test the exception.
+
