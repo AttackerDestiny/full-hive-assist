@@ -1149,6 +1149,16 @@ gameApi.SetupSecureCall = function()
 	end
 end
 
+-- Select a live, accessible tracked planter without changing nectar targets or planting order.
+local function atlasNectarFarmField(planters, available)
+    if type(planters) ~= "table" or type(available) ~= "table" then return nil end
+    for _, planter in ipairs(planters) do
+        if type(planter) == "table" and type(planter.field) == "string" and available[planter.field] then
+            return planter.field
+        end
+    end
+    return nil
+end
 -- Cooperative startup budget; retain Atlas game behavior and account checks.
 local atlasStartupLastYield = os.clock()
 local function atlasStartupCheckpoint(stage, force)
@@ -5471,9 +5481,11 @@ do
 		if child.Name == "PlanterBulb" then
 			if child:FindFirstChild("Gui Attach") then
 				local textLabel = child["Gui Attach"]["Planter Gui"].Bar.TextLabel
+                local field = getFieldAt(child.Position)
+                if not field then return end
 
 				table.insert(tracked.planters, {
-					field = getFieldAt(child.Position).Name,
+					field = field.Name,
 					position = child.Position,
 					name = string.match(textLabel.Text, "(.+)%s%("),
 					puffshrooms = child.PuffshroomSpores,
@@ -62503,105 +62515,9 @@ do
 			},
 		},
 		HatchEgg = function()
-			local honeycomb, v135
-
-			for k in pairs(honeycomb) do
-				v135 = nil
-				break
-			end
-
-			local eggType, progression
-
-			if not v135 then
-				local emptyCell
-
-				for i = 1, 10 do
-					for i2 = 1, 5 do
-						local hiveColumn = honeycomb["x" .. i2]
-						local isAdjacent = false
-
-						if not hiveColumn or not hiveColumn["y" .. i] and not state.hive.Cells["C" .. i2 .. "," .. i].CellLocked.Value then
-							for i3 = -1, 1, 2 do
-								if not ((not hiveColumn or not hiveColumn["y" .. i + i3]) and (not (i2 < 5) or not honeycomb["x" .. i2 + 1] or not honeycomb["x" .. i2 + 1]["y" .. i]) and not (not not (i2 > 1) and not (not honeycomb["x" .. i2 - 1] or not honeycomb["x" .. i2 - 1]["y" .. i]))) then
-									isAdjacent = true
-									break
-								end
-							end
-
-							if isAdjacent then
-								emptyCell = { i2, i }
-								break
-							end
-						end
-					end
-
-					if emptyCell then
-						logger.log("Hatching", eggType, "Bee at cell", emptyCell[1] .. ",", emptyCell[2])
-
-						if distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
-							goTo(localPlayer.SpawnPos.Value.Position, "Hive")
-							task.wait(0.5)
-						end
-
-						local eggName = eggType == "Basic" and eggType or eggType .. "Bee"
-						local ConstructHiveCellFromEgg, hatchOk, newHoneycomb, discoveredBees, eggUses = gameApi:Event("ConstructHiveCellFromEgg", emptyCell[1], emptyCell[2], eggName, 1, false)
-
-						if not hatchOk then
-							logger.warn("Failed to hatch", eggType, "Bee Egg")
-							error("return", 0)
-						else
-							gameApi:CacheSet({ "Eggs", eggName }, ConstructHiveCellFromEgg)
-							gameApi:CacheSet("Honeycomb", newHoneycomb)
-							gameApi:CacheSet("DiscoveredBees", discoveredBees)
-							gameApi:CacheSet({ "Totals", "EggUses" }, eggUses)
-							secureCall(gameApi.GateManager)
-							local bees = state.bees
-							claimHive()
-							updateAvailableFields(true)
-
-							if not (bees < 15) or not (state.bees >= 15) then
-								if not (not (bees < 5) or not (state.bees >= 5)) then
-									controls.bestbluefield.Set("Bamboo Field")
-									controls.bestredfield.Set("Strawberry Field")
-									controls.bestwhitefield.Set("Spider Field")
-								end
-							else
-								controls.bestbluefield.Set("Pine Tree Forest")
-								controls.bestredfield.Set("Rose Field")
-							end
-
-							progression.time = nil
-							task.wait(0.25)
-							error("return", 0)
-						end
-					end
-				end
-			else
-				logger.log("Hatching", eggType, "Bee at cell 1, 1")
-
-				if distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
-					goTo(localPlayer.SpawnPos.Value.Position, "Hive")
-					task.wait(0.5)
-				end
-
-				local eggName = eggType == "Basic" and eggType or eggType .. "Bee"
-				local ConstructHiveCellFromEgg, hatchOk, newHoneycomb, discoveredBees, eggUses = gameApi:Event("ConstructHiveCellFromEgg", 1, 1, eggName, 1, false)
-
-				if not hatchOk then
-					logger.warn("Failed to hatch", eggType, "Bee Egg")
-					error("return", 0)
-				else
-					gameApi:CacheSet({ "Eggs", eggName }, ConstructHiveCellFromEgg)
-					gameApi:CacheSet("Honeycomb", newHoneycomb)
-					gameApi:CacheSet("DiscoveredBees", discoveredBees)
-					gameApi:CacheSet({ "Totals", "EggUses" }, eggUses)
-					progression.time = nil
-					task.wait(0.25)
-					error("return", 0)
-				end
-			end
-		end,
-		Handle = function(progression)
+            error("Atlas hatching is disabled in this patched copy; use Feather hatching", 0)
+        end,
+        Handle = function(progression)
 			if progression.time then
 				local time = progression.time
 				if os.clock() - time < 3 then
@@ -63525,12 +63441,8 @@ do
 				end
 
 				if not (not cfg.planters.enabled or cfg.planters.method ~= "Nectar" or not cfg.planters.nectar.farmfield) then
-					local v136, v137, v138
-
-					for _, v139 in v136, v137, v138 do
-						setField(v139.field)
-						break
-					end
+					local fieldName = atlasNectarFarmField(tracked.planters, availableFields)
+                    if fieldName then setField(fieldName) end
 				end
 
 				if not (not cfg.planters.enabled or cfg.planters.method ~= "Manual" or not cfg.planters.manual.farmfield) then
