@@ -294,3 +294,6 @@
 
 - v1.8.262 latest human priority: once filled post-Star hive satisfies other existing rebuild rules and contains>=1giftedBubble AND>=1giftedFrosty, remaining Bubble/Frosty filler may be normal or gifted for SSA-priority readiness. Discovery becomespriority1,collector upgradespriority2. This does NOT record strict rebuild completion/milestone or start blue quotas early. Preserve force/slot/other cleanup/history/material/pending/receipt guards and exact active tasks. If discovery cannot perform eligible work, collector rebuilding remains fallback. Existing borrowed-slot policy not widened without separate human instruction.
 
+
+- v1.8.263 HUMAN APPROVAL: when SSA priority1 readiness is met and no ungiftedTadpole/Buoyant can be borrowed, allow one NORMAL Bubble/Frosty fallback. Never borrow gifted collectors. Prefer old normalblue pool first. Persist sameOwner/Job/Hive/coordinate/Birth/Original lease; after verified gifted discovery restore original collector before another target. Collector restoration uses native roll flagsOFF and stops on original species (normal or gifted),not another gifted requirement. No widened borrowing outside explicitSSA-priority readiness; other keeps/pending/receipts remain.
+

@@ -15,11 +15,13 @@ function M.beginRestore(lease,task,blocked)
     lease.Phase="restore";lease.Rolled=false
     return true
 end
-function M.borrow(cells,random)
-    local eligible={}
+function M.borrow(cells,random,allowCollectors)
+    local eligible,collectors={},{}
     for _,c in ipairs(cells)do
         if (c.bee.Type=="Tadpole"or c.bee.Type=="Buoyant")and not table.find(c.bee.Traits or{},"Gifted")then eligible[#eligible+1]=c end
+        if allowCollectors and(c.bee.Type=="Bubble"or c.bee.Type=="Frosty")and not table.find(c.bee.Traits or{},"Gifted")then collectors[#collectors+1]=c end
     end
+    if #eligible==0 then eligible=collectors end
     if #eligible==0 then return nil end
     return eligible[(random or math.random)(#eligible)]
 end

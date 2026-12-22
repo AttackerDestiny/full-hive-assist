@@ -144,5 +144,23 @@ return function(M)
         ft.Known39={ID=139};history[#history+1]=139;ft.Known40={ID=140};history[#history+1]=140
         check(not M.fundedSSA(st,hive,ft,decision),"Stop funded SSA discovery at40unique types")
     end
+    local collector={x=1,y=1,bee={Type="Frosty",Traits={},Birth=80}}
+    local giftedCollector={x=2,y=1,bee={Type="Bubble",Traits={"Gifted"},Birth=81}}
+    check(M.borrow({collector,giftedCollector})==nil,"Collector borrowing remains explicitly gated")
+    check(M.borrow({collector,giftedCollector},nil,true)==collector,"Authorized normal collector fallback never borrows gifted collector")
+    local blue={x=3,y=1,bee={Type="Buoyant",Traits={},Birth=82}}
+    check(M.borrow({collector,blue},nil,true)==blue,"Prefer existing normal blue borrowing before collector fallback")
+    local normalLease={Owner=1,Job="j",Hive="h",x=1,y=1,Original="Frosty",Birth=80,Mythic="Fuzzy",Phase="acquire",Rolled=false}
+    local h={collector,giftedCollector};local p={keep={["2,1"]=true},protected={["2,1"]=true},temporary={}}
+    M.applyLease(p,h,normalLease,{})
+    check(p.target==collector and p.protected["2,1"],"Collector lease releases only the exact normal coordinate")
+    collector.bee={Type="Fuzzy",Traits={"Gifted"},Birth=83}
+    check(M.beginRestore(normalLease,nil,false),"Collector lease enters mandatory restoration after confirmed discovery")
+    p={keep={["1,1"]=true,["2,1"]=true},protected={["1,1"]=true,["2,1"]=true},temporary={}}
+    M.applyLease(p,h,normalLease,{Fuzzy=true})
+    check(p.target==collector and p.discoveryMythic=="Frosty","Confirmed gifted target restores original collector at same coordinate")
+    collector.bee={Type="Frosty",Traits={},Birth=84}
+    p={keep={},protected={},temporary={}};M.applyLease(p,h,normalLease,{Fuzzy=true})
+    check(p.target==nil,"Either restored normal or gifted original collector completes restoration")
     return {passed=passed}
 end

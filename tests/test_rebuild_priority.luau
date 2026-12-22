@@ -126,5 +126,6 @@ return function(P,T,runtime,Star)
     check(runPriority(true,true)=="discovery","Discovery job executes before collector rebuilding")
     check(runPriority(true,false)=="discovery,rebuild","Unavailable discovery work falls back to second-priority collector rebuilding")
     check(runPriority(false,true)=="rebuild","Unqualified hive keeps original rebuilding order")
+    check(P.mythicRollMode({discoveryLease={Original="Frosty",Phase="restore",StarTreatFunded=true},discoveryMythic="Frosty",mode="gifted"},40000)=="off","Collector restoration stops on original species without requiring another gifted roll")
     return {passed=passed}
 end

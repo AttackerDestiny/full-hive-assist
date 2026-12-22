@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.262"
+local SCRIPT_VERSION = "1.8.263"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2545,7 +2545,7 @@ local function mythicDiscoveryStep(s,p)
             return false
         end
         if rollTask then return false end
-        local target=discoveryLease and find(cells,discoveryLease)or MythicDiscovery.borrow(cells)
+        local target=discoveryLease and find(cells,discoveryLease)or MythicDiscovery.borrow(cells,nil,p.discoveryFirst==true)
         if target and not discoveryLease then
             assert(not env.FullHivePending and not env.FullHiveUncertain and not env.AutoHivePendingRequest and not env.AutoHiveUncertain,"Unresolved request before borrowing Mythic cell")
             local h=assert(hive(),"Hive unavailable")
@@ -3332,6 +3332,7 @@ if not ok then
     if not stoppedByUser then Report.Error=err; warn("[Full Hive] "..err) end
 end
 env.FullHiveRunning=false
+
 
 
 
