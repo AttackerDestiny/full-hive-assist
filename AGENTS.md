@@ -288,3 +288,6 @@
 
 - v1.8.260: Existing passive amulet offers are handled even while post-Star rebuild priority is active. Preserve AutoAmulets/dry-run/pending/uncertain checks and original exact-offer server fingerprint receipts. This is NOT permission to generate new amulets or prioritize SSA feeding over rebuild.
 
+
+- v1.8.261: Token bridge for editable Atlas resolves only the exact live native Hide Tokens switch callback and its one nested source callback, without clicking it. Deduplicate captured filter/tracker references and verify TokenSpawn directly captures selected tracked table. Do not choose arbitrary first GC match. Keep1.2 adapter first, legacy global discovery only when scoped source form unsupported; true ambiguity fails closed. Feather owns rendering suppression; native Atlas Hide remains unchanged.
+

@@ -42,6 +42,20 @@ return function(runtime)
     check(not pcall(state.Read),"Native pause rejects checkbox/capture disagreement")
     check(scalar(native,nativeButton,{nativeButton,true,false})==nil,"Multiple boolean captures fail closed")
     check(scalar(native,nativeButton,{false})==nil,"Unbound callbacks cannot provide pause state")
+    local bridgeSource=assert(runtime:match("(local function atlasScopedTokenBridge%(.-)\nlocal function syncHideTokens"))
+    local refs={};local bridge=assert(loadstring("return function(atlasValues) "..bridgeSource.." return atlasScopedTokenBridge end"))()(function(fn)return refs[fn]or{}end)
+    local click,hide,spawn=function()end,function()end,function()end
+    local live={tokens={},tokenlink={},dupedtokens={}}
+    local filter={TokenSpawn=spawn,DupedTokenSpawn=function()end,list={}}
+    refs[click]={hide};refs[hide]={filter,live};refs[spawn]={live}
+    local f,t=bridge(click)
+    check(f==filter and t==live,"Token bridge resolves exact native callback references without global GC matches")
+    refs[spawn]={}
+    check(not pcall(bridge,click),"Token filter must reference the selected farming tracker")
+    refs[spawn]={live};refs[hide]={filter,live,{TokenSpawn=function()end,DupedTokenSpawn=function()end,list={}}}
+    check(not pcall(bridge,click),"Truly ambiguous native token filters remain blocked")
+    refs[hide]={}
+    check(bridge(click)==nil,"Unsupported native callback does not fabricate a token tracker")
     return {passed=passed}
 end
 
