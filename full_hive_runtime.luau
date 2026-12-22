@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.263"
+local SCRIPT_VERSION = "1.8.264"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2794,8 +2794,8 @@ local function run()
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
         local priorityCells,prioritySlots=scan(s)
-        local discoveryFirst=rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots)
-            and not supremeStarFundingStopped(s)
+        local discoveryFirst=discoveryLease~=nil or(rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots)
+            and not supremeStarFundingStopped(s))
         Report.PostStarRebuildPriority=rebuildFirst
         Report.SSADiscoveryPriority=discoveryFirst and 1 or nil
         Report.CollectorUpgradePriority=discoveryFirst and 2 or nil

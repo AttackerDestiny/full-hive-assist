@@ -127,5 +127,9 @@ return function(P,T,runtime,Star)
     check(runPriority(true,false)=="discovery,rebuild","Unavailable discovery work falls back to second-priority collector rebuilding")
     check(runPriority(false,true)=="rebuild","Unqualified hive keeps original rebuilding order")
     check(P.mythicRollMode({discoveryLease={Original="Frosty",Phase="restore",StarTreatFunded=true},discoveryMythic="Frosty",mode="gifted"},40000)=="off","Collector restoration stops on original species without requiring another gifted roll")
+    local priorityExpression=assert(runtime:match("local discoveryFirst=(.-)\n        Report.PostStarRebuildPriority"))
+    local priorityValue=assert(loadstring("return function(discoveryLease,rebuildFirst,ready,stopped)local priorityCells,prioritySlots={},46;local Policy={ssaRebuildReady=function()return ready end};local function supremeStarFundingStopped()return stopped end;local s={};return "..priorityExpression.." end"))()
+    check(priorityValue({},true,false,false),"Intermediate borrowed-cell results retain discovery priority")
+    check(priorityValue({},false,false,true),"Mandatory restoration retains priority even after SSA unlock")
     return {passed=passed}
 end
