@@ -494,8 +494,9 @@ end
 function P.babyLoveGoal(cells)
     return math.max(0,4-P.count(cells,"Tadpole",true))
 end
-function P.rebuiltHive(cells,types,slots)
+function P.rebuiltHive(cells,types,slots,allowNormalCollectors)
     if type(slots)~="number"or slots<44 or slots>50 or #cells~=slots then return false end
+    if allowNormalCollectors and(P.count(cells,"Bubble",true)<1 or P.count(cells,"Frosty",true)<1)then return false end
     if P.count(cells,"Baby")<P.babyLoveGoal(cells) or P.count(cells,"Music")<4 then return false end
     if slots>=45 then if P.count(cells,"Shy",true)<1 then return false end
     elseif P.count(cells,"Shy")<3 then return false end
@@ -508,12 +509,16 @@ function P.rebuiltHive(cells,types,slots)
         if P.gifted(c)and(info.Rarity=="Rare"or info.Rarity=="Epic")
             and name~="Frosty"and not table.find(P.layoutSingles,name)then return false end
         if not P.gifted(c)and info.Rarity~="Event"and info.Rarity~="Mythic"then
-            if (name=="Baby"or name=="Music")and P.count(cells,name)<=(name=="Baby"and P.babyLoveGoal(cells)or 4) then
+            if allowNormalCollectors and(name=="Bubble"or name=="Frosty")then
+            elseif (name=="Baby"or name=="Music")and P.count(cells,name)<=(name=="Baby"and P.babyLoveGoal(cells)or 4) then
             elseif name=="Shy"and slots<45 and P.count(cells,name)<=3 then
             else return false end
         end
     end
     return true
+end
+function P.ssaRebuildReady(cells,types,slots)
+    return P.rebuiltHive(cells,types,slots,true)
 end
 function P.planLayout50(cells,types,ctx)
     local stage=P.stage(ctx)

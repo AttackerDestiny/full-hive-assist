@@ -71,6 +71,20 @@ return function(P,T,runtime,Star)
     check(not extraDiamond,'Pre-SSA does not hunt extra blue-layout Diamonds')
     check(P.rebuiltHive(c,T,46),'Gifted filler hive with current forces counts rebuilt')
     local candidate,other;for _,v in ipairs(c)do if v.bee.Type=="Frosty"then if not candidate then candidate=v else other=v;break end end end;local old=candidate.bee
+    candidate.bee={Type="Frosty",Traits={}}
+    check(P.ssaRebuildReady(c,T,46),"Normal collector filler permits discovery priority with gifted Bubble and Frosty present")
+    check(not P.rebuiltHive(c,T,46),"Discovery readiness does not falsely finish collector upgrades or seed a rebuild milestone")
+    local changed={}
+    for _,v in ipairs(c)do if v.bee.Type=="Frosty"then changed[v]=v.bee.Traits;v.bee.Traits={}end end
+    check(not P.ssaRebuildReady(c,T,46),"At least one actual gifted Frosty remains mandatory")
+    for v,traits in pairs(changed)do v.bee.Traits=traits end
+    changed={};for _,v in ipairs(c)do if v.bee.Type=="Bubble"then changed[v]=v.bee.Traits;v.bee.Traits={}end end
+    check(not P.ssaRebuildReady(c,T,46),"At least one actual gifted Bubble remains mandatory")
+    for v,traits in pairs(changed)do v.bee.Traits=traits end
+    check(not P.ssaRebuildReady(c,T,47),"Priority relaxation cannot waive empty hive capacity")
+    candidate.bee={Type="Lion",Traits={}}
+    check(not P.ssaRebuildReady(c,T,46),"Normal collector exception does not waive other unfinished cleanup")
+    candidate.bee=old
     candidate.bee={Type='Demon',Traits={'Gifted'}}
     check(P.rebuiltHive(c,T,46),'Other gifted Legendary types are valid rebuilt fillers')
     other.bee={Type='Demon',Traits={'Gifted'}}
@@ -107,5 +121,10 @@ return function(P,T,runtime,Star)
     check(calls==1 and reads==1,"Passive amulet offer can finish during post-Star rebuild without changing rebuilding priority")
     calls,reads=runPassive(false)
     check(calls==0 and reads==0,"Disabled amulet automation remains disabled during rebuild")
+    local priority=assert(runtime:match("(if discoveryFirst then\n            local did,why=mythicDiscoveryStep%(s,p%)\n            if did then if why then waitFor%(why%)end;s=refresh%(%)%;continue end\n        end)"))
+    local runPriority=assert(loadstring("return function(discoveryFirst,worked)local order={};local s,p={},{};local function mythicDiscoveryStep()order[#order+1]='discovery';return worked end;local function refresh()return s end;local function waitFor()end;for _=1,1 do "..priority.." order[#order+1]='rebuild' end;return table.concat(order,',')end"))()
+    check(runPriority(true,true)=="discovery","Discovery job executes before collector rebuilding")
+    check(runPriority(true,false)=="discovery,rebuild","Unavailable discovery work falls back to second-priority collector rebuilding")
+    check(runPriority(false,true)=="rebuild","Unqualified hive keeps original rebuilding order")
     return {passed=passed}
 end

@@ -291,3 +291,6 @@
 
 - v1.8.261: Token bridge for editable Atlas resolves only the exact live native Hide Tokens switch callback and its one nested source callback, without clicking it. Deduplicate captured filter/tracker references and verify TokenSpawn directly captures selected tracked table. Do not choose arbitrary first GC match. Keep1.2 adapter first, legacy global discovery only when scoped source form unsupported; true ambiguity fails closed. Feather owns rendering suppression; native Atlas Hide remains unchanged.
 
+
+- v1.8.262 latest human priority: once filled post-Star hive satisfies other existing rebuild rules and contains>=1giftedBubble AND>=1giftedFrosty, remaining Bubble/Frosty filler may be normal or gifted for SSA-priority readiness. Discovery becomespriority1,collector upgradespriority2. This does NOT record strict rebuild completion/milestone or start blue quotas early. Preserve force/slot/other cleanup/history/material/pending/receipt guards and exact active tasks. If discovery cannot perform eligible work, collector rebuilding remains fallback. Existing borrowed-slot policy not widened without separate human instruction.
+

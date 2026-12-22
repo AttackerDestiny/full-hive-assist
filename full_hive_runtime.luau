@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.261"
+local SCRIPT_VERSION = "1.8.262"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2536,7 +2536,7 @@ local function mythicDiscoveryStep(s,p)
     end
     if action.kind=="complete" then return false end
     if action.kind=="acquire" then
-        if not discoveryLease and p.target and not Policy.gifted(p.target)
+        if not p.discoveryFirst and not discoveryLease and p.target and not Policy.gifted(p.target)
             and p.target.bee.Type~="Tadpole"and p.target.bee.Type~="Buoyant"then
             return false -- Finish existing ordinary cleanup before borrowing a second cell.
         end
@@ -2793,7 +2793,12 @@ local function run()
         if Report.Actions>=Config.MaxActions or Report.RoyalJellyUsed>=Config.MaxRoyalJellies then break end
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
+        local priorityCells,prioritySlots=scan(s)
+        local discoveryFirst=rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots)
+            and not supremeStarFundingStopped(s)
         Report.PostStarRebuildPriority=rebuildFirst
+        Report.SSADiscoveryPriority=discoveryFirst and 1 or nil
+        Report.CollectorUpgradePriority=discoveryFirst and 2 or nil
         if background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
         if not Config.DryRun then
             local available,button,state=pcall(atlasToggle)
@@ -2860,6 +2865,7 @@ local function run()
         end -- Other progression yields until the post-Star hive is rebuilt.
         planningStarted=planningCheckpoint(planningStarted)
         local p,cells,slots=plan(s,true)
+        p.discoveryFirst=discoveryFirst
         planningStarted=planningCheckpoint(planningStarted)
         Report.Stage,Report.Slots,Report.Bees,Report.Needs=p.stage,slots,#cells,p.needs
         Report.Growth=p.growth
@@ -2886,6 +2892,10 @@ local function run()
         Report.SafeSlots=#p.candidates
         Report.NextTarget=p.target and {X=p.target.x,Y=p.target.y,Type=p.target.bee.Type} or nil
         if Config.DryRun then Report.Phase="dry-run"; return end
+        if discoveryFirst then
+            local did,why=mythicDiscoveryStep(s,p)
+            if did then if why then waitFor(why)end;s=refresh();continue end
+        end
         if eventAction(s,cells,p,rebuildFirst) then s=refresh();continue end
         if Report.Growth.Empty>0 then
             if progression and progression.grow(s,math.min(50,math.max(25,slots))) then s=refresh();continue end
@@ -2898,7 +2908,7 @@ local function run()
             and not((rebuildFirst or p.lateCleanup) and p.target)
             and progression.grow(s,slots+1) then s=refresh();continue end
         local discoveryDid,discoveryWhy
-        if discoveryLease or not rebuildFirst then discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)end
+        if not discoveryFirst and(discoveryLease or not rebuildFirst)then discoveryDid,discoveryWhy=mythicDiscoveryStep(s,p)end
         if discoveryDid then if discoveryWhy then waitFor(discoveryWhy) end;s=refresh();continue end
         if p.complete then
             if background and background.level(s,true) then s=refresh();continue end
