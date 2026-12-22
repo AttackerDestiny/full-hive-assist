@@ -1,4 +1,4 @@
--- Feather loader v1.3.3. Start Atlas before entering Feather's runtime.
+-- Feather loader v1.3.4. Admit cold Atlas startup only after stable scheduler samples.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -11,20 +11,43 @@ local ok,chunk=pcall(function()
     local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/core.luau?reload="..tostring(os.time()),true)
     local header="-- Full Hive Assist for Atlas / Arceus X Android / Potassium."
     assert(type(source)=="string" and source:sub(1,#header)==header,"Downloaded content is not the Feather bundle")
-    local feather=assert(compile(source))
     if not env.FullHiveAtlasLoaderDispatched then
+        local startup={State="waiting-game",StableSeconds=0,Samples=0}
+        env.FullHiveAtlasStartup=startup
+        if not game:IsLoaded()then game.Loaded:Wait()end
+        local player=game:GetService("Players").LocalPlayer
+        assert(player,"Local player unavailable for Atlas startup")
+        startup.State="staggering"
+        task.wait(player.UserId%13)
         local atlasSource=game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua",true)
+        -- task.wait returns actual scheduler elapsed time, so overloaded clients
+        -- wait instead of consuming another cold-start workload immediately.
+        startup.State="waiting-device"
+        warn("[Feather] Waiting for steady device scheduling before Atlas startup")
+        local elapsed=0
+        while startup.StableSeconds<3 do
+            local dt=task.wait(0.1)
+            assert(type(dt)=="number"and dt>0,"Cannot measure device startup readiness")
+            elapsed+=dt;startup.Samples+=1;startup.LastSample=dt
+            startup.StableSeconds=dt<=0.2 and startup.StableSeconds+dt or 0
+            assert(elapsed<180,"Device stayed busy for 180 seconds; Atlas was not executed")
+        end
+        startup.State="compiling-atlas"
         local atlas=assert(compile(atlasSource))
+        task.wait()
         -- Use the supplied loader's direct execution context. Do not overlap its
         -- module/UI initialization with Feather startup or launch another copy after failure.
         env.FullHiveAtlasLoaderDispatched=true
+        startup.State="starting-atlas"
         local started,why=pcall(atlas)
         env.FullHiveAtlasLoaderResult={Completed=started,Error=not started and tostring(why)or nil}
+        startup.State=started and "atlas-returned"or "failed"
         assert(started,"Atlas startup failed; Feather was not started: "..tostring(why))
     elseif env.FullHiveAtlasLoaderResult and not env.FullHiveAtlasLoaderResult.Completed then
         error("Atlas previously failed during startup; refusing to launch a duplicate over its partial state")
     end
-    return feather
+    task.wait()
+    return assert(compile(source))
 end)
 env.FullHiveLoaderBusy=nil
 assert(ok,"Cannot load Feather: "..tostring(chunk))
