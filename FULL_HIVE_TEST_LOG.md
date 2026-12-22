@@ -2392,3 +2392,7 @@ Loader135 maintenance downloaded cached258 from raw main despite published259. C
 ### Correction - deobfuscated Atlas provenance
 User clarified supplied source is a deobfuscated dump and may omit functionality. Prior default promotion was premature. Loader137 restores official Atlas URL; keeps tested259 core revision pin. Patched dump remains separate experimental artifact, only Service1 is currently running it from explicit test. Existing loaded Atlas code is not silently replaced or duplicated. OFFLINE10944 passes. Loader136 final verify all11 current sessions runtime/report/UI259,newStartedAt1797930590..0593,no report errors. This does not certify vendor/dump features.
 
+
+### Experimental deobfuscation audit
+Raw dump analysis failed full type inference; inspected definite UninitializedLocal sites rather than treating Roblox/executor unknown globals as defects. Fixed only humanoid.health case and missingIngredients iterator in experimental artifact. Extracted Blender loop test PASS (first actual deficit/onejob and emptylist), native compile PASS, startup test PASS. Missing HatchEgg initializations and nectar iterator remain unresolved; see artifacts/ATLAS_AUDIT.md. No candidate deployment or claim all-fixed. Default official Atlas loader137 is published; current Service1 remains on its earlier approved experimental runtime until a clean restart, not silently replaced. Experimental artifact updates require fresh validated tests before promotion.
+
