@@ -2403,3 +2403,6 @@ Human explicitly disregards Atlas hatching and authorizes patched-copy use after
 
 Loader138 pins authorized nectar-repaired/hatching-disabled Atlas artifact bae2d4f and tested Feather259 ec9cd00. All fixtures10944 and loader compiler pass. Existing Atlas dispatch guards preserve live sessions; patched artifact takes effect on clean cold starts rather than hot replacing native hooks. No further rejoin authorized/dispatched for this revision.
 
+
+Loader138 maintenance follow-up: all11 current accounts report259/running/UI/no reportError. NewStartedAt verified on9:Service5=1797931178,Service1/2/3/08=1797931179,Service4/7/9=1797931180,Yzzz=1797931181. Ved andService6 remain previousStartedAt; accepted maintenance dispatch is NOT counted as verified new execution there. No cold patched-nectar startup or natural planter harvest claimed.
+
