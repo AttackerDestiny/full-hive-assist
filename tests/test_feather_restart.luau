@@ -43,7 +43,7 @@ return function(R,loader)
     if loader then
         local called,downloads,warnings,atlasCalls=0,0,0,0
         e={FullHiveRunning=true}
-        local downloadFail,atlasFail,busy=false,false,false
+        local downloadFail,atlasFail,busy,slow=false,false,false,false
         local waits=0
         local make=assert(loadstring("return function(getgenv,game,loadstring,warn,task) "..loader.." end"))()
         local game={IsLoaded=function()return true end,GetService=function()return {LocalPlayer={UserId=13}}end,HttpGet=function(_,url,bypass)
@@ -54,7 +54,7 @@ return function(R,loader)
             return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
         end}
         local function launch()
-            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()check(called==0,"Atlas finishes before Feather runtime starts");atlasCalls+=1;if atlasFail then error("vendor startup failed")end end end;return function()called+=1 end end,function()warnings+=1 end,{wait=function(dt)waits+=1;return busy and 0.3 or dt or 0.1 end,spawn=function()error("Atlas must run directly, not in a background task")end})
+            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()check(called==0,"Atlas finishes before Feather runtime starts");atlasCalls+=1;if atlasFail then error("vendor startup failed")end end end;return function()called+=1 end end,function()warnings+=1 end,{wait=function(dt)waits+=1;return busy and 200 or slow and 0.25 or dt or 0.1 end,spawn=function()error("Atlas must run directly, not in a background task")end})
         end
         check(launch()and called==1 and downloads==2 and atlasCalls==1,"Loader compiles and enters running-client restart path")
         check(not e.FullHiveLoaderBusy and e.FullHiveRunning,"Download does not stop the current client")
@@ -68,13 +68,19 @@ return function(R,loader)
         check(not launch()and called==0 and e.FullHiveAtlasLoaderResult.Completed==false,"Failed Atlas startup prevents Feather execution")
         local previousAtlasCalls=atlasCalls
         check(not launch()and called==0 and atlasCalls==previousAtlasCalls,"Failed startup is not automatically replayed")
+        e={};called=0;slow=true;atlasFail=false
+        check(launch()and called==1 and e.FullHiveAtlasStartup.StableSeconds>=3,"Quarter-second scheduler samples admit cooperative Atlas on low-FPS devices")
+        slow=false
         e={};called=0;busy=true;atlasFail=false
         local previousCalls=atlasCalls
         check(not launch()and atlasCalls==previousCalls and not e.FullHiveAtlasLoaderDispatched,"Busy device never dispatches Atlas or leaves an execution receipt")
-        check(e.FullHiveAtlasStartup.State=="waiting-device"and e.FullHiveAtlasStartup.StableSeconds==0,"Slow samples reset readiness instead of using a fixed delay")
+        check(e.FullHiveAtlasStartup.State=="waiting-device"and e.FullHiveAtlasStartup.Samples==1,"Unresponsive scheduler aborts before vendor dispatch")
     end
     return {passed=passed}
 end
+
+
+
 
 
 

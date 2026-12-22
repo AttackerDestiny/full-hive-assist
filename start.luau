@@ -1,4 +1,4 @@
--- Feather loader v1.3.8. Admit cold Atlas startup only after stable scheduler samples.
+-- Feather loader v1.3.9. Warm up the scheduler before cooperative Atlas startup.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -20,17 +20,16 @@ local ok,chunk=pcall(function()
         startup.State="staggering"
         task.wait(player.UserId%13)
         local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/bae2d4f/artifacts/atlas_startup_yield.lua",true)
-        -- task.wait returns actual scheduler elapsed time, so overloaded clients
-        -- wait instead of consuming another cold-start workload immediately.
+        -- Cooperative Atlas yields internally. Warm up without imposing an FPS minimum.
         startup.State="waiting-device"
-        warn("[Feather] Waiting for steady device scheduling before Atlas startup")
+        warn("[Feather] Warming up device scheduling before Atlas startup")
         local elapsed=0
-        while startup.StableSeconds<3 do
+        while startup.Samples<6 or startup.StableSeconds<3 do
             local dt=task.wait(0.1)
             assert(type(dt)=="number"and dt>0,"Cannot measure device startup readiness")
             elapsed+=dt;startup.Samples+=1;startup.LastSample=dt
-            startup.StableSeconds=dt<=0.2 and startup.StableSeconds+dt or 0
-            assert(elapsed<180,"Device stayed busy for 180 seconds; Atlas was not executed")
+            startup.StableSeconds+=math.min(dt,0.5)
+            assert(elapsed<180,"Device scheduler was unresponsive for 180 seconds; Atlas was not executed")
         end
         startup.State="compiling-atlas"
         local atlas=assert(compile(atlasSource))
@@ -52,6 +51,8 @@ end)
 env.FullHiveLoaderBusy=nil
 assert(ok,"Cannot load Feather: "..tostring(chunk))
 return chunk()
+
+
 
 
 

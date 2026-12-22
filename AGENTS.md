@@ -282,3 +282,6 @@
 
 - Latest human correction / loader1.3.8: User authorizes deobfuscated Atlas after nectar repair and does not require Atlas hatching. Patched artifact bae2d4f is now default for future cold Atlas starts, with original account checks retained. Nectar Farm In Field selects first actual accessible tracked.planters field and preserves enable/mode/farmfield gates; unknown new-planter field is skipped. Incomplete Atlas HatchEgg is disabled before dispatch; Feather hatching remains independent. Do not call full planter-cycle behavior live-verified from field-selection fixtures, and do not claim every other deobfuscation defect fixed. Core remains immutable259 pin.
 
+
+- Loader1.3.9: Q5 Delta reproduced waiting-device starvation (161+samples,actual waits0.25s rising0.8s) under old0.2s continuous-ready gate. Patched Atlas already yields internally; startup now performs bounded warm-up (at least6scheduler turns and3capped accumulated seconds) without an FPS pass/fail/reset. Unresponsive180s still aborts before Atlas dispatch. Never cancel/replay an old running loader; wait its unsent timeout or completion before a fresh attempt.
+

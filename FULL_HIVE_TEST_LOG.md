@@ -2406,3 +2406,7 @@ Loader138 pins authorized nectar-repaired/hatching-disabled Atlas artifact bae2d
 
 Loader138 maintenance follow-up: all11 current accounts report259/running/UI/no reportError. NewStartedAt verified on9:Service5=1797931178,Service1/2/3/08=1797931179,Service4/7/9=1797931180,Yzzz=1797931181. Ved andService6 remain previousStartedAt; accepted maintenance dispatch is NOT counted as verified new execution there. No cold patched-nectar startup or natural planter harvest claimed.
 
+
+## Loader1.3.9 - Low-FPS admission starvation
+QuackAltear5 connected5c5d0bc5-9131-4ccb-91ec-0271b1611c4d,Delta,job5eac8a29-8e42-4e28-a16b-9bfea9b26e06. Actual old loader Busytrue,waiting-device,StableSeconds0,161samples/Last0.251s later240samples/Last0.797s,no Atlas dispatch/result/Feather runtime. Replaced minimum-FPS continuous gate with bounded scheduler warm-up, retaining at least6samples/3capped seconds and180s unresponsive stop. Existing cooperative patched Atlas stays pinnedbae2d4f,core259pinunchanged. Offline10947PASS including0.25s admission and200s/unresponsive no-dispatch; loader compiler pass. Q5 old running loader not cancelled/replayed.
+
