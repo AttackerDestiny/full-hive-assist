@@ -101,5 +101,11 @@ return function(P,T,runtime,Star)
     s.Amulets.Star.Type='Diamond Star Amulet'
     check(ready(s),'Saved owned milestone activates blue quotas without SSA')
     s.Eggs.Star=1;check(not ready(s),'Held Star Egg prevents a saved milestone bypassing preparation');s.Eggs.Star=0
+    local passive=assert(runtime:match("(if background and Config.AutoAmulets and background.offers%(s%) then s=refresh%(%)%;continue end)"))
+    local runPassive=assert(loadstring("return function(enabled) local rebuildFirst=true;local calls,reads=0,0;local s={};local Config={AutoAmulets=enabled};local background={offers=function()calls+=1;return true end};local function refresh()reads+=1;return s end;for _=1,1 do "..passive.." end;return calls,reads end"))()
+    local calls,reads=runPassive(true)
+    check(calls==1 and reads==1,"Passive amulet offer can finish during post-Star rebuild without changing rebuilding priority")
+    calls,reads=runPassive(false)
+    check(calls==0 and reads==0,"Disabled amulet automation remains disabled during rebuild")
     return {passed=passed}
 end

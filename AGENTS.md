@@ -285,3 +285,6 @@
 
 - Loader1.3.9: Q5 Delta reproduced waiting-device starvation (161+samples,actual waits0.25s rising0.8s) under old0.2s continuous-ready gate. Patched Atlas already yields internally; startup now performs bounded warm-up (at least6scheduler turns and3capped accumulated seconds) without an FPS pass/fail/reset. Unresponsive180s still aborts before Atlas dispatch. Never cancel/replay an old running loader; wait its unsent timeout or completion before a fresh attempt.
 
+
+- v1.8.260: Existing passive amulet offers are handled even while post-Star rebuild priority is active. Preserve AutoAmulets/dry-run/pending/uncertain checks and original exact-offer server fingerprint receipts. This is NOT permission to generate new amulets or prioritize SSA feeding over rebuild.
+

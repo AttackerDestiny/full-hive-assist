@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.259"
+local SCRIPT_VERSION = "1.8.260"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2765,7 +2765,7 @@ local function run()
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
         Report.PostStarRebuildPriority=rebuildFirst
-        if not rebuildFirst and background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
+        if background and Config.AutoAmulets and background.offers(s) then s=refresh();continue end
         if not Config.DryRun then
             local available,button,state=pcall(atlasToggle)
             if not available or not button or (not state and type(getconnections)=="function") then
@@ -3293,6 +3293,7 @@ if not ok then
     if not stoppedByUser then Report.Error=err; warn("[Full Hive] "..err) end
 end
 env.FullHiveRunning=false
+
 
 
 
