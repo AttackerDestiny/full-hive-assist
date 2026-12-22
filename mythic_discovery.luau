@@ -48,13 +48,13 @@ function M.applyLease(p,cells,lease,seen)
     p.reason=lease.Phase=="restore"and "ssa-mythic-restore"or "ssa-mythic-acquire"
     p.discoveryMythic=goal
 end
-function M.unlocked(history,stats,cells,capacity,child,layout50,giftedHistory)
+function M.unlocked(history,stats,cells,capacity,child,layout50,giftedHistory,ignoreLion)
     if not history or history.earned~=2 or capacity<44 or type(stats.Eggs)~="table" or (stats.Eggs.Star or 0)~=0 then return false end
     if child and child.Phase~="complete" then return false end
     local gifted={}
     for _,c in ipairs(cells) do if c.bee and table.find(c.bee.Traits or {},"Gifted") then gifted[c.bee.Type]=true end end
     for _,name in ipairs({"Music","Baby","Shy","Diamond","Lion","Demon"}) do
-        if not gifted[name]and not(layout50 and giftedHistory and giftedHistory[name])then return false end
+        if not(name=="Lion"and ignoreLion==true)and not gifted[name]and not(layout50 and giftedHistory and giftedHistory[name])then return false end
     end
     return true
 end
@@ -113,6 +113,14 @@ function M.fundedSSA(stats,cells,types,decision)
     end
     local treats,tickets=free("StarTreat"),free("Ticket")
     return treats~=nil and tickets~=nil and treats+math.floor(tickets/1000)>=40-discovered
+end
+function M.lionFundingReady(stats,cells,types,decision)
+    if not M.fundedSSA(stats,cells,types,decision)then return false end
+    local seen=M.discovered(stats,types)
+    local count,missing=0,0
+    for _ in pairs(seen)do count+=1 end
+    for _,name in ipairs(M.order)do if not seen[name]then missing+=1 end end
+    return missing>=40-count
 end
 function M.plan(stats,cells,types,decision)
     local done=M.completion(stats,types,decision.ssaAvailable)

@@ -24,6 +24,13 @@ return function(M)
     check(M.unlocked(history,stats,cells,44),"A0 unlocks after six gifted Legendaries")
     history.used=2
     check(M.unlocked(history,stats,cells,44,{Phase="complete"}),"A1 unlocks after completed rebuild")
+    local lionBee=cells[5].bee
+    lionBee.Traits={}
+    check(not M.unlocked(history,stats,cells,44),"Missing gifted Lion blocks ordinary discovery entry")
+    check(M.unlocked(history,stats,cells,44,nil,false,nil,true),"Funded Lion-only exception can pass the Lion entry check")
+    cells[6].bee.Traits={}
+    check(not M.unlocked(history,stats,cells,44,nil,false,nil,true),"Lion exception never waives gifted Demon")
+    cells[6].bee.Traits={"Gifted"};lionBee.Traits={"Gifted"}
     check(not M.unlocked(history,stats,cells,44,{Phase="rebuild"}),"A1 incomplete rebuild stays blocked")
     check(not M.unlocked({earned=1},stats,cells,44),"Both quests required")
     check(not M.unlocked(history,stats,cells,43),"Late route requires44 slots")
@@ -162,5 +169,17 @@ return function(M)
     collector.bee={Type="Frosty",Traits={},Birth=84}
     p={keep={},protected={},temporary={}};M.applyLease(p,h,normalLease,{Fuzzy=true})
     check(p.target==nil,"Either restored normal or gifted original collector completes restoration")
+    local lt,lh={},{}
+    for _,name in ipairs(M.order)do lt[name]={ID=name,Rarity="Mythic"}end
+    for i=1,36 do lt["Seen"..i]={ID=1000+i};lh[#lh+1]=1000+i end
+    local ls={Eggs={StarTreat=2,Ticket=2000},DiscGiftTypes=lh}
+    local ld={discoveryPreparation=true,reservedItems={}}
+    check(M.lionFundingReady(ls,{},lt,ld),"Two owned Star Treats and2000tickets fund a four-discovery Lion exception")
+    ld.reservedItems.Ticket=1
+    check(not M.lionFundingReady(ls,{},lt,ld),"Reserved tickets cannot fund the Lion exception")
+    ld.reservedItems={};ls.DiscGiftTypes={}
+    for i=1,33 do ls.DiscGiftTypes[#ls.DiscGiftTypes+1]=1000+i end
+    for i=1,5 do ls.DiscGiftTypes[#ls.DiscGiftTypes+1]=M.order[i]end
+    check(not M.lionFundingReady(ls,{},lt,ld),"Lion exception requires enough missing Mythic types to actually reach40")
     return {passed=passed}
 end

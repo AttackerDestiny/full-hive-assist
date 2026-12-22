@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.264"
+local SCRIPT_VERSION = "1.8.266"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -814,6 +814,16 @@ local function move(part,pickup)
     if typeof(part)=="Vector3" then error("Full Hive movement requires a verified destination part") end
     assert(part and part:IsA("BasePart"),"Invalid movement destination")
     local destination=part:GetFullName()
+    if destination=="Workspace.Toys.Blender.Platform"then
+        local gates=workspace:FindFirstChild("Gates")
+        local gate=gates and gates:FindFirstChild("15 Bee Gate")
+        local req=gate and gate:FindFirstChild("Requirements")
+        local ok,allowed=pcall(function()return req and Reqs.Check(Cache:Get(),loadModule(req))end)
+        if not ok or allowed~=true then
+            Report.Movement={Destination=destination,EntryBlocked=true,Requirement="15 Bee Gate"}
+            error(MOVEMENT_TIMEOUT,0)
+        end
+    end
     Report.Activity=pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
         or "Moving to "..part.Name
@@ -1661,6 +1671,23 @@ local function initializeProgression()
             end
             catalog.sources[item]={kind="nectar-vial",id=nectar,nectar=nectar,
                 readyCondition=key,part=progressionToyPart("Nectar Condenser")}
+        end
+        local blenderGate=workspace:FindFirstChild("Gates")
+        blenderGate=blenderGate and blenderGate:FindFirstChild("15 Bee Gate")
+        local blenderReq=blenderGate and blenderGate:FindFirstChild("Requirements")
+        local blenderChecked,blenderAllowed=pcall(function()return blenderReq and Reqs.Check(s,loadModule(blenderReq))end)
+        if not blenderChecked or blenderAllowed~=true then
+            for item in pairs(catalog.recipes)do
+                catalog.recipes[item]=false
+                catalog.recipeBlockers[item]="Blender access requires the 15 Bee Gate"
+            end
+        end
+        if not facts.discoveryPreparation and MythicDiscovery.unlocked(StarState.read(s),s,cells,capacity,env.AutoGiftedStarReport,
+            Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types),true)then
+            facts.discoveryPreparation=true
+            local funding=ProgressionPolicy.plan(facts,catalog)
+            facts.discoveryLionException=MythicDiscovery.lionFundingReady(s,cells,Types,funding)
+            facts.discoveryPreparation=facts.discoveryLionException==true
         end
         return facts,catalog
     end
@@ -2794,7 +2821,12 @@ local function run()
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
         local priorityCells,prioritySlots=scan(s)
-        local discoveryFirst=discoveryLease~=nil or(rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots)
+        local lionException=false
+        if rebuildFirst and progression and not Policy.ssaRebuildReady(priorityCells,Types,prioritySlots)
+            and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots,true)then
+            lionException=progression.inspect(s).discoveryLionException==true
+        end
+        local discoveryFirst=discoveryLease~=nil or(rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots,lionException)
             and not supremeStarFundingStopped(s))
         Report.PostStarRebuildPriority=rebuildFirst
         Report.SSADiscoveryPriority=discoveryFirst and 1 or nil

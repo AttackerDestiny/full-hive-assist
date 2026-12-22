@@ -84,6 +84,9 @@ return function(P,T,runtime,Star)
     check(not P.ssaRebuildReady(c,T,47),"Priority relaxation cannot waive empty hive capacity")
     candidate.bee={Type="Lion",Traits={}}
     check(not P.ssaRebuildReady(c,T,46),"Normal collector exception does not waive other unfinished cleanup")
+    check(P.ssaRebuildReady(c,T,46,true),"Explicit funded Lion exception allows only the normal Lion cleanup to wait")
+    candidate.bee={Type="Demon",Traits={}}
+    check(not P.ssaRebuildReady(c,T,46,true),"Funded Lion exception does not waive normal Demon cleanup")
     candidate.bee=old
     candidate.bee={Type='Demon',Traits={'Gifted'}}
     check(P.rebuiltHive(c,T,46),'Other gifted Legendary types are valid rebuilt fillers')

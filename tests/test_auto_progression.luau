@@ -1563,6 +1563,17 @@ return function(P,workerSource,BlenderReceipt)
         check(P.plan(f,c).gear=="Next Gear","Owned Canister is not repurchased")
         P.stages=stages
     end
+    do
+        local stages=P.stages;P.stages={{gate=0,gear={}}}
+        local f=facts();f.gearQueues=true;f.discoveryPreparation=true;f.discoveryLionException=true
+        local r=P.plan(f,{gear={}})
+        check(r.discoveryPreparation==true,"Empty gear queue preserves verified discovery readiness for funded Lion assessment")
+        check(r.discoveryLionException==true,"Empty gear queue preserves funded Lion exception")
+        f.discoveryPreparation=false;f.discoveryLionException=false
+        r=P.plan(f,{gear={}})
+        check(r.discoveryPreparation==false and not r.discoveryLionException,"No readiness fabricated for an ineligible hive")
+        P.stages=stages
+    end
     return {passed=passed}
 end
 

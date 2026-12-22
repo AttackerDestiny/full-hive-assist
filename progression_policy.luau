@@ -1167,6 +1167,8 @@ function P.plan(facts,catalog)
         and next(result.materialDemand) and (next(result.missingItems) or next(result.queuedItems or {})) then
         result=laterGear(facts,catalog,result) or result
     end
+    result.discoveryPreparation=facts.discoveryPreparation==true
+    result.discoveryLionException=facts.discoveryLionException==true
     if facts and facts.discoveryPreparation and not result.gear and result.action.kind=="hive" then
         result.discoveryPreparation=true;result.queueMaterialsReady=true;result.queueMaterialRequirements={}
     end

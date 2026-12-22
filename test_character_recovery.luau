@@ -272,6 +272,7 @@ return function(runtime)
     local movementFactory=assert(loadstring("return function(player,game,workspace,Instance,descendants,Report,clock)\n"..
         "local os={clock=clock or os.clock,time=os.time}\n"..
         "local RaycastParams={new=function() return {} end}\n"..
+        "local Cache={Get=function()return {}end};local Reqs={Check=function()return true end};local function loadModule(v)return v end\n"..
         "local Config={Speed=65,NearDistance=16}; local cleanupMove; local function acquire() end; local function checkStop() end; local function pauseCheckpoint() end; local function assertAtlasPaused() end\n"..
         helpers.."\nlocal function distance(part) local d=part.CFrame:PointToObjectSpace(player.Character:FindFirstChild().Position); local h=part.Size*0.5; return (d-Vector3.new(math.clamp(d.X,-h.X,h.X),math.clamp(d.Y,-h.Y,h.Y),math.clamp(d.Z,-h.Z,h.Z))).Magnitude end; local function near() end\n"..movement..
         "\nreturn move,CHARACTER_UNAVAILABLE,function() return cleanupMove end,MOVEMENT_TIMEOUT,Config\nend"))()
@@ -360,6 +361,7 @@ return function(runtime)
         local door={Position=Vector3.new(15,bronze and 13 or 4,0),CFrame={LookVector=Vector3.new(1,0,0)},
             CanCollide=bronze,IsA=function(_,class) return class=="BasePart" end}
         local fakeWorkspace={FindFirstChild=function(_,name)
+            if blender and name=="Gates"then return {FindFirstChild=function()return {FindFirstChild=function()return {}end}end}end
             if name=="Map" then return map end
             if dapper and name=="Gates" then
                 return {FindFirstChild=function(_,gate)

@@ -20,6 +20,7 @@ return function(H)
             DeferredMaterialReasons=decision.deferredMaterialReasons,AllMaterialDeferred=decision.allMaterialDeferred,
             DeferredRequirementGear=decision.deferredRequirementGear,
             DiscoveryPreparation=decision.discoveryPreparation,QueueMaterialsReady=decision.queueMaterialsReady,
+            DiscoveryLionException=decision.discoveryLionException,
             QueueMaterialRequirements=decision.queueMaterialRequirements,QueueMaterialMissing=decision.queueMaterialMissing,
             MaterialFarmEnabled=H.Config.SuperMaterialFarm==true,MaterialFarmStatus=env.FullHiveMaterialFarm and env.FullHiveMaterialFarm.error,
             CostReservations=decision.costReservations,OptionalHiveAllowed=decision.optionalHiveAllowed,
