@@ -30,5 +30,18 @@ return function(runtime)
         "The unrelated Sparkles quest automation can still toggle Atlas Fireflies")
     before,after=set("Farm Fireflies","farmfireflies",true)
     check(before==true and after==true and clickCount==1,"Already-enabled Atlas setting is not toggled twice")
+    local scalarSource=assert(runtime:match("(local function atlasScalarPause%(.-)\nlocal atlasPauseControl"))
+    local captured={};local native=function()end;local nativeButton={Text=""}
+    local scalar=assert(loadstring("return function(atlasValues) "..scalarSource.." return atlasScalarPause end"))()(function()return captured end)
+    captured={nativeButton,false}
+    local state=scalar(native,nativeButton,captured)
+    check(state and state.Read()==false,"Editable Atlas pause reads exact native boolean capture")
+    captured[2]=true;nativeButton.Text=utf8.char(10003)
+    check(state.Read()==true,"Native callback state changes are read fresh without editing upvalues")
+    nativeButton.Text=""
+    check(not pcall(state.Read),"Native pause rejects checkbox/capture disagreement")
+    check(scalar(native,nativeButton,{nativeButton,true,false})==nil,"Multiple boolean captures fail closed")
+    check(scalar(native,nativeButton,{false})==nil,"Unbound callbacks cannot provide pause state")
     return {passed=passed}
 end
+

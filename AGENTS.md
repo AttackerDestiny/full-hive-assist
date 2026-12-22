@@ -273,3 +273,6 @@
 
 - v1.8.258: Explicitly select Overview after WindUI layers are parented; do not rely on implicit initial tab selection. Live QuackService1-7/08/9/10 had populated but hidden tab contents. Native StickerStack timeout on5/6/7/9/10 is separate and not proved fixed by UI repair.
 
+
+- v1.8.259 / loader1.3.5: User-supplied editable Atlas1.0 startup patch is artifacts/atlas_startup_yield.lua. Preserve original account checks and game logic. Yield before/after27 Setup requires and budget UI constructor work; final ui-ready checkpoint is evidence of completed UI construction. Default loader now uses this patched source. Editable native Stop Everything captures one boolean directly; read only a unique boolean from exact button-bound callback, verify native checkbox, change via native callback only. Never edit upvalues. Source setup tested on Service1 after one explicitly approved rejoin; historical script timeout not a promise of universal prevention.
+

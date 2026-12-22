@@ -1,4 +1,4 @@
--- Feather loader v1.3.4. Admit cold Atlas startup only after stable scheduler samples.
+-- Feather loader v1.3.5. Admit cold Atlas startup only after stable scheduler samples.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -19,7 +19,7 @@ local ok,chunk=pcall(function()
         assert(player,"Local player unavailable for Atlas startup")
         startup.State="staggering"
         task.wait(player.UserId%13)
-        local atlasSource=game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua",true)
+        local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/artifacts/atlas_startup_yield.lua",true)
         -- task.wait returns actual scheduler elapsed time, so overloaded clients
         -- wait instead of consuming another cold-start workload immediately.
         startup.State="waiting-device"
@@ -52,3 +52,4 @@ end)
 env.FullHiveLoaderBusy=nil
 assert(ok,"Cannot load Feather: "..tostring(chunk))
 return chunk()
+

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.258"
+local SCRIPT_VERSION = "1.8.259"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -482,6 +482,25 @@ local function near(part)
     Report.Movement=movement;Report.LastMovementArrival=nil
     error(MOVEMENT_TIMEOUT,0)
 end
+-- Editable Atlas captures its native switch boolean directly, rather than in a VM cell.
+-- Read that exact callback capture; changes still go through its native click callback.
+local function atlasScalarPause(callback,button,values)
+    local index,bound
+    for key,value in pairs(values)do
+        if value==button then bound=true end
+        if type(value)=="boolean"then if index then return nil end;index=key end
+    end
+    if not bound or not index then return nil end
+    return {Read=function()
+        local fresh=atlasValues(callback)
+        local stillBound=false
+        for _,value in pairs(fresh)do if value==button then stillBound=true end end
+        local value=fresh[index]
+        assert(stillBound and type(value)=="boolean","Atlas native pause capture changed")
+        assert(button.Text==(value and utf8.char(10003)or""),"Atlas native pause checkbox disagrees")
+        return value
+    end}
+end
 local atlasPauseControl
 local function atlasToggleRaw()
     if atlasV12 then
@@ -492,7 +511,7 @@ local function atlasToggleRaw()
     local cached=atlasPauseControl
     if cached and cached.Button.Parent and cached.Label.Parent==cached.Button
         and cached.Label.Text=="Stop Everything" and cached.Button:IsDescendantOf(coreGui)
-        and type(rawget(cached.State.Cell,cached.State.Key))=="boolean" then
+        and (type(cached.State.Read)=="function"or type(rawget(cached.State.Cell,cached.State.Key))=="boolean") then
         return cached.Button,cached.State,cached.Callback
     end
     atlasPauseControl=nil
@@ -530,6 +549,7 @@ local function atlasToggleRaw()
                                     end
                                 end
                             end
+                            state=state or atlasScalarPause(c.Function,b,u)
                             if state then
                                 atlasPauseControl={Button=b,Label=label,State=state,Callback=c.Function}
                                 return b,state,c.Function
@@ -551,6 +571,7 @@ end
 local atlasState
 local function readAtlasState(cell)
     if cell then
+        if cell.Read then return cell.Read()end
         local value=rawget(cell.Cell,cell.Key)
         if type(value)=="boolean" then return value end
     end
