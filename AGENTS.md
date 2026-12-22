@@ -279,3 +279,6 @@
 
 - HUMAN CORRECTION after259: supplied atlas_v1.0.lua is a deobfuscated third-party dump, not user-authored or verified complete. Keep patched artifact EXPERIMENTAL; default loader1.3.7 uses official Chris12089 Atlas again, retaining immutable259 Feather pin. Do not promote the dump on startup success alone or remove its account checks. Audit semantics and missing functions before any future promotion.
 
+
+- Latest human correction / loader1.3.8: User authorizes deobfuscated Atlas after nectar repair and does not require Atlas hatching. Patched artifact bae2d4f is now default for future cold Atlas starts, with original account checks retained. Nectar Farm In Field selects first actual accessible tracked.planters field and preserves enable/mode/farmfield gates; unknown new-planter field is skipped. Incomplete Atlas HatchEgg is disabled before dispatch; Feather hatching remains independent. Do not call full planter-cycle behavior live-verified from field-selection fixtures, and do not claim every other deobfuscation defect fixed. Core remains immutable259 pin.
+
