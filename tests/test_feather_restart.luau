@@ -41,25 +41,28 @@ return function(R,loader)
     ok=run(e,function(env)env.FullHivePending=nil;env.AutoGiftedStarRunning=true end)
     check(not ok and e.AutoGiftedStarRunning and not e.FullHiveStop,"New Star work during pending wait is not interrupted")
     if loader then
-        local called,downloads,warnings=0,0,0
+        local called,downloads,warnings,atlasCalls=0,0,0,0
         e={FullHiveRunning=true}
         local downloadFail=false
-        local make=assert(loadstring("return function(getgenv,game,loadstring,warn) "..loader.." end"))()
+        local make=assert(loadstring("return function(getgenv,game,loadstring,warn,task) "..loader.." end"))()
         local game={HttpGet=function(_,url,bypass)
+            if url=="https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua"then downloads+=1;return "atlas mock"end
             check(url:find("core.luau?reload=",1,true)~=nil and bypass==true,"Bundle download bypasses stale executor URL cache")
             downloads+=1
             if downloadFail then error("offline")end
             return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
         end}
         local function launch()
-            return pcall(make,function()return e end,game,function()return function()called+=1 end end,function()warnings+=1 end)
+            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()atlasCalls+=1 end end;return function()called+=1 end end,function()warnings+=1 end,{spawn=function(fn)fn()end})
         end
-        check(launch()and called==1 and downloads==1,"Loader compiles and enters running-client restart path")
+        check(launch()and called==1 and downloads==2 and atlasCalls==1,"Loader compiles and enters running-client restart path")
         check(not e.FullHiveLoaderBusy and e.FullHiveRunning,"Download does not stop the current client")
+        check(launch()and called==2 and downloads==3 and atlasCalls==1,"Reload does not dispatch Atlas twice")
         e.FullHiveLoaderBusy=true
-        check(launch()and called==1 and warnings==1,"Overlapping loader is ignored")
+        check(launch()and called==2 and warnings==1,"Overlapping loader is ignored")
         e.FullHiveLoaderBusy=nil;downloadFail=true
-        check(not launch()and called==1 and e.FullHiveRunning and not e.FullHiveLoaderBusy,"Failed download unlocks loader and leaves current run intact")
+        check(not launch()and called==2 and e.FullHiveRunning and not e.FullHiveLoaderBusy,"Failed download unlocks loader and leaves current run intact")
     end
     return {passed=passed}
 end
+

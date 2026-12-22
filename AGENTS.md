@@ -270,3 +270,6 @@
 
 - v1.8.257: Diamond Mask's verified10-Master badge exception must apply to BOTH loadout and ownership checks, waiving only Diamond Drenchers. Never waive Crimson/Cobalt ownership or40-slot gate. Regression must actually mark Drenchers unowned; owning it in a fixture does not test the exception.
 
+
+- v1.8.258: Explicitly select Overview after WindUI layers are parented; do not rely on implicit initial tab selection. Live QuackService1-7/08/9/10 had populated but hidden tab contents. Native StickerStack timeout on5/6/7/9/10 is separate and not proved fixed by UI repair.
+

@@ -2357,3 +2357,7 @@ Live Yzzz450 (job dbb43538-0459-4dfe-b4de-aedfdf88f4df) verified40 unlocked cell
 ## Loader v1.3.2 - Atlas bootstrap
 User requested Chris12089/atlasbss/main/script.lua to execute when Feather loads. Standard start.luau now downloads/compiles Atlas once per executor session, marks before asynchronous dispatch, and preserves Feather readiness/handoff. Reexecution does not dispatch another Atlas copy. External source retrieved and identified its own _G.loading guard; obfuscated vendor internals not audited. Loader compiler check performed. No core/runtime changes.
 
+
+## v1.8.258 - Blank initial Feather tab
+Live status cards existed with hidden tab ancestor on QuackService1. Mount now explicitly selects Overview after reparenting. UI regression asserts initial selection. Added missing loader132 mock coverage for separate Atlas download and one-dispatch reload behavior; previous loader change had left full suite failing. OFFLINE PASS10929; UTF8/42 markers valid. Exact258 deployed all12 current non02 sessions. All10 QuackService accounts and Yzzz verified runtime/report/UI258,newStartedAt,HiveVisibletrue,no error/uncertain;08 retained paused. Service5/6/7/9/10 still waiting for hive and had native StickerStack226 timeout logs, not fixed/claimed. VedDxvv runtime/report258,newStartedAt1797927116, waiting player/game load before UI creation; UI not yet verified. No external loader retry or pending receipt edits.
+

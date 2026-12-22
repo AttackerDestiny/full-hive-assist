@@ -68,6 +68,7 @@ return function(adapter)
         tweenSpeed=function() return 6 end,setTweenSpeed=function(v) registered.speed=v end,
         routeSnapshot=function()uiAccess=false;return routeData end,reexecute=function()restarts+=1 end,
     }))
+    check(window.selected=="Overview","Mount explicitly selects visible Overview content")
     check(window.unloadButton.icon=="x","Top-right unload button uses X icon")
     window.unloadButton.callback();check(unloads==1 and stop==0,"X dispatches unload without toggling pause")
     local ticketRow=registered["Controls/Toggle/Blender tickets"]
@@ -207,3 +208,4 @@ return function(adapter)
     end
     return {passed=passed}
 end
+

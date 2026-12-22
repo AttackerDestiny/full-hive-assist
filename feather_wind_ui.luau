@@ -403,6 +403,7 @@ function UI.mount(parent,overlay,version,callbacks)
         end
         wind:SetParent(parent)
         stage:Destroy(); stage=nil
+        overview:Select()
         showWindow(true)
         overlay.Destroying:Connect(cleanup)
         local last={}
