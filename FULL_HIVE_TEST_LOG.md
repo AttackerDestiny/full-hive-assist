@@ -2353,3 +2353,7 @@ Human explicitly requested fix and automatic live test. Exact Yzzz450 job 058fa0
 ## v1.8.257 - Diamond Drenchers badge exception
 Live Yzzz450 (job dbb43538-0459-4dfe-b4de-aedfdf88f4df) verified40 unlocked cells, owned Crimson/Cobalt, native Earn Badges Amount10 Tier4 Check=false. Loadout gate previously preempted exception; ownership list handling also waived entire list. Both gates now waive only Drenchers. Regression explicitly removes Drenchers, independently removes each guard, retains capacity/unknown/knownmet negatives. OFFLINE PASS10926; UTF8/42 markers validated. Rediscovery found only Yzzz450. Exact tested bundle257 deployed and verified runtime/report/UI257 StartedAt1797731766 Runningtrue, no Error/Cleanup/uncertain; natural activity Saving Royal Jelly for Diamond Mask, material farm gear Diamond Mask. No item action required/claimed.
 
+
+## Loader v1.3.2 - Atlas bootstrap
+User requested Chris12089/atlasbss/main/script.lua to execute when Feather loads. Standard start.luau now downloads/compiles Atlas once per executor session, marks before asynchronous dispatch, and preserves Feather readiness/handoff. Reexecution does not dispatch another Atlas copy. External source retrieved and identified its own _G.loading guard; obfuscated vendor internals not audited. Loader compiler check performed. No core/runtime changes.
+
