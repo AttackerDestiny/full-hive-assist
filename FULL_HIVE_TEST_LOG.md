@@ -2440,3 +2440,6 @@ Exact263 scheduled all15current non02sessions. Q1 runtime263 Started1797951742,r
 
 263followup: Q1 real firsthunt request used109RoyalJelly,Actions1,Uncertainfalse,Ticket2402,StarTreat0,originalBubble(1,1)leaseRolledtrue/acquireFuzzy. No Fuzzy gift/restoration proved; waiting10000refill funds after ownedjelly exhausted. New264 keeps existing discovery/restore leasepriority1 even while intermediatebees no longer match entryhive shape or SSAavailable. Same exact lease/task/admission maintained in safe maintenance; no reset. Actual runtime expression regressions keep activeleasepriority across intermediate/SSAunlock;full10972PASS,UTF8/42markers. Existing protections and borrowing criteria unchanged.
 
+
+264 final check: Q1/Q5 runtime/report/UI264 Started1797951875,running/noerror/uncertainty. Q1 exact Bubble(1,1)Fuzzy acquirelease preserved,Rolledtrue,RJ0,Priority1/Collector2; no newroll/feed during maintenance. Other verified264newStarted/UI/running:Test03/Service2=1797951874,Yzzz/Service6=1797951876,Service5/08=1797951877,Service9=1797951878,Ved=1797951880,Service7=1797951881. Service1/4/11 still263 andService3didnotreturnverified state; accepted dispatch not marked complete/not replayed. Loader1.3.14pinsimmutable769fcc6core264;patchedAtlasartifact unchanged.
+
