@@ -276,3 +276,6 @@
 
 - v1.8.259 / loader1.3.5: User-supplied editable Atlas1.0 startup patch is artifacts/atlas_startup_yield.lua. Preserve original account checks and game logic. Yield before/after27 Setup requires and budget UI constructor work; final ui-ready checkpoint is evidence of completed UI construction. Default loader now uses this patched source. Editable native Stop Everything captures one boolean directly; read only a unique boolean from exact button-bound callback, verify native checkbox, change via native callback only. Never edit upvalues. Source setup tested on Service1 after one explicitly approved rejoin; historical script timeout not a promise of universal prevention.
 
+
+- HUMAN CORRECTION after259: supplied atlas_v1.0.lua is a deobfuscated third-party dump, not user-authored or verified complete. Keep patched artifact EXPERIMENTAL; default loader1.3.7 uses official Chris12089 Atlas again, retaining immutable259 Feather pin. Do not promote the dump on startup success alone or remove its account checks. Audit semantics and missing functions before any future promotion.
+

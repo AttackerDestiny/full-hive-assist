@@ -2388,3 +2388,7 @@ Exact tested259 bundle dispatched11current non02sessions. Runtime/report/UI259,n
 ### Loader1.3.6 cache correction
 Loader135 maintenance downloaded cached258 from raw main despite published259. Confirmed by actual runtime/newStartedAt after execution; not marked259 success. Restored exact local tested259 via guarded maintenance. Loader136 pins core and patched Atlas artifact to immutable tested ec9cd00 revision so raw-main cache cannot downgrade dependencies. OFFLINE PASS10944 again. This pin must be updated on future bundle/artifact releases.
 
+
+### Correction - deobfuscated Atlas provenance
+User clarified supplied source is a deobfuscated dump and may omit functionality. Prior default promotion was premature. Loader137 restores official Atlas URL; keeps tested259 core revision pin. Patched dump remains separate experimental artifact, only Service1 is currently running it from explicit test. Existing loaded Atlas code is not silently replaced or duplicated. OFFLINE10944 passes. Loader136 final verify all11 current sessions runtime/report/UI259,newStartedAt1797930590..0593,no report errors. This does not certify vendor/dump features.
+
