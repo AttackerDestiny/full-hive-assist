@@ -43,7 +43,7 @@ return function(R,loader)
     if loader then
         local called,downloads,warnings,atlasCalls=0,0,0,0
         e={FullHiveRunning=true}
-        local downloadFail=false
+        local downloadFail,atlasFail=false,false
         local make=assert(loadstring("return function(getgenv,game,loadstring,warn,task) "..loader.." end"))()
         local game={HttpGet=function(_,url,bypass)
             if url=="https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua"then downloads+=1;return "atlas mock"end
@@ -53,7 +53,7 @@ return function(R,loader)
             return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
         end}
         local function launch()
-            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()atlasCalls+=1 end end;return function()called+=1 end end,function()warnings+=1 end,{spawn=function(fn)fn()end})
+            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()check(called==0,"Atlas finishes before Feather runtime starts");atlasCalls+=1;if atlasFail then error("vendor startup failed")end end end;return function()called+=1 end end,function()warnings+=1 end,{spawn=function()error("Atlas must run directly, not in a background task")end})
         end
         check(launch()and called==1 and downloads==2 and atlasCalls==1,"Loader compiles and enters running-client restart path")
         check(not e.FullHiveLoaderBusy and e.FullHiveRunning,"Download does not stop the current client")
@@ -62,7 +62,12 @@ return function(R,loader)
         check(launch()and called==2 and warnings==1,"Overlapping loader is ignored")
         e.FullHiveLoaderBusy=nil;downloadFail=true
         check(not launch()and called==2 and e.FullHiveRunning and not e.FullHiveLoaderBusy,"Failed download unlocks loader and leaves current run intact")
+        downloadFail=false;atlasFail=true;e={};called=0
+        check(not launch()and called==0 and e.FullHiveAtlasLoaderResult.Completed==false,"Failed Atlas startup prevents Feather execution")
+        local previousAtlasCalls=atlasCalls
+        check(not launch()and called==0 and atlasCalls==previousAtlasCalls,"Failed startup is not automatically replayed")
     end
     return {passed=passed}
 end
+
 

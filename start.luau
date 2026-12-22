@@ -1,4 +1,4 @@
--- Feather loader v1.3.2. Download and compile before a safe runtime handoff.
+-- Feather loader v1.3.3. Start Atlas before entering Feather's runtime.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -15,13 +15,14 @@ local ok,chunk=pcall(function()
     if not env.FullHiveAtlasLoaderDispatched then
         local atlasSource=game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua",true)
         local atlas=assert(compile(atlasSource))
-        -- Atlas can yield during startup; let Feather's existing readiness checks wait for its controls.
-        -- Mark before dispatch so a yielded/failed execution cannot launch a second copy on reload.
+        -- Use the supplied loader's direct execution context. Do not overlap its
+        -- module/UI initialization with Feather startup or launch another copy after failure.
         env.FullHiveAtlasLoaderDispatched=true
-        task.spawn(function()
-            local started,why=pcall(atlas)
-            if not started then warn("[Feather] Atlas loader failed: "..tostring(why))end
-        end)
+        local started,why=pcall(atlas)
+        env.FullHiveAtlasLoaderResult={Completed=started,Error=not started and tostring(why)or nil}
+        assert(started,"Atlas startup failed; Feather was not started: "..tostring(why))
+    elseif env.FullHiveAtlasLoaderResult and not env.FullHiveAtlasLoaderResult.Completed then
+        error("Atlas previously failed during startup; refusing to launch a duplicate over its partial state")
     end
     return feather
 end)
