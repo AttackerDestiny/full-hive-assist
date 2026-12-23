@@ -3485,7 +3485,7 @@ do
 								local textColor3 = nil
 
 								for _, child in ipairs(cell:GetChildren()) do
-									if not (child.Name ~= "LevelPart" or child.SurfaceGui.TextLabel.Text == "☢️") then
+									if not (child.Name ~= "LevelPart" or child.SurfaceGui.TextLabel.Text == "â˜¢ï¸") then
 										local textLabel = child.SurfaceGui.TextLabel
 										text2 = textLabel.Text
 										textColor3 = textLabel.TextColor3
@@ -3512,7 +3512,7 @@ do
 									TextLabel4.Name = "Gifted"
 									TextLabel4.BackgroundTransparency = 1
 									TextLabel4.Font = Enum.Font.GothamBold
-									TextLabel4.Text = "★"
+									TextLabel4.Text = "â˜…"
 									TextLabel4.TextColor3 = Color3.fromRGB(255, 229, 0)
 									TextLabel4.TextSize = 15
 									TextLabel4.TextStrokeTransparency = 0
@@ -5982,7 +5982,7 @@ do
 				RunService.Heartbeat:Wait()
 				local text = child.Text
 
-				if not (not state.disconnect and cfg.webhook.enabled) or not cfg.webhook.stickers or cfg.webhook.url == "" or not string.find(text, "Sticker") or not (not string.find(text, "Sticker Sprout") and not string.find(text, "Sticker Stacker") and not string.find(text, "Ticket (from Hidden Sticker)") and not string.find(text, "Badge") and not string.find(text, "Oh!") and not string.find(text, "🖨️")) then
+				if not (not state.disconnect and cfg.webhook.enabled) or not cfg.webhook.stickers or cfg.webhook.url == "" or not string.find(text, "Sticker") or not (not string.find(text, "Sticker Sprout") and not string.find(text, "Sticker Stacker") and not string.find(text, "Ticket (from Hidden Sticker)") and not string.find(text, "Badge") and not string.find(text, "Oh!") and not string.find(text, "ðŸ–¨ï¸")) then
 					if not cfg.beesmas.gummybeacon or not string.find(text, "Sights set on") then
 						local now, now2, text2, ticketAmount, stats, secondDiceField, time, firstDiceField
 
@@ -59332,75 +59332,90 @@ do
 			end,
 		}
 
-        local claimRetry={}
-		local function v132(label)
-            local last=claimRetry[label]
-            if last and os.clock()-last.At<30 and(getRootPart().Position-last.Position).Magnitude<12 then return end
-            claimRetry[label]={At=os.clock(),Position=getRootPart().Position}
-			local v134 = 0
-			local dialog = gameGui.Dialog
-			local OnettWithStickers, imageLabel
+        -- NPC_ACCESS_BEGIN
+        local createNPCAccess=(function()
+-- Job admission, not a retry mechanism: an NPC must have a usable walking route.
+-- Memoize by actual standing surface and access/settings facts, not a timer.
+return function(H)
+    local cache=setmetatable({},{__mode="k"})
+    return function(label,part)
+        if H.mode()~="Walk"then return true end
+        local from=H.position()
+        if(from-part.Position).Magnitude<=12 then return true end
+        local support=H.support()
+        if not support then return false end
+        local signature=H.signature()
+        local row=cache[support]
+        if not row or row.Signature~=signature then row={Signature=signature,Destinations={}};cache[support]=row end
+        local entry=row.Destinations[label]
+        if entry and entry.Target==part.Position then return entry.Allowed end
+        local path=H.path(from,part.Position)
+        local allowed=type(path)=="table"and #path>0
+        row.Destinations[label]={Target=part.Position,Allowed=allowed}
+        H.report(label,allowed,signature)
+        return allowed
+    end
+end
 
-			if label ~= "Onett" then
-				OnettWithStickers = workspace.NPCs[label]
-				imageLabel = OnettWithStickers.Platform.AlertPos.AlertGui.ImageLabel
-			else
-				OnettWithStickers = workspace.NPCs:FindFirstChild("Onett With Stickers") or workspace.NPCs.Onett
-				imageLabel = OnettWithStickers.Platform.AlertPos.AlertGui.ImageLabel
-			end
+        end)()
+        local createNPCClaim=(function()
+-- One reachable NPC interaction. No retry loop, timed backoff or alternative route.
+return function(H)
+    return function(label)
+        local npc=H.npc(label)
+        local part=npc and npc:FindFirstChild("Platform")
+        if not part then return false end
+        local alert=part.AlertPos.AlertGui.ImageLabel
+        if alert.ImageTransparency~=0 and not(label=="Polar Bear"and not H.visited(label))then return false end
+        if not H.access(label,part)then return false end
+        H.travel(part.Position,label)
+        if(H.position()-part.Position).Magnitude>12 then return false end
+        if alert.ImageTransparency~=0 and not(label=="Polar Bear"and not H.visited(label))then return false end
+        H.log(label)
+        H.activate(npc)
+        if not H.dialog.Visible and not H.dialogOpened()then
+            H.report(label,"dialog-not-opened");return false
+        end
+        H.skip(H.dialog,true)
+        H.changed()
+        H.report(label,H.dialog.Visible and "dialog-still-open"or"dialog-finished")
+        return not H.dialog.Visible
+    end
+end
 
-			if imageLabel.ImageTransparency == 0 or not (label ~= "Polar Bear" or gameApi:Cache({ "NPCs", label })) then
-				logger.log("Auto Quest: Claiming", label)
-				local exitTo = nil
-
-				while true do
-					if not (v134 < 3) or not (imageLabel.ImageTransparency == 0 or not (label ~= "Polar Bear" or gameApi:Cache({ "NPCs", label }))) then
-						exitTo = 1
-						break
-					else
-						if not RunService.Heartbeat:Wait() then
-							exitTo = 1
-							break
-						else
-							v134 += 1
-							goTo(OnettWithStickers.Platform.Position, label)
-                            secureCall(function()
-                                if distanceTo(OnettWithStickers.Platform.Position,true)>12 then return end
-                                return gameApi.NPCs(localPlayer,OnettWithStickers)
-                            end)
-							local now = os.clock()
-
-							while not dialog.Visible and os.clock() - now < 2 do
-								RunService.Heartbeat:Wait()
-							end
-
-							if dialog.Visible then
-								questData.data = nil
-								skipDialog(dialog, true)
-								task.wait(0.5)
-								continue
-							end
-						end
-
-						break
-					end
-				end
-
-				if exitTo ~= 1 then
-					logger.warn("Failed to open", label, "dialog")
-					return
-				end
-				questData.data = nil
-				questData.data2 = nil
-				questData.time = nil
-
-				if v134 > 1 and (not cfg.webhook.enabled or not cfg.webhook.questdone2 or cfg.webhook.url == "") then
-					local stats = discord.stats
-					stats["Quests Done"] = stats["Quests Done"] + 1
-				end
-			end
-		end
-
+        end)()
+        local nativeNPCReport={Owner=localPlayer.UserId,Job=game.JobId,State="installed",Source=true,Admission={},Dialogs={}}
+        ((getgenv and getgenv())or _G).AtlasNPCClaimFix=nativeNPCReport
+        local npcAccess=createNPCAccess({mode=function()return cfg.vars.movement end,position=function()return getRootPart().Position end,
+            support=function()
+                local opt=RaycastParams.new();opt.FilterType=Enum.RaycastFilterType.Exclude;opt.FilterDescendantsInstances={localPlayer.Character}
+                opt.RespectCanCollide=true;local hit=workspace:Raycast(getRootPart().Position,Vector3.new(0,-10,0),opt);return hit and hit.Instance
+            end,
+            signature=function()
+                local s=gameApi.ClientStatCache:Get();local keys={}
+                for name,value in pairs(s.Badges or{})do keys[#keys+1]=name..":"..tostring(value)end;table.sort(keys)
+                return tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)..":"..tostring(getHumanoid().JumpPower)..":"..tostring(s.UnlockedCells)..":"..table.concat(keys,",")
+            end,
+            path=function(from,to)return findPath(from,to,cfg.vars.cannon==true)end,
+            report=function(label,allowed,signature)nativeNPCReport.Admission[label]={Allowed=allowed,Signature=signature}end})
+        local v132=createNPCClaim({npc=function(label)return label=="Onett"and(workspace.NPCs:FindFirstChild("Onett With Stickers")or workspace.NPCs.Onett)or workspace.NPCs:FindFirstChild(label)end,
+            position=function()return getRootPart().Position end,access=npcAccess,travel=goTo,dialog=gameGui.Dialog,skip=skipDialog,
+            visited=function(name)return(gameApi.ClientStatCache:Get().NPCs or{})[name]end,
+            log=function(label)logger.log("Auto Quest: Claiming",label)end,
+            activate=function(npc)
+                assert(distanceTo(npc.Platform.Position)<=12,"NPC is no longer nearby")
+                local previous=getthreadidentity();setthreadidentity(5);local ok,why=pcall(gameApi.NPCs,localPlayer,npc);setthreadidentity(previous);assert(ok,why)
+            end,
+            dialogOpened=function()
+                local event=Instance.new("BindableEvent");local done=false
+                local c=gameGui.Dialog:GetPropertyChangedSignal("Visible"):Connect(function()if gameGui.Dialog.Visible then event:Fire()end end)
+                task.delay(2,function()if not done then event:Fire()end end)
+                if not gameGui.Dialog.Visible then event.Event:Wait()end
+                done=true;c:Disconnect();event:Destroy();return gameGui.Dialog.Visible
+            end,
+            changed=function()questData.data=nil;questData.data2=nil;questData.time=nil end,
+            report=function(label,state)nativeNPCReport.Dialogs[label]={State=state,At=os.time()}end})
+        -- NPC_ACCESS_END
 		v129 = function(options)
 			local popStarAura = cfg.autofarm.autopopstar and (buffs["Pop Star Aura"] or buffs["Tidal Surge"]) or cfg.autofarm.autoscorchingstar and buffs["Scorching Star Aura"] or cfg.autofarm.autogummystar and buffs["Gummy Star Aura"]
 
@@ -61474,8 +61489,8 @@ do
 						if not (not string.find(child.Name, "Button") or not child.Visible) then
 							local text = child.Text1.Text
 							local beeLevel = tonumber(string.match(text, "%d+")) or 1
-							local isGifted = string.find(text, "★", 1, true) ~= nil
-							local beeName = string.gsub(string.gsub(string.gsub(text, "★ ", ""), " %(Lvl %d+%)", ""), " Bee", "")
+							local isGifted = string.find(text, "â˜…", 1, true) ~= nil
+							local beeName = string.gsub(string.gsub(string.gsub(text, "â˜… ", ""), " %(Lvl %d+%)", ""), " Bee", "")
 							local v138 = rbc[string.lower(cfg.rbc.preset) .. "bees"][beeName]
 							local hasBeequip = string.find(child.Text2.Text, "Beequip: None") == nil
 							local hasMutation = string.find(child.Text2.Text, "Mutation: None") == nil
@@ -65020,11 +65035,11 @@ which bees and get all 3 targets if
 					task.wait(5)
 
 					while task.wait(1) do
-						commandoLabel.Text = "Commando Chick: " .. (mobCooldown(monsterSpawners["Commando Chick"], true) or "✅")
-						crabLabel.Text = "Coconut Crab: " .. (mobCooldown(monsterSpawners.CoconutCrab, true) or "✅")
-						tunnelBearLabel.Text = "Tunnel Bear: " .. (mobCooldown(monsterSpawners.TunnelBear, true) or "✅")
-						kingBeetleLabel.Text = "King Beetle: " .. (mobCooldown(monsterSpawners["King Beetle Cave"], true) or "✅")
-						snailLabel.Text = "Stump Snail: " .. (mobCooldown(monsterSpawners.StumpSnail, true) or "✅")
+						commandoLabel.Text = "Commando Chick: " .. (mobCooldown(monsterSpawners["Commando Chick"], true) or "âœ…")
+						crabLabel.Text = "Coconut Crab: " .. (mobCooldown(monsterSpawners.CoconutCrab, true) or "âœ…")
+						tunnelBearLabel.Text = "Tunnel Bear: " .. (mobCooldown(monsterSpawners.TunnelBear, true) or "âœ…")
+						kingBeetleLabel.Text = "King Beetle: " .. (mobCooldown(monsterSpawners["King Beetle Cave"], true) or "âœ…")
+						snailLabel.Text = "Stump Snail: " .. (mobCooldown(monsterSpawners.StumpSnail, true) or "âœ…")
 					end
 				end)
 
@@ -66043,7 +66058,7 @@ which bees and get all 3 targets if
 								originalUpdateAppearance(row)
 
 								if not (not row.Gui or not row.Gui.Parent or not row.File) then
-									row.Gui.TypeName.Text = row.File:GetTypeDef().DisplayName .. " [⭐" .. math.round(row.File.Q * 5 * 100) / 100 .. "]"
+									row.Gui.TypeName.Text = row.File:GetTypeDef().DisplayName .. " [â­" .. math.round(row.File.Q * 5 * 100) / 100 .. "]"
 								end
 							end))
 

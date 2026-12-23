@@ -4,7 +4,7 @@ return function(H,gummyFactory)
     if r then
         assert(r.Owner==H.player.UserId and r.Job==H.job,"Native action maintenance owner changed")
         assert(r.State=="installed","Earlier native action installation needs review")
-        if r.ClaimOriginal then return r end
+        return r
     end
     local patch=assert(H.patch,"Verified native walking metadata unavailable")
     assert(patch.Owner==H.player.UserId and patch.Job==H.job and patch.State=="installed","Native walking ownership changed")
@@ -46,25 +46,6 @@ return function(H,gummyFactory)
     r.ToyOriginal=toyOriginal
     r.GummyOriginal=H.hook(original,gummy)
     end
-    local claims=H.claims();local claim
-    for _,fn in ipairs(claims)do
-        local matched=false
-        for _,v in pairs(H.values(fn))do if v==api then matched=true end end
-        if matched then assert(not claim,"Multiple native quest claim workers");claim=fn end
-    end
-    if claim then
-        r.ClaimCooldowns={}
-        local old
-        old=H.hook(claim,function(label,...)
-            local root=H.player.Character and H.player.Character:FindFirstChild("HumanoidRootPart")
-            if not root then return end
-            local last=r.ClaimCooldowns[label]
-            if last and H.clock()-last.At<30 and(root.Position-last.Position).Magnitude<12 then return end
-            r.ClaimCooldowns[label]={At=H.clock(),Position=root.Position}
-            return old(label,...)
-        end)
-        r.ClaimOriginal=old
-    else r.ClaimBinding="Native claim worker unavailable"end
     r.State="installed"
     return r
 end

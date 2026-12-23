@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.279"
+local SCRIPT_VERSION = "1.8.280"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2111,7 +2111,7 @@ local function ensureRollTask(p)
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
 end
 local function initializeAtlasConditions()
-    if not Config.DryRun and not Report.PauseRequested and (not env.FeatherAtlasActionMaintenance or not env.FeatherAtlasActionMaintenance.ClaimOriginal)then
+    if not Config.DryRun and not Report.PauseRequested and not env.FeatherAtlasActionMaintenance then
         local installed,why=pcall(function()
             checkStop()
             assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain

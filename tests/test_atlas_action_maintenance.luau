@@ -23,11 +23,8 @@ return function(install)
         end}
     local factory=function()return function()end end
     local r=install(H,factory)
-    check(r.State=="installed"and hooks[toy]and hooks[gummy]and hooks[claim],"Exact native functions install without invoking an action")
-    hooks[claim]("Honey Bee");for _=1,100 do hooks[claim]("Honey Bee")end
-    check(calls==1,"Stationary Honey Bee retries are throttled")
-    clock=31;hooks[claim]("Honey Bee");check(calls==2,"Claim retries after finite cooldown")
-    root.Position=Vector3.new(13,0,0);hooks[claim]("Honey Bee");check(calls==3,"New origin can retry a route")
+    check(r.State=="installed"and hooks[toy]and hooks[gummy],"Exact native functions install without invoking an action")
+    check(not hooks[claim],"Action maintenance adds no NPC retry wrapper")
     check(install(H,factory)==r,"Maintenance never stacks owned native hooks")
     H.job="foreign";check(not pcall(install,H,factory),"Foreign-session ownership is rejected")
     return {passed=n}
