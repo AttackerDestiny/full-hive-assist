@@ -79,10 +79,24 @@ local ok,result=pcall(function()
     end
     local function binding()
         local owned=env.AtlasNativeWalkPatch
-        local target=owned and owned.Owner==player.UserId and owned.Job==game.JobId and owned.Original
+        local target=owned and owned.Owner==player.UserId and owned.Job==game.JobId and (owned.Metadata or owned.Original)
+        if target then
+            local valid=false
+            for _,v in pairs(debug.getupvalues(target))do
+                if type(v)=="function"and debug.info(v,"n")=="findPath"then valid=true end
+            end
+            if not valid then target=nil end
+        end
         if not target then
             for _,f in ipairs(filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false))do
-                if debug.info(f,"n")=="travelTo"then assert(not target,"Multiple live native Atlas walkers");target=f end
+                if debug.info(f,"n")=="travelTo"then
+                    local valid,matched=false,not owned
+                    for _,v in pairs(debug.getupvalues(f))do
+                        if type(v)=="function"and debug.info(v,"n")=="findPath"then valid=true end
+                        if owned and v==owned.Config then matched=true end
+                    end
+                    if valid and matched then assert(not target,"Multiple live native Atlas walkers");target=f end
+                end
             end
         end
         assert(target,"Native Atlas walker unavailable")
@@ -104,6 +118,7 @@ local ok,result=pcall(function()
         end end
         assert(b.nodes and b.links,"Native path graph unavailable")
         assert(player:FindFirstChild("Honeycomb")and player.Honeycomb.Value==b.state.hive,"Native hive owner mismatch")
+        if owned then owned.Metadata=target end
         local C=require(game.ReplicatedStorage.ClientStatCache)
         local S=require(game.ReplicatedStorage.StatReqs)
         b.closed=function()
