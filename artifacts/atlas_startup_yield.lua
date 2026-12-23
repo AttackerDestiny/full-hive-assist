@@ -42852,7 +42852,8 @@ end
 
 			local platform=hive:FindFirstChild("Platform")
 			platform=platform and platform.Value
-			if platform and not hive.Owner.Value and distanceTo(platform.Position,true)<=12 then
+            local standing=platform and(platform:IsA("BasePart")and platform or platform.PrimaryPart or platform:FindFirstChildWhichIsA("BasePart",true))
+			if standing and not hive.Owner.Value and distanceTo(standing.Position,true)<=12 then
 				-- Use the exact native hive activatable; translated UI text is not identity.
 				secureCall(gameApi.Hives,localPlayer,platform)
 				local now = os.clock()
