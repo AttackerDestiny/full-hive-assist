@@ -47,7 +47,7 @@ return function(R,loader)
         local waits=0
         local make=assert(loadstring("return function(getgenv,game,loadstring,warn,task) "..loader.." end"))()
         local game={IsLoaded=function()return true end,GetService=function()return {LocalPlayer={UserId=13}}end,HttpGet=function(_,url,bypass)
-            if url=="https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/bae2d4f/artifacts/atlas_startup_yield.lua"then downloads+=1;return "atlas mock"end
+            if url=="https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/dc3d21a/artifacts/atlas_startup_yield.lua"then downloads+=1;return "atlas mock"end
             check(url:find("core.luau?reload=",1,true)~=nil and bypass==true,"Bundle download bypasses stale executor URL cache")
             downloads+=1
             if downloadFail then error("offline")end
