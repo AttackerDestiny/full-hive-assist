@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.271"
+local SCRIPT_VERSION = "1.8.272"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -155,7 +155,7 @@ local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=false,HideTokens=false,AutoPlanters=true}
+    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=true}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
