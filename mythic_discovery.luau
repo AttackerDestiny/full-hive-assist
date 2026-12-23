@@ -87,6 +87,9 @@ function M.status(stats,types,report,progression,lease)
     if progression.DiscoveryPreparation and not progression.QueueMaterialsReady and not(report and report.StarTreatFunded)then
         return "Preparing combined gear materials"
     end
+    if progression.SSAFundedPriority then
+        return "SSA discovery first · "..tostring(report and(report.Reason or report.Type)or "waiting for Royal Jelly")
+    end
     if report then return report.Reason or(report.Action.." · "..tostring(report.Type or""))end
     return "Waiting for post-Star preparation"
 end

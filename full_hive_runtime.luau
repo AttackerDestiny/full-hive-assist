@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.274"
+local SCRIPT_VERSION = "1.8.275"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -866,7 +866,18 @@ local function move(part,pickup)
     if Config.MovementMode=="Walk"then
         if not featherWalk then
             featherWalk=createFeatherWalk({functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
-                name=function(f)return debug.info(f,"n")end,values=atlasValues,
+                name=function(f)
+                    local m=env.AtlasNativePlannerMaintenance
+                    if m and m.State=="installed"and m.Owner==player.UserId and m.Job==game.JobId and f==m.Target then return "findPath"end
+                    return debug.info(f,"n")
+                end,
+                values=function(f)
+                    local m=env.AtlasNativePlannerMaintenance
+                    if m and m.State=="installed"and m.Owner==player.UserId and m.Job==game.JobId and f==m.Target then
+                        return atlasValues(m.Original)
+                    end
+                    return atlasValues(f)
+                end,
                 alive=function(cfg)return atlasWindow(uiParent())~=nil and type(cfg.vars)=="table"end,
                 root=root,character=function()return player.Character end,
                 humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,
@@ -1743,6 +1754,15 @@ local function initializeProgression()
             facts.discoveryLionException=MythicDiscovery.lionFundingReady(s,cells,Types,funding)
             facts.discoveryPreparation=facts.discoveryLionException==true
         end
+        if facts.discoveryPreparation then
+            local funding=ProgressionPolicy.plan(facts,catalog)
+            facts.ssaFundedPriority=MythicDiscovery.fundedSSA(s,cells,Types,funding)
+        end
+        if discoveryLease and discoveryLease.StarTreatFunded==true and discoveryLease.Phase=="restore"
+            and discoveryLease.Owner==player.UserId and discoveryLease.Job==game.JobId
+            and hive()and discoveryLease.Hive==hive().Name then
+            facts.ssaRestorePriority=true;facts.ssaFundedPriority=true
+        end
         return facts,catalog
     end
     local diamondPickup=DiamondPickup.new({env=env,report=Report,owner=player.UserId,job=game.JobId,
@@ -1992,7 +2012,8 @@ local function initializeProgression()
         access=atlasAccess,atlasRow=atlasNamedToggleRaw,setAtlas=setAtlasNamedToggle,coconutAllowed=coconutAllowed,
         enabled=function()return Config.AutoPlanters==true and not env.FullHiveStop and not Report.PauseRequested end,
         dryRun=function()return Config.DryRun end,
-        blocked=function()return basicLock~=nil or Report.CoconutSupplyRunning==true end,
+        blocked=function()return basicLock~=nil or Report.CoconutSupplyRunning==true
+            or Report.Progression and Report.Progression.SSAFundedPriority==true end,
         clock=os.clock,wait=task.wait,refresh=refresh,cached=function()return Cache:Get()end,
         acquire=acquire,release=release,move=move,root=root,check=checkStop,assertPaused=assertAtlasPaused,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
@@ -2938,7 +2959,9 @@ local function run()
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if travelCheck()then s=refresh();continue end
         if hiveLandingCheck()then s=refresh();continue end
-        if planterWorker and planterWorker.step(s)then s=refresh();continue end
+        local fundedDiscoveryFirst=discoveryFirst and progression
+            and progression.inspect(s).ssaFundedPriority==true
+        if not fundedDiscoveryFirst and planterWorker and planterWorker.step(s)then s=refresh();continue end
         if background then
             local leveling,why=background.fullHiveLevel(s)
             if leveling then
@@ -3073,7 +3096,9 @@ local function run()
         if item=="RoyalJelly" and not (jellyBatchReady(s) or refill()) then
             if not rebuildFirst and background and background.level(s,false) then s=refresh();continue end
             local gear=Report.Progression
-            waitFor(gear and gear.AllMaterialDeferred and next(gear.CraftingBlocked or {})
+            waitFor(gear and gear.SSAFundedPriority
+                and ("SSA discovery first; saving for "..tostring(Report.RefillAmount).." Royal Jelly refill")
+                or gear and gear.AllMaterialDeferred and next(gear.CraftingBlocked or {})
                 and "Crafting blocked; see Progression for recipe requirements"
                 or gear and gear.SavingGearHoney and ("Saving honey for "..gear.Gear)
                 or Report.SavingHiveSlotHoney and ("Saving honey for hive slot "..tostring(Report.SlotFundingTarget))

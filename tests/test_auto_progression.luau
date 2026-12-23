@@ -1575,6 +1575,28 @@ return function(P,workerSource,BlenderReceipt)
         check(r.discoveryPreparation==false and not r.discoveryLionException,"No readiness fabricated for an ineligible hive")
         P.stages=stages
     end
+    do
+        local stages=P.stages
+        P.stages={{gate=0,gear={"Queued Gear"}}}
+        local f=facts();f.gearQueues=true;f.occupied=44;f.capacity=44;f.honeyReserve=123
+        f.discoveryPreparation=true;f.ssaFundedPriority=true;f.inventory.RoyalJelly=15
+        for _,id in ipairs(P.planterCatchup)do f.ownedGear[id]=true end
+        local c={gear={["Queued Gear"]={honey=1000,items={RoyalJelly=20}}}}
+        local r=P.plan(f,c)
+        check(r.ssaFundedPriority and r.action.kind=="wait"and r.action.reason=="funded-ssa-discovery","Funded SSA defers gear actions")
+        check(r.reserveHoney==123 and not r.reservedItems.RoyalJelly,"Gear honey/jelly reservations yield to funded SSA")
+        check(r.optionalHiveAllowed and r.action.parallelHive and not r.saveCraftingJelly,"Normal admitted hive/refill work stays eligible")
+        check(next(r.materialDemand)==nil and next(r.farmMissing)==nil,"Combined material farming pauses")
+        check(not r.queueMaterialsReady and r.queueMaterialMissing.RoyalJelly==5,"Actual material deficit is not fabricated as complete")
+        check(f.inventory.RoyalJelly==15,"Planner cannot fabricate or spend inventory")
+        f.pending=true;r=P.plan(f,c)
+        check(not r.ssaFundedPriority,"Pending work blocks reservation release")
+        f.pending=nil;f.uncertain=true;r=P.plan(f,c)
+        check(not r.ssaFundedPriority,"Uncertainty blocks reservation release")
+        f.uncertain=nil;f.ssaFundedPriority=false;r=P.plan(f,c)
+        check(not r.ssaFundedPriority and r.reservedItems.RoyalJelly==15,"Unfunded account keeps normal gear reservations")
+        P.stages=stages
+    end
     return {passed=passed}
 end
 

@@ -1178,6 +1178,23 @@ function P.plan(facts,catalog)
     end
     result.discoveryPreparation=facts.discoveryPreparation==true
     result.discoveryLionException=facts.discoveryLionException==true
+    if facts.ssaFundedPriority==true and (result.discoveryPreparation or facts.ssaRestorePriority==true)
+        and not facts.pending and not facts.uncertain then
+        result.ssaFundedPriority=true
+        result.deferredGearAction=result.action.kind
+        local priorityReason=facts.ssaRestorePriority and "ssa-restore"or"funded-ssa-discovery"
+        result.action={kind="wait",reason=priorityReason,parallelHive=true}
+        result.reason=priorityReason
+        result.reserveHoney=facts.honeyReserve or 0
+        result.reservedItems={};result.materialDemand={};result.farmMissing={}
+        result.materialFarmGear=nil;result.costReservations={}
+        result.saveCraftingJelly=false;result.savingGearHoney=false
+        result.craftingJellyRequired=nil;result.craftingJellyDeficit=nil
+        result.requiredRJ=nil;result.missingRJ=nil;result.requiredTickets=nil
+        result.optionalHiveAllowed=true
+        result.status={phase="ssa-priority",label="SSA discovery first; gear preparation deferred"}
+        return result
+    end
     if facts and facts.discoveryPreparation and not result.gear and result.action.kind=="hive" then
         result.discoveryPreparation=true;result.queueMaterialsReady=true;result.queueMaterialRequirements={}
     end

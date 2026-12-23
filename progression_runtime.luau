@@ -21,6 +21,7 @@ return function(H)
             DeferredRequirementGear=decision.deferredRequirementGear,
             DiscoveryPreparation=decision.discoveryPreparation,QueueMaterialsReady=decision.queueMaterialsReady,
             DiscoveryLionException=decision.discoveryLionException,
+            SSAFundedPriority=decision.ssaFundedPriority==true,
             QueueMaterialRequirements=decision.queueMaterialRequirements,QueueMaterialMissing=decision.queueMaterialMissing,
             MaterialFarmEnabled=H.Config.SuperMaterialFarm==true,MaterialFarmStatus=env.FullHiveMaterialFarm and env.FullHiveMaterialFarm.error,
             CostReservations=decision.costReservations,OptionalHiveAllowed=decision.optionalHiveAllowed,
@@ -330,6 +331,7 @@ return function(H)
     function R.step(s)
         if not H.Config.AutoProgression then return false end
         local d,f,c=read(s)
+        if d.ssaFundedPriority then return false end
         if H.collectDiamond and H.collectDiamond(s,d.gear)then return true end
         if H.collectTreasures and H.collectTreasures(s)then return true end
         if d.action.kind=="wait"and H.collectCoconut and H.collectCoconut(s,d,f,c)then return true end
