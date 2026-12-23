@@ -18,7 +18,7 @@ P.stages = {
     {gate=0, gear={"Clippers", "Jar", "Canister", "Vacuum", "Basic Boots", "Belt Pocket", "Helmet",
         "Super-Scooper", "Compressor", "Electro-Magnet", "Port-O-Hive", "Honey Dipper", "Propeller Hat",
         "Hiking Boots", "Brave Guard", "Looker Guard", "Bubble Wand"}},
-    {gate=0, gear={"Basic Sprinkler", "Candy Planter", "Blue Port-O-Hive", "Beekeeper's Mask", "Mondo Belt Bag",
+    {gate=0, gear={"Basic Sprinkler", "Plastic Planter", "Candy Planter", "Blue Port-O-Hive", "Beekeeper's Mask", "Mondo Belt Bag",
         "Beekeeper's Boots", "Blue Clay Planter", "Red Clay Planter"}},
     {gate=0, gear={"Porcelain Dipper"}},
     {gate=0, gear={"Porcelain Port-O-Hive", "Bubble Mask"}},
@@ -39,6 +39,15 @@ P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diam
 P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
+    if id=="Plastic Planter"and facts.featherPlanters~=true then return false,"Enable Feather planter management"end
+    if facts.featherPlanters==true then
+        if id=="Candy Planter"then return false,"Guide route uses Plastic, Red Clay, Blue Clay, Tacky, Pesticide"end
+        local order={"Plastic Planter","Red Clay Planter","Blue Clay Planter","TackyPlanter","Pesticide Planter"}
+        local index=table.find(order,id)
+        if index then for n=1,index-1 do
+            if(facts.ownedGear or{})[order[n]]~=true then return false,"Planter guide requires owned "..order[n]end
+        end end
+    end
     if id=="The Supreme Saturator"then
         local counts=facts.beeCounts or {}
         local tad,bou=counts.Tadpole,counts.Buoyant
@@ -176,7 +185,7 @@ local function parallelAction(action)
 end
 function P.nextGear(facts,deferred)
     if integer(facts.capacity) and facts.capacity>=36 then
-        for _,gear in ipairs(P.planterCatchup) do
+        for _,gear in ipairs(facts.featherPlanters and {"Plastic Planter","Red Clay Planter","Blue Clay Planter","TackyPlanter","Pesticide Planter"}or P.planterCatchup) do
             local owned=flag(facts.ownedGear,gear,facts.ownedGearKnown)
             if owned==nil then return nil,"unknown-ownership:"..gear end
             if not owned and not (deferred and deferred[gear]) then

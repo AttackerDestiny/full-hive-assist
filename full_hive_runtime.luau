@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.266"
+local SCRIPT_VERSION = "1.8.271"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -155,7 +155,7 @@ local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=false,HideTokens=false}
+    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=false,HideTokens=false,AutoPlanters=true}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
@@ -252,7 +252,7 @@ env.FullHiveReport = Report
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local player, Events, Cache, Types, EggTypes
 local progression,atlasFarmOnly
-local background,shopFloor
+local background,shopFloor,planterWorker
 local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
@@ -824,7 +824,7 @@ local function move(part,pickup)
             error(MOVEMENT_TIMEOUT,0)
         end
     end
-    Report.Activity=pickup and "Moving to a treasure token"
+    Report.Activity=part.Name=="FeatherPlanterApproach"and"Moving to your planter"or pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
         or "Moving to "..part.Name
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
@@ -1655,6 +1655,7 @@ local function initializeProgression()
     end
     local function buildFacts(s,includeRoute)
         local facts,catalog=makeFacts(s,includeRoute)
+        facts.featherPlanters=Config.AutoPlanters==true
         local cells,capacity=scan(s)
         facts.discoveryPreparation=MythicDiscovery.unlocked(StarState.read(s),s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types))
         if background and (s.Eggs.Gold or 0)>0 then
@@ -1924,6 +1925,25 @@ local function initializeProgression()
             Report.MaterialFarm=env.FullHiveMaterialFarm.item
         end,
     })
+    env.FullHivePlanterState=env.FullHivePlanterState or {Owner=player.UserId,LastFields=settingsStore.loadPlanterHistory(),Degradation={}}
+    planterWorker=createPlanterAdapter({env=env,report=Report,player=player,policy=PlanterPolicy,runtime=createPlanterRuntime,
+        load=loadModule,reqs=Reqs,events=Events,buildFacts=buildFacts,nectarSeconds=nectarSeconds,
+        catalogForPlanters=function(f,c)
+            local d=ProgressionPolicy.plan(f,c)
+            local eligible={gear={}}
+            for _,queue in pairs(d.gearQueues or{})do for _,entry in ipairs(queue)do
+                if PlanterPolicy.items[entry.id]then eligible.gear[entry.id]=c.gear[entry.id]end
+            end end
+            return eligible
+        end,
+        access=atlasAccess,atlasRow=atlasNamedToggleRaw,setAtlas=setAtlasNamedToggle,coconutAllowed=coconutAllowed,
+        enabled=function()return Config.AutoPlanters==true and not env.FullHiveStop and not Report.PauseRequested end,
+        dryRun=function()return Config.DryRun end,
+        blocked=function()return basicLock~=nil or Report.CoconutSupplyRunning==true end,
+        clock=os.clock,wait=task.wait,refresh=refresh,cached=function()return Cache:Get()end,
+        acquire=acquire,release=release,move=move,root=root,check=checkStop,assertPaused=assertAtlasPaused,
+        land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
+        saveHistory=settingsStore.savePlanterHistory})
     if createBackground then
         local legacyCrabSwitch=createAtlasSwitchControl({
             anchor=function()return select(1,atlasToggle())end,
@@ -2844,6 +2864,7 @@ local function run()
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if hiveLandingCheck()then s=refresh();continue end
+        if planterWorker and planterWorker.step(s)then s=refresh();continue end
         if background then
             local leveling,why=background.fullHiveLevel(s)
             if leveling then
@@ -3205,6 +3226,7 @@ local function readUIStatus()
         materialFarm=FeatherWindUI.describeMaterialFarm(Report.SuperMaterialFarm,
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
         hideTokensEnabled=Config.HideTokens,
+        planters=Report.Planters,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
         jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
@@ -3296,6 +3318,12 @@ local function makeUI()
         ticketsEnabled=function() return Config.UseBlenderTickets end,
         setTickets=setBlenderTickets,
         materialFarmEnabled=function() return Config.SuperMaterialFarm end,
+        plantersEnabled=function()return Config.AutoPlanters==true end,
+        setPlanters=function(enabled)
+            Config.AutoPlanters=enabled==true
+            env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.AutoPlanters=Config.AutoPlanters
+            saveSettings()
+        end,
         setMaterialFarm=setSuperMaterialFarm,
         hideTokensEnabled=function()return Config.HideTokens end,
         setHideTokens=function(value)
@@ -3336,7 +3364,7 @@ local function startMaterialFarmBackground()
         while env.FullHiveRunning and not env.FullHiveStop do
             syncHideTokens()
             Report.MaterialFarmBackgroundAt=os.time()
-            if not Report.PauseRequested and not Report.CoconutSupplyRunning and progression and not postStarRebuild(Cache:Get())
+            if not Report.PauseRequested and not Report.CoconutSupplyRunning and not Report.PlanterJobRunning and progression and not postStarRebuild(Cache:Get())
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
                 materialFarmBusy=true
                 local worked,why=pcall(function() progression.materials(Cache:Get()) end)
@@ -3356,6 +3384,7 @@ local ok,err=xpcall(function()
     runWithCharacterRecovery()
 end,function(e) return tostring(e) end)
 release()
+if planterWorker and not env.FullHiveReloadBusy then pcall(planterWorker.restore)end
 if hideTokensVisuals then pcall(hideTokensVisuals.destroy)end
 if materialFarmThread then pcall(task.cancel,materialFarmThread);materialFarmBusy=false end
 if materialFarm then pcall(materialFarm.restore) end

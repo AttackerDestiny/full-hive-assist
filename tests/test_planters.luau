@@ -1,0 +1,105 @@
+return function(P,makeRuntime,Progression)
+    local passed=0
+    local function check(v,m)assert(v,m);passed+=1 end
+    check(P.insidePoint(0,-0.5,-65.91,40.35,65.75),"Native Sunflower planter 0.16 studs over edge remains mapped")
+    check(not P.insidePoint(0,0,-67,40.35,65.75),"Edge tolerance does not accept unrelated ground")
+    check(not P.insidePoint(0,25,0,40,65),"Vertically separated arenas are not merged")
+    local owned={["Plastic Planter"]=true,["Red Clay Planter"]=true,["Blue Clay Planter"]=true}
+    local t,profile=P.targets(owned)
+    check(t.Motivating==23 and t.Comforting==23 and not t.Satisfying,"Starter reusable planters target two nectars, 23h each")
+    owned.TackyPlanter=true;t=P.targets(owned)
+    check(t.Satisfying>0 and not t.Refreshing,"Tacky expands targets to three")
+    owned["Pesticide Planter"]=true;t=P.targets(owned)
+    check(t.Refreshing>0 and t.Invigorating>0,"Base four unlock five adaptive targets")
+    local missing={}
+    for _,id in ipairs(P.order)do check(P.nextPurchase(missing)==id,"Guide purchase order "..id);missing[id]=true end
+    check(not P.nextPurchase(missing),"Completed guide has no extra purchases")
+    for i,id in ipairs(P.order)do
+        local f={featherPlanters=true,ownedGear={},capacity=50,inventory={},beeCounts={Baby=4,Music=4,Shy=3}}
+        for n=1,i-1 do f.ownedGear[P.order[n]]=true end
+        if i>1 then f.ownedGear[P.order[i-1]]=nil;check(not Progression.gearPrerequisite(f,id),"Missing predecessor blocks "..id)end
+    end
+    local f={owned=owned,inventory={},catalog={gear={}},active={},available={Plastic=true,["Red Clay"]=true,["Blue Clay"]=true,Tacky=true,Pesticide=true},
+        allowed={},nectar={},types={},colors={},lastFields={},degradation={}}
+    for name,fields in pairs(P.fields)do f.nectar[name]=0;for _,field in ipairs(fields)do f.allowed[field]=true end end
+    for name in pairs(f.available)do f.types[name]={Reusable=true,MaxGrowth=7200,NectarMultipliers={},GrowthMultipliers={}}end
+    local r=P.plan(f);check(r.kind=="plant"and f.allowed[r.field],"Schedules accessible owned reusable planter")
+    check(r.type~="Plastic"and r.type~="Candy","Base four replace Plastic/Candy for maintenance efficiency")
+    local previous=r.field
+    for _,fields in pairs(P.fields)do for _,field in ipairs(fields)do f.allowed[field]=false end end
+    check(P.plan(f).kind=="wait","Locked fields never cause travel")
+    f.allowed[previous]=true;f.active={{type=r.type,field=previous,actor=1,growth=0.9999}}
+    check(P.plan(f).kind~="harvest","99.99% is not full grown")
+    f.active[1].growth=1;r=P.plan(f)
+    check(r.kind=="harvest"and r.actor==1,"100% harvest eligible")
+    f.active[1].growth=0.3;f.active[1].age=7200;r=P.plan(f)
+    check(r.kind=="harvest"and r.nectarHarvest==true,"Complete base four allow timed two-hour nectar harvest")
+    f.active[1].age=7199;check(P.plan(f).kind~="harvest","Two-hour cycle never rounds placement age up")
+    f.active[1].age=7200;f.owned["Pesticide Planter"]=false
+    check(P.plan(f).kind~="harvest","Material-building phase never harvests early")
+    f.owned["Pesticide Planter"]=true;f.active[1].age=nil
+    check(P.plan(f).kind~="harvest","Unknown placement age waits until full grown")
+    f.active[1].growth=1
+    f.allowed[previous]=false;check(P.plan(f).kind~="harvest","Even fully grown harvest needs field access")
+    f.active[1].growth=nil;check(P.plan(f).kind=="wait","Unreadable growth fails closed")
+    f.active={};f.allowed[previous]=true;f.active={{type="Plastic",field=previous,actor=1,growth=0.1},{type="Tacky",field=previous,actor=2,growth=0.2},{type="Red Clay",field=previous,actor=3,growth=0.3}}
+    check(P.plan(f).kind=="wait","Three occupied slots prevent planting")
+    local goal,nextId=P.materialGoal({["Plastic Planter"]=true},{SoftWax=0},{gear={["Red Clay Planter"]={items={SoftWax=20}}}})
+    check(goal.planter=="Plastic"and goal.field=="Rose Field"and nextId=="Red Clay Planter","Guide wax route uses Plastic Rose")
+    goal=P.materialGoal({["Plastic Planter"]=true,["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true},{},{gear={["Pesticide Planter"]={items={CausticWax=3,HardWax=10}}}})
+    check(goal.planter=="Blue Clay"and goal.field=="Clover Field","Caustic wax gets Blue Clay Clover")
+    local function fixture(kind,fail)
+        local now=0;local sent=0;local released=0;local enabled=true;local atlas=true;local before=true
+        local env={};local report={Actions=0};local stock=kind=="plant"and 1 or 0
+        local records=kind=="harvest"and{{actor=7,type="Plastic",field="Rose Field",growth=1}}or{}
+        local fs={owned={},inventory={},catalog={},active=records,available={},allowed={["Rose Field"]=true},nectar={},items={Plastic="PlasticPlanter"}}
+        local policy={receiptProof=P.receiptProof,plan=function()
+            return {kind=kind,type="Plastic",field="Rose Field",actor=kind=="harvest"and 7 or nil}
+        end}
+        local h={env=env,report=report,owner=1,job="job",policy=policy,enabled=function()return enabled end,
+            dryRun=function()return false end,blocked=function()return false end,clock=function()return now end,
+            wait=function(n)now+=n end,atlasEnabled=function()return atlas end,setAtlas=function(v)atlas=v end,
+            facts=function()return fs end,acquire=function()end,release=function()released+=1 end,
+            refresh=function()return {Eggs={PlasticPlanter=stock}}end,
+            move=function()if fail=="access"then fs.allowed["Rose Field"]=false end end,
+            canDispatch=function()return true end,saveHistory=function()end,loot=function()end,
+            dispatch=function()
+                sent+=1
+                if fail=="dispatch"then error("lost response")end
+                if fail=="outcome"then return end
+                if kind=="plant"then stock=0;fs.active={{actor=8,type="Plastic",field="Rose Field",growth=0}}
+                else stock=1;fs.active={}end
+            end}
+        return h,function()return sent,released,atlas end
+    end
+    for _,kind in ipairs({"plant","harvest"})do
+        local h,counts=fixture(kind);local w=makeRuntime(h)
+        check(w.step({})==true,"Native "..kind.." confirmed")
+        local sent,released,atlas=counts()
+        check(sent==1 and released==1 and not atlas,"One dispatch and serialized release for "..kind)
+        check(not h.env.FullHiveUncertain and h.report.LastPlanterAction.ProvedAt,"Receipt clears only after actual planter and inventory delta")
+        check(w.restore()and select(3,counts())==true,"Previous Atlas state restored")
+        for _,failure in ipairs({"access","dispatch","outcome"})do
+            h,counts=fixture(kind,failure);w=makeRuntime(h)
+            local ok=pcall(w.step,{})
+            sent,released=counts()
+            check(failure=="access"and ok and sent==0 or failure~="access"and not ok and sent==1,"Guarded "..kind.." failure "..failure)
+            if failure~="access"then check(h.env.FullHiveUncertain~=nil,"Unknown outcome retains receipt");pcall(w.step,{});check(select(1,counts())==1,"Uncertain action never replays")end
+            check(released==1,"Movement released on every attempted job")
+        end
+    end
+    do
+        local h,counts=fixture("plant");h.dryRun=function()return true end
+        local w=makeRuntime(h);w.step({})
+        local sent,_,atlas=counts()
+        check(sent==0 and atlas==true,"Dry run does not mutate Atlas or dispatch planter actions")
+    end
+    do
+        local h=fixture("plant")
+        local task={x=2,y=4,Admission=4000};local lease={Original="Tadpole",Phase="acquire"}
+        h.env.FullHiveTask=task;h.env.FullHiveDiscoveryLease=lease
+        local w=makeRuntime(h);w.step({})
+        check(h.env.FullHiveTask==task and h.env.FullHiveDiscoveryLease==lease and task.Admission==4000,"Planter job preserves exact hive task and discovery lease")
+    end
+    return {passed=passed}
+end

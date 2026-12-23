@@ -366,6 +366,7 @@ function UI.mount(parent,overlay,version,callbacks)
         local gear=progression:Paragraph({Title="Gear and Blender",Desc="Inspecting gear..."})
         local materialFarm=progression:Paragraph({Title="Super Material Farm",Desc="Reading Atlas field..."})
         local queues=progression:Paragraph({Title="Gear queues",Desc="Reading queued gear..."})
+        local planters=progression:Paragraph({Title="Planters and nectar",Desc="Reading planter inventory..."})
         local background=progression:Paragraph({Title="Amulets and quests",Desc="Inspecting..."})
         overview:Button({Title="View hive",Icon="eye",Callback=function() callbacks.viewHive() end})
         local gearTarget=overview:Paragraph({Title="Gear target",Desc="Inspecting gear..."})
@@ -381,6 +382,11 @@ function UI.mount(parent,overlay,version,callbacks)
                 Value=callbacks.materialFarmEnabled(),Callback=callbacks.setMaterialFarm})
         end
         local hideTokens,renderingHideTokens
+        if callbacks.setPlanters then
+            controls:Toggle({Title="Planter & Nectar Manager",Icon="feather",
+                Desc="Feather buys the guide route, farms wax at 100% growth, and maintains nectar targets based on owned planters. Takes over Atlas Auto Planters.",
+                Value=callbacks.plantersEnabled(),Callback=callbacks.setPlanters})
+        end
         if callbacks.setHideTokens then
             renderingHideTokens=true
             hideTokens=controls:Toggle({Title="Hide Tokens",Icon="eye",Value=callbacks.hideTokensEnabled(),
@@ -431,6 +437,17 @@ function UI.mount(parent,overlay,version,callbacks)
                 update(gear,"SetDesc","gear",state.gear)
                 update(materialFarm,"SetDesc","materialFarm",state.materialFarm or "Reading Atlas field...")
                 update(queues,"SetDesc","queues",state.gearQueues or "Reading queued gear...")
+                local ps=state.planters or{}
+                local pl={ps.Status or "Waiting for planter data"}
+                if ps.Profile then pl[#pl+1]="Profile: "..ps.Profile end
+                if ps.NextPurchase then pl[#pl+1]="Next planter: "..ps.NextPurchase end
+                if ps.Material then pl[#pl+1]=ps.Material.item..": "..tostring(ps.Material.missing).." needed (100% harvests)"end
+                for _,name in ipairs({"Comforting","Motivating","Satisfying","Refreshing","Invigorating"})do
+                    local target=ps.Targets and ps.Targets[name]
+                    if target then pl[#pl+1]=string.format("%s: %.1fh / %.1fh",name,(ps.Nectar or{})[name]or 0,target)end
+                end
+                for _,v in ipairs(ps.Active or{})do pl[#pl+1]=string.format("%s · %s · %.1f%%",v.type,v.field,(v.growth or 0)*100)end
+                update(planters,"SetDesc","planters",table.concat(pl,"\n"))
                 update(background,"SetDesc","background",state.background)
                 update(giftedTypes,"SetDesc","giftedTypes",state.giftedTypes~=nil and tostring(state.giftedTypes).." discovered gifted bee types" or "Waiting for discovery data...")
                 update(mythicProgress,"SetDesc","mythicProgress",state.mythicDiscovery or "Waiting for post-Star preparation")

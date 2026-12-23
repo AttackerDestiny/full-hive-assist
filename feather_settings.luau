@@ -1,6 +1,6 @@
 -- Account-scoped preferences only; request receipts and progression are never serialized.
 local S={}
-local booleans={UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true}
+local booleans={UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true,AutoPlanters=true}
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end
@@ -13,6 +13,18 @@ end
 function S.new(H)
     local path="Feather-settings-"..tostring(H.userId)..".json"
     local store={path=path}
+    local planterPath="Feather-planters-"..tostring(H.userId)..".json"
+    function store.loadPlanterHistory()
+        if type(H.read)~="function"then return {}end
+        local ok,data=pcall(function()return H.decode(H.read(planterPath))end)
+        if not ok or type(data)~="table"or data.Schema~=1 or data.Owner~=H.userId or type(data.LastFields)~="table"then return {}end
+        local fields={};for name,field in pairs(data.LastFields)do if type(name)=="string"and type(field)=="string"then fields[name]=field end end
+        return fields
+    end
+    function store.savePlanterHistory(fields)
+        if type(H.write)~="function"then return false end
+        return pcall(function()H.write(planterPath,H.encode({Schema=1,Owner=H.userId,LastFields=fields}))end)
+    end
     local rebuildPath="Feather-rebuild-"..tostring(H.userId)..".json"
     function store.loadRebuild()
         if type(H.read)~="function"then return nil end

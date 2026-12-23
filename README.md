@@ -280,3 +280,7 @@ Per-location account/job receipts retain baselines and failed-attempt history. V
 Missing gifted Lion no longer blocks post-Star SSA discovery when unreserved held Star Treats and whole 1,000-ticket purchases cover the entire gap to 40, with enough missing Mythic types available. Other prerequisites and durable restoration remain mandatory. Q5 verified discovery priority 1 and a funded Buoyant Star Treat plan; completion is not inferred from that plan.
 
 QuackService4 was traveling to Blender for Glitter with the native 15 Bee Gate returning false (25 unlocked slots do not prove 15 occupied bees). Locked Blender recipes are excluded from preparation and the movement boundary checks the native gate again. Live v266 deferred these recipes and selected Hiking Boots instead. Offline suite: 10,983 checks.
+
+## v1.8.271 — Feather planter and nectar management
+
+Feather now owns guide-order planter purchases, fully-grown wax farming and adaptive nectar maintenance. Use **Controls → Planter & Nectar Manager**; current targets and active planters appear in Progression. Atlas Auto Planters yields while Feather owns the job. Existing purchase gates, reserves, movement checks and receipts remain authoritative. See [the planter manager documentation](PLANTER_NECTAR.md) for exact targets, harvest timing and live-test limits.

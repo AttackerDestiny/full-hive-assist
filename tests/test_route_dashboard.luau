@@ -9,7 +9,7 @@ return function(D,P)
         snapshot.stages[#snapshot.stages+1]=group
     end
     local nodes=D.layout(snapshot);local again=D.layout(snapshot)
-    check(#nodes==total and total==39,"Dashboard includes the complete current route")
+    check(#nodes==total and total==40,"Dashboard includes the complete current route")
     local seen={}
     for i,node in ipairs(nodes)do
         check(not seen[node.row.id],"No duplicate constellation gear nodes")

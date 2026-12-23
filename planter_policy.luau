@@ -1,0 +1,131 @@
+-- Pure planter scheduling. All ownership, growth and field access come from live facts.
+local P={}
+P.order={"Plastic Planter","Red Clay Planter","Blue Clay Planter","TackyPlanter","Pesticide Planter"}
+P.items={["Plastic Planter"]="PlasticPlanter",["Red Clay Planter"]="Red ClayPlanter",["Blue Clay Planter"]="Blue ClayPlanter",TackyPlanter="TackyPlanter",["Pesticide Planter"]="PesticidePlanter"}
+P.names={["Plastic Planter"]="Plastic",["Red Clay Planter"]="Red Clay",["Blue Clay Planter"]="Blue Clay",TackyPlanter="Tacky",["Pesticide Planter"]="Pesticide"}
+P.fields={Comforting={"Dandelion Field","Bamboo Field","Pine Tree Forest"},Motivating={"Mushroom Field","Spider Field","Rose Field","Stump Field"},Satisfying={"Sunflower Field","Pineapple Patch","Pumpkin Patch"},Refreshing={"Blue Flower Field","Strawberry Field","Coconut Field"},Invigorating={"Clover Field","Cactus Field","Mountain Top Field","Pepper Patch"}}
+P.fieldGates={["Bamboo Field"]="5 Bee Gate",["Strawberry Field"]="5 Bee Gate",["Spider Field"]="5 Bee Gate",["Pineapple Patch"]="10 Bee Gate",["Stump Field"]="15 Bee Gate",["Rose Field"]="15 Bee Gate",["Cactus Field"]="15 Bee Gate",["Pumpkin Patch"]="15 Bee Gate",["Pine Tree Forest"]="15 Bee Gate",["Mountain Top Field"]="25 Bee Gate",["Pepper Patch"]="35 Bee Gate",["Coconut Field"]="35 Bee Gate"}
+function P.insidePoint(x,y,z,halfX,halfZ)
+    -- Native planter positions can lie a fraction of a stud over a zone edge.
+    return math.abs(x)<=halfX+1 and math.abs(z)<=halfZ+1 and math.abs(y)<25
+end
+function P.receiptProof(receipt,inventory,active,owner,job)
+    if type(receipt)~="table"or receipt.Owner~=owner or receipt.Job~=job or type(receipt.Actors)~="table"
+        or type(receipt.Inventory)~="number"or receipt.Inventory<0 or receipt.Inventory%1~=0
+        or type(receipt.Item)~="string"then return false end
+    local stock=inventory[receipt.Item]or 0
+    if type(stock)~="number"or stock<0 or stock%1~=0 then return false end
+    if receipt.Kind=="planter-harvest"then
+        if not receipt.Actor or receipt.Actors[receipt.Actor]~=true or stock~=receipt.Inventory+1
+            or not(receipt.Growth==1 or receipt.NectarHarvest==true)then return false end
+        for _,v in ipairs(active)do if v.actor==receipt.Actor then return false end end
+        return true,{Stock=stock,RemovedActor=receipt.Actor}
+    end
+    if receipt.Kind~="planter-plant"or receipt.Inventory<1 or stock~=receipt.Inventory-1 then return false end
+    local found
+    for _,v in ipairs(active)do
+        if v.type==receipt.Type and v.field==receipt.Field and not receipt.Actors[v.actor]then
+            if found then return false end
+            found=v.actor
+        end
+    end
+    return found~=nil,found and {Stock=stock,NewActor=found}or nil
+end
+function P.nectar(field)
+    for name,fields in pairs(P.fields)do if table.find(fields,field)then return name end end
+end
+function P.nextPurchase(owned)
+    for _,id in ipairs(P.order)do if owned[id]~=true then return id end end
+end
+function P.baseFour(owned)
+    return owned["Red Clay Planter"]==true and owned["Blue Clay Planter"]==true
+        and owned.TackyPlanter==true and owned["Pesticide Planter"]==true
+end
+function P.targets(owned)
+    if P.baseFour(owned)then
+        return {Comforting=20.4,Motivating=21.6,Satisfying=20.4,Refreshing=16.8,Invigorating=16.8},"Five nectars"
+    end
+    if owned.TackyPlanter and owned["Red Clay Planter"]and owned["Blue Clay Planter"]then
+        return {Comforting=23,Motivating=23,Satisfying=20.4},"Three nectars"
+    end
+    return {Comforting=23,Motivating=23},"Comforting + Motivating"
+end
+function P.materialGoal(owned,inventory,catalog)
+    local nextId=P.nextPurchase(owned)
+    local gear=nextId and catalog.gear[nextId]
+    if not gear then return nil,nextId end
+    local items=gear.items or{}
+    local function short(item)return math.max(0,(items[item]or 0)-(inventory[item]or 0))end
+    -- Only named fully-grown reward routes from the guide; never assume a drop.
+    if short("CausticWax")>0 then
+        if owned["Blue Clay Planter"]then return {planter="Blue Clay",field="Clover Field",item="CausticWax",missing=short("CausticWax")},nextId end
+        if owned["Red Clay Planter"]then return {planter="Red Clay",field="Clover Field",item="CausticWax",missing=short("CausticWax")},nextId end
+        if owned["Plastic Planter"]then return {planter="Plastic",field="Rose Field",item="CausticWax",missing=short("CausticWax")},nextId end
+    end
+    if short("HardWax")>0 and owned["Red Clay Planter"]then return {planter="Red Clay",field="Pumpkin Patch",item="HardWax",missing=short("HardWax")},nextId end
+    if short("SoftWax")>0 then
+        if owned["Red Clay Planter"]then return {planter="Red Clay",field="Pumpkin Patch",item="SoftWax",missing=short("SoftWax")},nextId end
+        if owned["Plastic Planter"]then return {planter="Plastic",field="Rose Field",item="SoftWax",missing=short("SoftWax")},nextId end
+    end
+    return nil,nextId
+end
+function P.plan(f)
+    local targets,profile=P.targets(f.owned)
+    local base={kind="wait",reason="Planters growing to 100%",targets=targets,profile=profile}
+    local goal,nextId=P.materialGoal(f.owned,f.inventory,f.catalog)
+    base.purchase=nextId;base.material=goal
+    local used,occupied,nectars={},{},{}
+    local complete=P.baseFour(f.owned)
+    for _,v in ipairs(f.active)do
+        used[v.type]=true;occupied[v.field]=true
+        local n=P.nectar(v.field);if n then nectars[n]=(nectars[n]or 0)+1 end
+        if type(v.growth)~="number"or v.growth<0 or v.growth>1 then base.reason="Planter growth unreadable";return base end
+        if v.growth>=1 and f.allowed[v.field]then
+            base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;return base
+        end
+        if complete and not goal and f.allowed[v.field]and v.growth>0 and type(v.age)=="number"and v.age>=7200
+            and n and targets[n]and type(f.nectar[n])=="number"and f.nectar[n]<targets[n]then
+            base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;base.nectarHarvest=true
+            base.reason="Two-hour nectar maintenance (material reward not assumed)";return base
+        end
+    end
+    if #f.active>=3 then return base end
+    if goal and not used[goal.planter]and not occupied[goal.field]and f.available[goal.planter]and f.allowed[goal.field]then
+        base.kind="plant";base.type=goal.planter;base.field=goal.field;return base
+    end
+    local best,bestScore
+    for nectar,target in pairs(targets)do
+        local held=f.nectar[nectar]
+        if type(held)~="number"or held~=held or held<0 then base.reason="Nectar duration unavailable";return base end
+        local deficit=math.max(0,target-held)
+        -- Account for lanes already growing this nectar, without inventing future stock.
+        local weight=({Comforting=1.5,Motivating=1.5,Satisfying=1.5,Refreshing=1.15,Invigorating=1})[nectar]
+        local urgency=deficit/target*weight/(1+(nectars[nectar]or 0)*2)
+        if deficit>0 then for _,field in ipairs(P.fields[nectar])do
+            if f.allowed[field]and not occupied[field]then
+                for name,info in pairs(f.types)do
+                    local baseFour=P.baseFour(f.owned)
+                    if info.Reusable==true and f.available[name]and not used[name]
+                        and(not baseFour or name~="Plastic"and name~="Candy")then
+                        local bonus=(info.NectarMultipliers or{})[nectar]or 1
+                        local growth=((info.GrowthMultipliers or{}).Zones or{})[field]or 1
+                        local colors=f.colors[field]or{}
+                        for color,mult in pairs(((info.GrowthMultipliers or{}).Colors or{}))do growth=math.max(growth,1+(mult-1)*(colors[color]or 0))end
+                        local previous=f.lastFields[name]
+                        local rotation=previous==field and 0.25 or 1
+                        local degradation=math.clamp(f.degradation[field]or 0,0,1)
+                        local score=urgency*bonus*bonus*growth*rotation*(1-degradation*0.8)
+                        local key=name..":"..field
+                        if not best or score>bestScore or score==bestScore and key<best.key then
+                            best={type=name,field=field,nectar=nectar,key=key};bestScore=score
+                        end
+                    end
+                end
+            end
+        end end
+    end
+    if best then base.kind="plant";base.type=best.type;base.field=best.field;base.nectar=best.nectar
+    else base.reason="Nectar targets covered; waiting for growth or accessible fields"end
+    return base
+end
+return P

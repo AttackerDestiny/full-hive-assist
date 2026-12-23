@@ -81,6 +81,7 @@ return function(P,workerSource,BlenderReceipt)
     for stageIndex,stage in ipairs(P.stages) do
         for _,name in ipairs(stage.gear) do
             local f=facts();ownedThrough(f,name);f.occupied=50;f.capacity=50;f.inventory.SpiritPetal=1;f.equippedGear={["Diamond Mask"]=true}
+            if name=="Plastic Planter"then f.featherPlanters=true end
             -- Isolate normal route order; 36+ catch-up has its own cases below.
             for _,planter in ipairs(P.planterCatchup) do f.ownedGear[planter]=true end
             f.ownedGear[name]=false

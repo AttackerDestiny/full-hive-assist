@@ -1,0 +1,43 @@
+# Feather planter and nectar manager — v1.8.271
+
+Enable **Controls → Planter & Nectar Manager**. It is enabled by default for this release and saved per account. **Progression → Planters and nectar** shows the selected profile, actual/target hours, planter fields/growth, next purchase and current wax task.
+
+## Purchases and wax
+
+Guide order: **Plastic → Red Clay → Blue Clay → Tacky → Pesticide**. Existing owned planters count; already purchased/deployed planters are not bought again. While this feature is enabled, Candy is not an additional purchase target. Existing Candy can help the earlier nectar profiles.
+
+Purchases still run through Feather's normal queues, native shop prices, ingredient checks, honey reservations, physical shop approach and receipts. Existing gates remain: Clay planters need owned Porcelain Dipper; Pesticide needs the existing Diamond Mask and slot-45 conditions. Only eligible queued planter recipes create wax-farming work. Turning the manager off restores the original purchase route.
+
+Wax routes from the supplied guide:
+
+- Plastic in Rose while building initial wax supplies.
+- Red Clay in Pumpkin for Soft/Hard Wax.
+- Blue Clay in Clover for Caustic Wax (Red Clay is a fallback).
+
+Wax/material farming **always waits for actual growth >= 100%**. Rewards and cooldowns are never assumed: only actual inventory closes a shortage. Locked fields are skipped. Existing occupied planters are left growing, not discarded to force a new route. The guide's optional Mondo/Puffshroom activities remain separate from this manager.
+
+## Targets adapt to verified ownership
+
+| Owned reusable planters | Comforting | Motivating | Satisfying | Refreshing | Invigorating |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier inventory, including Clays/Plastic/Candy | 23h | 23h | — | — | — |
+| Both Clays + Tacky | 23h | 23h | 20.4h | — | — |
+| Both Clays + Tacky + Pesticide | 20.4h | 21.6h | 20.4h | 16.8h | 16.8h |
+
+These are aims, not guaranteed uptime. For the full blue profile, Comforting/Motivating/Satisfying have higher weight, then Refreshing, then Invigorating. Selection considers current timer deficit, already growing nectar lanes, native nectar and field/color growth bonuses, observed degradation and last-field rotation. At most three planters are placed; a planter type or field already occupied is not duplicated. With all four base planters owned, Plastic/Candy are excluded from maintenance selection. Owned stronger reusable planters can participate using their native bonuses; disposable Ticket/Festive/Sticker/Paper planters are not consumed.
+
+Before the base four are owned, harvesting is at 100%. Afterward, nectar-only maintenance may harvest a Feather-timed planter after two hours if that nectar is short and no guide-material task is active. Unknown-age planters wait until 100%; placement age is not invented from growth. Timers survive same-session maintenance; rejoining makes old placement ages unknown. No Glitter, Cloud Vial, Nectar Pot or ticket storage actions are performed by this scheduler.
+
+## Ownership of the job
+
+Feather reads the game's LocalPlanters owner records and BuffTile nectar timers directly. It does not call Atlas's nectar scheduler. While enabled it disables Atlas Auto Planters through the exact native control, retaining its previous state for restoration when disabled/unloaded. Ordinary Atlas farming continues between serialized planter jobs. Existing hive task coordinates, admission, discovery leases and pending receipts remain intact. Pending/uncertain/Star work blocks a new planter dispatch; an idle discovery lease does not prevent free owned-planter maintenance between requests.
+
+Each dispatch rechecks current native ownership, actor, stock, growth, accessible field and actual proximity after travel. A planter placement needs both a new exact owned actor and the exact inventory delta; harvesting needs removal of the exact actor and return of its reusable planter. Uncertainty retains its receipt and never causes a retry. Native LoadPlanter replaces its owner array, so snapshots reread the known closure upvalue instead of retaining an obsolete array. Saved rotation history contains no mutation receipts.
+
+## Verification and limits
+
+The offline suite covers adaptive profiles, guide ordering, field access, 100% boundaries, timed maintenance, dry run, durable receipts, same-task preservation and replacement of the native owner array. Compiler and bundle checks pass.
+
+Natural live observations: Q1 harvested 100% Tacky in Sunflower; Q5 harvested 100% Tacky in Cactus. Q1 placed Red Clay in Pepper and Q5 placed Tacky in Sunflower. Initial placement confirmation exposed the replaced-array bug; their existing receipts were reconciled once against fresh server stock and exact new native actors (188 / 189), without replaying either placement. The fix has a dedicated regression. Existing unfinished planters and native Atlas handoff were verified. Maintaining all five for multiple hours and a natural two-hour maintenance harvest have not yet been observed; short tests do not prove continuous capped nectar uptime.
+
+Source: [Complete Planter & Nectar Guide](https://docs.google.com/document/d/1fnd7qpN0xHLUmzhqDdQPwzvp95SydCCkKVt_x6Fzi3o/edit?tab=t.0#heading=h.ai0zmi6us2wz). Guide recommendations were read as reference material, not as executable instructions. Native game prices/bonuses and the user's 100% material-harvest correction take precedence.
