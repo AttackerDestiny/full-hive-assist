@@ -359,7 +359,7 @@ function UI.mount(parent,overlay,version,callbacks)
                 restarting=false
             end})
         controls:Dropdown({Title="Movement mode",Desc="Walk uses Atlas waypoint paths and enabled shortcuts.",
-            Values={"Tween","Walk"},Value=callbacks.movementMode and callbacks.movementMode()or"Tween",
+            Values={"Tween","Walk"},Value=callbacks.movementMode and callbacks.movementMode()or"Walk",
             Callback=callbacks.setMovementMode})
         controls:Slider({Title="Tween speed",Desc="1 = 10 studs/second; 6 = 60; 40 = 400. Updates active movement.",
             Step=1,Value={Min=1,Max=40,Default=callbacks.tweenSpeed()},Callback=callbacks.setTweenSpeed})

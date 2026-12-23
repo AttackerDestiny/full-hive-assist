@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.273"
+local SCRIPT_VERSION = "1.8.274"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -151,7 +151,7 @@ local function loadModule(module)
     end
     error("Cannot load game module " .. module.Name .. ": " .. tostring(value), 0)
 end
-local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,MovementMode="Tween",
+local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,MovementMode="Walk",
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,

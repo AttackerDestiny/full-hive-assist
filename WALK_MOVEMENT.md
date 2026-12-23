@@ -1,6 +1,6 @@
 # Feather movement
 
-Controls → Movement mode offers **Tween** and **Walk**. The choice is saved per account. Existing accounts stay on Tween until changed. The Tween speed slider applies only to Tween; Walk uses the character's current walking speed and Atlas's enabled jump shortcuts. Feather Walk uses ground routes; Atlas's own cannon preference is unchanged.
+Controls → Movement mode offers **Tween** and **Walk**. The choice is saved per account. Walk is the default when no movement preference is saved. Existing saved Tween or Walk choices remain authoritative. The Tween speed slider applies only to Tween; Walk uses the character's current walking speed and Atlas's enabled jump shortcuts. Feather Walk uses ground routes; Atlas's own cannon preference is unchanged.
 
 Walk reads the running Atlas waypoint data and uses the repaired search with native jump/landing handlers. Feather runs the walking loop itself, with cancellation, a six-second no-progress timeout, bounded waypoint/route durations and final interaction proximity checks. It does not call Atlas's character-reset fallback when no path exists, or silently fall back to Tween.
 
