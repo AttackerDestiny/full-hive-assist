@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.275"
+local SCRIPT_VERSION = "1.8.276"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -866,6 +866,11 @@ local function move(part,pickup)
     if Config.MovementMode=="Walk"then
         if not featherWalk then
             featherWalk=createFeatherWalk({functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
+                nativeBinding=function()
+                    local patch=env.AtlasNativeWalkPatch
+                    if patch and patch.State=="installed"and patch.Owner==player.UserId and patch.Job==game.JobId
+                        and patch.Anchor and patch.Anchor.Parent~=nil then return patch.FeatherBinding end
+                end,
                 name=function(f)
                     local m=env.AtlasNativePlannerMaintenance
                     if m and m.State=="installed"and m.Owner==player.UserId and m.Job==game.JobId and f==m.Target then return "findPath"end

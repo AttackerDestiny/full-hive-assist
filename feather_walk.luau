@@ -3,6 +3,12 @@ return function(H,createPath)
     local cached
     local function binding()
         if cached and H.alive(cached.cfg)then return cached end
+        local maintained=H.nativeBinding and H.nativeBinding()
+        if maintained then
+            assert(maintained.cfg and type(maintained.find)=="function"and type(maintained.handlers)=="table"
+                and type(maintained.jump)=="function"and H.alive(maintained.cfg),"Invalid native walking maintenance binding")
+            cached=maintained;return cached
+        end
         local matches={}
         for _,f in ipairs(H.functions())do
             if H.name(f)=="travelTo"then

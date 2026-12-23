@@ -1094,7 +1094,8 @@ stopMovement = function()
 
 		if cfg.vars.movement ~= "Tween" then
 			state.break1 = true
-		else
+		end
+		if state.tweennoclip then
 			for _, child in ipairs(rootPart:GetChildren()) do
 				if child.ClassName == "AlignPosition" or child.ClassName == "AlignOrientation" then
 					child:Destroy()
