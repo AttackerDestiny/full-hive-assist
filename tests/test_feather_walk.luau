@@ -1,0 +1,38 @@
+return function(createWalk,Settings)
+    local passed=0
+    local function check(v,m)assert(v,m);passed+=1 end
+    local function trial(kind)
+        local t=0;local calls=0;local searches=0;local steps=0;local gates=0
+        local pos=Vector3.new(0,0,0);local target=Vector3.new(10,0,0)
+        local cfg={vars={cannon=true},autofarm={}}
+        local character={};local h={Health=100,WalkSpeed=20,FloorMaterial="ground"}
+        function h:MoveTo(p)if kind~="stuck"then pos=p end end
+        local function finder()if kind=="missing"then return nil end;return {{Position=target,Label=kind=="shortcut"and"Transport"or""}}end
+        local function jump()end
+        local function travel()end
+        local handlers={MultiJump=function()end,Drop=function()end,Transport=function()calls+=1;pos=target end}
+        local walk=createWalk({functions=function()searches+=1;return {travel}end,
+            name=function(f)return f==travel and"travelTo"or f==finder and"findPath"or"disableJumpRequests"end,
+            values=function()return {cfg,finder,jump,handlers}end,alive=function()return true end,
+            root=function()return {Position=pos}end,character=function()return character end,humanoid=function()return h end,
+            clock=function()return t end,wait=function()t+=1 end,check=function()steps+=1;if kind=="cancel"then error("cancelled")end end,
+            gate=function()gates+=1;if kind=="locked"then error("locked gate")end end,
+            call=function(f,p)f(p)end})
+        local report={};local ok,why=pcall(walk,target,report)
+        return ok,why,calls,searches,steps,gates,report,walk,target,function()return searches end
+    end
+    local ok,_,calls,searches,_,gates,report,walk,target,discoveryCount=trial("success")
+    check(ok and report.Method=="Walk"and report.Waypoint==1,"Walk reaches graph endpoint")
+    check(gates==2,"Complete route and live segment are checked")
+    check(pcall(walk,target,{})and discoveryCount()==1,"Binding may be reused without another discovery")
+    check(trial("shortcut"),"Native shortcut may reach endpoint")
+    local locked,why=trial("locked");check(not locked and tostring(why):find("locked gate"),"Locked route blocked before movement")
+    check(not trial("missing"),"Missing path never resets character or tweens")
+    check(not trial("stuck"),"Stationary character times out")
+    check(not trial("cancel"),"Human cancellation stops walking")
+    local decoded={schema=1,userId=1,values={MovementMode="Walk"}}
+    local store=Settings.new({userId=1,read=function()return"data"end,decode=function()return decoded end})
+    check(store.load().MovementMode=="Walk","Walk preference loads")
+    decoded.values.MovementMode="invalid";check(store.load().MovementMode==nil,"Invalid saved mode ignored")
+    return {passed=passed}
+end

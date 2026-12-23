@@ -6724,35 +6724,85 @@ local cannonLinks = nil
 local jumpLinks = nil
 local handlers = {}
 
-local function findPath(from, to, useCannon, nodes, links)
+local function atlasGateAllows(name)
+    local gate=workspace.Gates:FindFirstChild(name)
+    local req=gate and gate:FindFirstChild("Requirements")
+    if not req then return false end
+    local ok,allowed=pcall(function()
+        return secureCall(gameApi.StatReqs,gameApi:Cache(),require(req))
+    end)
+    return ok and allowed==true
+end
+local function atlasRefreshAccess()
+    state.redhq=atlasGateAllows("Red HQ Gate")
+    state.bluehq=atlasGateAllows("Blue HQ Gate")
+    state.dapper=atlasGateAllows("Dapper Shop")
+end
+local function atlasClosedWalkingGates()
+    local blocked={}
+    local stats=gameApi:Cache()
+    for _,gate in ipairs(workspace.Gates:GetChildren())do
+        local req=gate:FindFirstChild("Requirements")
+        if req then
+            local ok,allowed=pcall(function()
+                return secureCall(gameApi.StatReqs,stats,require(req))
+            end)
+            if not ok or allowed~=true then blocked[#blocked+1]=gate end
+        end
+    end
+    return blocked
+end
+local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
+local graphCache={}
+local function findPath(from, to, useCannon, nodes, links, rejected)
 	local nodePositions = nodes or pathNodes
-	local nodeLinks = links or pathLinks
+	local rawLinks = links or pathLinks
+    local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
+    local entry=graphCache[key]
+    if not entry or entry.raw~=rawLinks then
+        local graph={}
+        for a,edges in pairs(rawLinks)do
+            graph[a]={}
+            for b,e in pairs(edges)do graph[a][b]=e end
+        end
+        for a,edges in pairs(rawLinks)do
+            for b,e in pairs(edges)do
+                if e.bidirectional and graph[b]and not graph[b][a]then
+                    graph[b][a]={bidirectional=true,label=e.label}
+                end
+            end
+        end
+        entry={raw=rawLinks,graph=graph};graphCache[key]=entry
+    end
+	local nodeLinks = entry.graph
 	local startNode = nil
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
-	local filterList = {}
-	local Leaderboards = workspace:FindFirstChild("Leaderboards")
-
-	if Leaderboards then
-		table.insert(filterList, Leaderboards)
-	end
-
-	for _, descendant in pairs(workspace.Decorations:GetDescendants()) do
-		if descendant:IsA("Model") then
-			table.insert(filterList, descendant)
-		end
-	end
-
 	local raycastParams = RaycastParams.new()
-	raycastParams.FilterDescendantsInstances = { workspace.Map, filterList, workspace.Gates }
+	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
+	local boards = workspace:FindFirstChild("Leaderboards")
+	if boards then roots[#roots + 1] = boards end
+	raycastParams.FilterDescendantsInstances = roots
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
+	raycastParams.RespectCanCollide = true
+    local gateParams=RaycastParams.new()
+    local blockedGates=atlasClosedWalkingGates and atlasClosedWalkingGates()or{workspace.Gates}
+    local coconutLocked=false
+    for _,gate in ipairs(blockedGates)do
+        if gate.Name=="35 Bee Gate"then coconutLocked=true end
+    end
+    gateParams.FilterDescendantsInstances=blockedGates
+    gateParams.FilterType=Enum.RaycastFilterType.Include
+    gateParams.RespectCanCollide=atlasClosedWalkingGates==nil
 
 	for k, nodePosition in pairs(nodePositions) do
-		local magnitude = (from - nodePosition).magnitude
-		local magnitude2 = (to - nodePosition).magnitude
+		local magnitude = (from - nodePosition).Magnitude
+		local magnitude2 = (to - nodePosition).Magnitude
 
-		if not (not (magnitude < huge) or not (magnitude < 100) or workspace:Raycast(from, nodePosition - from, raycastParams)) then
+		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
+            or workspace:Raycast(from, nodePosition - from, raycastParams)
+            or workspace:Raycast(from,nodePosition-from,gateParams)) then
 			huge = magnitude
 			startNode = k
 		end
@@ -6766,7 +6816,7 @@ local function findPath(from, to, useCannon, nodes, links)
 	if not startNode or not goalNode then
 		return
 	end
-	local magnitude = (to - from).magnitude
+	local magnitude = (to - from).Magnitude
 	local goalPosition = nodePositions[goalNode]
 	local openSet = { [startNode] = { 0, magnitude, magnitude } }
 	local closedSet = {}
@@ -6810,19 +6860,28 @@ local function findPath(from, to, useCannon, nodes, links)
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
 
-			if not closedSet[k] then
+			if nodePositions[k] and not closedSet[k]
+                and not (coconutLocked and link.label=="CoconutJump")
+                and not (useCannon ~= true and cannonLabels[link.label])
+                and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
+                and not (cfg.vars.jumpshortcuts ~= true and
+                    (link.label == "MultiJump" or link.label == "CoconutJump"
+                    or ((link.label == "Jump" or link.label == "Jump1")
+                        and (math.abs(neighborPosition.Y-currentPosition.Y)>5
+                            or (neighborPosition-currentPosition).Magnitude>18))))
+                and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams) then
 				local baseCost = currentG
 				local newCost
 
-				if not useCannon or link.label == "" or link.label == "Jump" or link.label == "Jump1" or link.label == "CoconutJump" or link.label == "MultiJump" or link.label == "Drop" or link.label == "Wait" or (from - to).magnitude < 300 then
-					newCost = baseCost + (neighborPosition - currentPosition).magnitude
+				if not useCannon or link.label == "" or link.label == "Jump" or link.label == "Jump1" or link.label == "CoconutJump" or link.label == "MultiJump" or link.label == "Drop" or link.label == "Wait" or (from - to).Magnitude < 300 then
+					newCost = baseCost + (neighborPosition - currentPosition).Magnitude
 				else
-					newCost = baseCost + (from - currentPosition).magnitude * 0.7
+					newCost = baseCost + (from - currentPosition).Magnitude * 0.7
 				end
 
 				if not openSet[k] then
 					local v92 = newCost
-					local magnitude2 = useCannon and 0 or (neighborPosition - goalPosition).magnitude
+					local magnitude2 = useCannon and 0 or (neighborPosition - goalPosition).Magnitude
 					openSet[k] = { v92, magnitude2, v92 + magnitude2 }
 					cameFrom[k] = { parent = currentNode, connection = link }
 				elseif newCost < openSet[k][1] then
@@ -6843,11 +6902,12 @@ local function findPath(from, to, useCannon, nodes, links)
 		if not cameFromEntry then
 			break
 		else
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label })
+			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent })
 			parent = cameFromEntry.parent
 		end
 	end
 
+	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
 	table.insert(pathPoints, { Position = to, Label = "" })
 	return pathPoints
 end
@@ -7060,13 +7120,12 @@ do
 
 		waitForLanding()
 		state.break1 = nil
+		local routeStarted = os.clock()
 		local cannon = cfg.vars.cannon
 		local path = findPath(getRootPart().Position, to, cannon)
 
 		if not path and distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
 			logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-			getHumanoid().Health = 0
-			localPlayer.CharacterAdded:Wait()
 			task.wait(1)
 			error("return", 0)
 		elseif not path then
@@ -7086,6 +7145,7 @@ do
 			end
 			local position2 = getRootPart().Position
 			local stuckTime = 0
+			local waypointStarted = os.clock()
 
 			if not (waypoint.Label ~= "Jump1" or not (getHumanoid().WalkSpeed > 55)) then
 				task.wait(0.1)
@@ -7131,6 +7191,10 @@ do
 			getHumanoid():MoveTo(waypoint.Position)
 
 			while distanceTo(waypoint.Position, true) > 4 do
+				if os.clock()-routeStarted > 180 or os.clock()-waypointStarted > 30 then
+					stopMovement()
+					error("Walking route timed out",0)
+				end
 				if not RunService.Heartbeat:Wait() then
 					break
 				end
@@ -7139,9 +7203,9 @@ do
 					stuckTime = 0
 				else
 					stuckTime += RunService.Heartbeat:Wait()
-					if stuckTime > 0.1 then
+					if stuckTime > 3 then
 						stopMovement()
-						return
+						error("Walking route blocked", 0)
 					end
 				end
 
@@ -40578,6 +40642,7 @@ do
 	end
 
 	pickBoostedField = function(v119, v120)
+		atlasRefreshAccess()
 		if not v119 then
 			if not v120 then
 				local candidates = {}
@@ -42696,17 +42761,7 @@ do
 		local BlueHQGate = gates:FindFirstChild("Blue HQ Gate")
 		local RedHQGate = gates:FindFirstChild("Red HQ Gate")
 
-		if not (not DapperShop or DapperShop.Door.CanCollide) then
-			state.dapper = true
-		end
-
-		if not (not BlueHQGate or BlueHQGate.Door.CanCollide) then
-			state.bluehq = true
-		end
-
-		if not (not RedHQGate or RedHQGate.Door.CanCollide) then
-			state.redhq = true
-		end
+		atlasRefreshAccess()
 
 		if not (not gate35 or gate35.Door.CanCollide) then
 			state.bees = 35
@@ -54025,6 +54080,17 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		}
 
 		toyUse.Do = function(toySelf, name, v141)
+            local accessGate=({["Red Field Booster"]="Red HQ Gate",["Strawberry Dispenser"]="Red HQ Gate",
+                ["Blue Field Booster"]="Blue HQ Gate",["Blueberry Dispenser"]="Blue HQ Gate",
+                ["Field Booster"]="25 Bee Gate"})[name]
+            if accessGate and not atlasGateAllows(accessGate)then
+                toySelf.accessWait=toySelf.accessWait or{}
+                if not toySelf.accessWait[name]or os.clock()-toySelf.accessWait[name]>30 then
+                    logger.log("Waiting for access",name,accessGate)
+                    toySelf.accessWait[name]=os.clock()
+                end
+                return
+            end
 			local toyObject, position2, toyText, toyColor, text2, matchedKey, timeText, timeDigits, hours, minutes, strippedText, colonCount, seconds, now, ok2, ok3, activateButton, text, v155, v156, v157, v158, v159, v160, v161, v162, v163, now2, v164, now3, options, now4, v166, v167, v168, minigameLayer, now5, GuiGrid, v169, now6, now7, ok4, result, now8, ok5, result2
 
 			if name == "Ant Pass Dispenser" or name == "Robo Pass Dispenser" then
@@ -54150,7 +54216,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				reportStatus(3)
-				logger.log("Doing", name)
+				logger.log("Travelling to", name)
 
 				if name == "Glue Dispenser" then
 					ok3 = nil
@@ -54182,6 +54248,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					goTo(position2 + Vector3.new(0, 10, 0))
 				end
 
+				if distanceTo(position2, true) > 12 then
+					logger.warn("Not at destination; activation skipped", name)
+					toySelf.time[name] = os.clock()
+					return
+				end
+				logger.log("Activating", name)
 				if not input:pressActivateButton() then
 					logger.warn("Failed to activate", name)
 					toySelf.time[name] = os.clock()
@@ -54578,7 +54650,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 					reportStatus(3)
-					logger.log("Doing", name)
+					logger.log("Travelling to", name)
 
 					if name == "Glue Dispenser" then
 						ok3 = nil
@@ -54610,7 +54682,13 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						goTo(position2 + Vector3.new(0, 10, 0))
 					end
 
-					if not input:pressActivateButton() then
+					if distanceTo(position2, true) > 12 then
+                        logger.warn("Not at destination; activation skipped", name)
+                        toySelf.time[name] = os.clock()
+                        return
+                    end
+                    logger.log("Activating", name)
+                    if not input:pressActivateButton() then
 						logger.warn("Failed to activate", name)
 						toySelf.time[name] = os.clock()
 					else
@@ -54877,6 +54955,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		end
 
 		useDispensers = function(v139)
+			atlasRefreshAccess()
 			local value = localPlayer.CoreStats.Honey.Value
 			local bees = state.bees
 

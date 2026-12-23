@@ -1,0 +1,127 @@
+-- Atlas graph routing, with bounded Feather arrival and cancellation handling.
+return function(H,createPath)
+    local cached
+    local function binding()
+        if cached and H.alive(cached.cfg)then return cached end
+        local matches={}
+        for _,f in ipairs(H.functions())do
+            if H.name(f)=="travelTo"then
+                local cfg,find,handlers,jump
+                for _,v in pairs(H.values(f))do
+                    if type(v)=="function"then
+                        local name=H.name(v)
+                        if name=="findPath"then find=v elseif name=="disableJumpRequests"then jump=v end
+                    elseif type(v)=="table"then
+                        if type(rawget(v,"vars"))=="table"and type(rawget(v,"autofarm"))=="table"then cfg=v end
+                        if type(rawget(v,"MultiJump"))=="function"and type(rawget(v,"Drop"))=="function"then handlers=v end
+                    end
+                end
+                if cfg and find and handlers and jump and H.alive(cfg)then
+                    if createPath then
+                        local nodes,links
+                        for _,v in pairs(H.values(find))do
+                            if type(v)=="table"then
+                                if typeof(v[1])=="Vector3"then nodes=v
+                                elseif type(v[1])=="table"then links=v end
+                            end
+                        end
+                        assert(nodes and links,"Atlas waypoint data unavailable")
+                        find=createPath(nodes,links,cfg,H.closedGates)
+                    end
+                    matches[#matches+1]={cfg=cfg,find=find,handlers=handlers,jump=jump}
+                end
+            end
+        end
+        assert(#matches==1,"Atlas walking graph unavailable or ambiguous")
+        cached=matches[1];return cached
+    end
+    return function(target,report)
+        local b=binding()
+        local rejected={Edges={},Starts={}};local current
+        local function follow()
+        local path=b.find(H.root().Position,target,false,nil,nil,rejected)
+        assert(type(path)=="table"and #path>0,"No accessible Atlas walking route")
+        -- Validate the complete route before moving, then each segment again.
+        local from=H.root().Position
+        for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
+        report.Method="Walk";report.Waypoints=#path
+        local character=H.character();local started=H.clock()
+        local function flatDistance(p)
+            local r=H.root().Position
+            return (Vector3.new(p.X,r.Y,p.Z)-r).Magnitude
+        end
+        for index,w in ipairs(path)do
+            current=w
+            H.check();assert(H.character()==character,"Character changed during walking")
+            assert(H.clock()-started<180,"Walking route timed out")
+            H.gate(H.root().Position,w.Position,w.Label)
+            report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
+            local label=w.Label or ""
+            if label~=""and label~="Jump"and label~="Jump1"then
+                -- Gumdrop entry belongs to Feather's existing durable item workflow.
+                assert(type(b.handlers[label])=="function","Atlas shortcut handler unavailable: "..label)
+                if label=="Glue Dispenser"then
+                    assert((H.root().Position-w.Position).Magnitude<500,"Gummy lair entry requires Feather's entry workflow")
+                else
+                    local ok,why=pcall(H.call,b.handlers[label],w.Position)
+                    if not ok then
+                        H.check()
+                        assert(H.character()==character and H.humanoid().Health>0,"Character changed during walking")
+                        if why=="return"then error("Walking waypoint blocked: "..label,0)end
+                        error(why,0)
+                    end
+                    -- Native handlers complete their own landing/approach sequence.
+                    continue
+                end
+            end
+            local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
+            local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
+            if label=="Jump"or label=="Jump1"then
+                local landed=H.clock()
+                while H.clock()-landed<4 do
+                    H.check()
+                    local state=h:GetState()
+                    if not h.Jump and state~=Enum.HumanoidStateType.Freefall
+                        and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
+                    H.wait()
+                end
+                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then b.jump()end
+                begin=H.clock();progress=begin
+            end
+            local commanded=H.clock();local stepJumps=0;local lastJump=commanded
+            h:MoveTo(w.Position)
+            while flatDistance(w.Position)>4 do
+                H.check();assert(H.character()==character and h.Health>0,"Character changed during walking")
+                assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
+                local now=H.root().Position
+                if (now-last).Magnitude>0.5 then last=now;progress=H.clock()end
+                -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
+                local rise=w.Position.Y-now.Y
+                if H.clock()-progress>1 and H.clock()-lastJump>2 and stepJumps<3
+                    and flatDistance(w.Position)<18 and rise>0.5 and rise<=5
+                    and h.FloorMaterial~=Enum.Material.Air then
+                    b.jump();stepJumps+=1;lastJump=H.clock()
+                end
+                assert(H.clock()-progress<6,"Walking waypoint blocked")
+                H.wait()
+                if H.clock()-commanded>=0.5 then h:MoveTo(w.Position);commanded=H.clock()end
+            end
+        end
+        assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
+        end
+        for attempt=1,3 do
+            report.RouteAttempt=attempt
+            local ok,why=pcall(follow)
+            if ok then return end
+            local blocked=tostring(why):find("Walking waypoint blocked",1,true)
+                or tostring(why):find("Walking waypoint timed out",1,true)
+            if not blocked or attempt==3 or not current then error(why,0)end
+            if current.FromId and current.ToId then
+                rejected.Edges[current.FromId]=rejected.Edges[current.FromId]or{}
+                rejected.Edges[current.FromId][current.ToId]=true
+            elseif current.StartId then rejected.Starts[current.StartId]=true
+            else error(why,0)end
+            report.ReplannedAfter=tostring(why)
+        end
+    end
+end

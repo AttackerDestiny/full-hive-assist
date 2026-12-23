@@ -71,6 +71,9 @@ try {
     $code+='do local t=compile('+(Literal 'tests/test_amulet_reconcile.luau')+')();local r=t(compile('+(Literal 'amulet_reconcile.luau')+')());total+=r.passed;print("amuletReconcile",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_planters.luau')+')()(compile('+(Literal 'planter_policy.luau')+')(),compile('+(Literal 'planter_runtime.luau')+')(),Progression);total+=r.passed;print("planters",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_planter_adapter.luau')+')()('+(Literal 'planter_adapter.luau')+',compile('+(Literal 'planter_policy.luau')+')());total+=r.passed;print("planterAdapter",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_feather_walk.luau')+')()(compile('+(Literal 'feather_walk.luau')+')(),compile('+(Literal 'feather_settings.luau')+')());total+=r.passed;print("featherWalk",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_feather_atlas_path.luau')+')()(compile('+(Literal 'feather_atlas_path.luau')+')());total+=r.passed;print("atlasPath",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_atlas_route_access.luau')+')()('+(Literal 'artifacts/atlas_startup_yield.lua')+',compile);total+=r.passed;print("atlasAccess",r.passed)end'+"`n"
     $code+='print("OFFLINE PASS",total)'+"`n"
     [IO.File]::WriteAllText($taskScript,$code,[Text.UTF8Encoding]::new($false))
     & $LuauPath $taskScript

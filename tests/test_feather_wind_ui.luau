@@ -32,6 +32,7 @@ return function(adapter)
             Button=function(_,args) return element(config.Title,"Button",args) end,
             Toggle=function(_,args) return element(config.Title,"Toggle",args) end,
             Slider=function(_,args) return element(config.Title,"Slider",args) end,
+            Dropdown=function(_,args) return element(config.Title,"Dropdown",args) end,
             Select=function()window.selected=config.Title end,
         }
     end
@@ -66,6 +67,7 @@ return function(adapter)
         ticketsEnabled=function() return tickets end,setTickets=function(v) tickets=v end,
         materialFarmEnabled=function() return false end,setMaterialFarm=function(v) registered.materialFarm=v end,
         tweenSpeed=function() return 6 end,setTweenSpeed=function(v) registered.speed=v end,
+        movementMode=function()return"Walk"end,setMovementMode=function(v)registered.movement=v end,
         routeSnapshot=function()uiAccess=false;return routeData end,reexecute=function()restarts+=1 end,
     }))
     check(window.selected=="Overview","Mount explicitly selects visible Overview content")
@@ -89,6 +91,9 @@ return function(adapter)
     check(speedRow.config.Value.Min==1 and speedRow.config.Value.Max==40 and speedRow.config.Value.Default==6,"Tween speed slider bounds")
     speedRow.config.Callback(27)
     check(registered.speed==27,"Tween speed dispatches to runtime")
+    local movement=registered["Controls/Dropdown/Movement mode"]
+    check(movement.config.Value=="Walk"and #movement.config.Values==2,"Movement selector shows saved mode and two choices")
+    movement.config.Callback("Tween");check(registered.movement=="Tween","Movement selection dispatches to runtime")
     local stopRow=registered["Controls/Toggle/Assist enabled"]
     local farmRow=registered["Controls/Toggle/Super Material Farm"]
     check(farmRow and farmRow.config.Value==false,"Material farm defaults off")

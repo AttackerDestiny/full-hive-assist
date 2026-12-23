@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.272"
+local SCRIPT_VERSION = "1.8.273"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -151,7 +151,7 @@ local function loadModule(module)
     end
     error("Cannot load game module " .. module.Name .. ": " .. tostring(value), 0)
 end
-local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,
+local Config = {DryRun=false, PollSeconds=3, Speed=60, NearDistance=16,MovementMode="Tween",
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
@@ -239,6 +239,7 @@ env.FullHivePreviousReport = env.FullHiveReport
 local Report = {Version=SCRIPT_VERSION, Phase="starting", Actions=0, RoyalJellyUsed=0, DryRun=Config.DryRun,StartedAt=os.time()}
 Report.TweenSpeed=Config.Speed/10
 Report.MovementSpeed=Config.Speed
+Report.MovementMode=Config.MovementMode
 Report.PauseRequested=savedPreferences.AssistEnabled==false
 if env.FullHiveStartPaused~=nil then Report.PauseRequested=env.FullHiveStartPaused==true end
 local function saveSettings()
@@ -799,6 +800,21 @@ local function acquire()
     setAtlas(true)
     verifySpenders()
 end
+local featherWalk
+local function walkGate(from,to,label)
+    local gates=workspace:FindFirstChild("Gates")
+    for _,gate in ipairs(gates and gates:GetChildren()or{})do
+        local requirements=gate:FindFirstChild("Requirements")
+        if requirements then
+            local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include
+            params.FilterDescendantsInstances={gate}
+            if workspace:Raycast(from,to-from,params)then
+                local ok,allowed=pcall(function()return Reqs.Check(Cache:Get(),loadModule(requirements))end)
+                assert(ok and allowed==true,"Walking access blocked: "..gate.Name)
+            end
+        end
+    end
+end
 local function move(part,pickup)
     -- Only a literal boolean opts into token pickup; ignore leaked helper varargs.
     pickup=pickup==true
@@ -840,8 +856,45 @@ local function move(part,pickup)
     local height=math.abs(cf.RightVector.Y)*size.X/2+math.abs(cf.UpVector.Y)*size.Y/2
         +math.abs(cf.LookVector.Y)*size.Z/2
     local target=pickup and part.Position or part.Position+Vector3.new(0,height+3,0)
+    -- Native shop Terrain parts describe the entire interaction volume, not a roof to stand on.
+    if Config.MovementMode=="Walk"and not pickup and part.Name=="Terrain"
+        and part.Parent and part.Parent.Parent==workspace:FindFirstChild("Shops")then
+        target=part.Position+Vector3.new(0,3-height,0)
+    end
     Report.Movement={Destination=part:GetFullName(),Target=tostring(target),StartedAt=os.time(),
         Distance=(target-r.Position).Magnitude,Arrived=false}
+    if Config.MovementMode=="Walk"then
+        if not featherWalk then
+            featherWalk=createFeatherWalk({functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
+                name=function(f)return debug.info(f,"n")end,values=atlasValues,
+                alive=function(cfg)return atlasWindow(uiParent())~=nil and type(cfg.vars)=="table"end,
+                root=root,character=function()return player.Character end,
+                humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,
+                check=pauseCheckpoint,clock=os.clock,wait=function()game:GetService("RunService").Heartbeat:Wait()end,
+                gate=walkGate,closedGates=function()
+                    local blocked={};local stats=Cache:Get()
+                    for _,gate in ipairs(workspace.Gates:GetChildren())do
+                        local req=gate:FindFirstChild("Requirements")
+                        if req then
+                            local ok,allowed=pcall(function()return Reqs.Check(stats,loadModule(req))end)
+                            if not ok or allowed~=true then blocked[#blocked+1]=gate end
+                        end
+                    end
+                    return blocked
+                end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath)
+        end
+        local ok,why=pcall(featherWalk,target,Report.Movement)
+        local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if h then h:MoveTo(root().Position)end
+        if not ok then
+            if why==PAUSE_REQUESTED or env.FullHiveStop then error(why,0)end
+            Report.Movement.Failure=tostring(why);Report.Movement.FailurePosition=tostring(root().Position)
+            error(MOVEMENT_TIMEOUT,0)
+        end
+        Report.Movement.Arrived=true;Report.LastMovementArrival=destination
+        Report.Movement.Distance=(root().Position-target).Magnitude
+        return
+    end
     local attachment=Instance.new("Attachment"); attachment.Name="FullHiveAttachment"; attachment.Parent=r
     local align=Instance.new("AlignPosition")
     align.Name="FullHiveAlign"; align.Mode=Enum.PositionAlignmentMode.OneAttachment
@@ -2787,6 +2840,26 @@ local function waitFor(reason,seconds)
     release(); task.wait(seconds or Config.PollSeconds)
 end
 -- Optional no-spend diagnostic, serviced only by the serialized main loop.
+local function travelCheck()
+    local request=env.FullHiveTravelCheck
+    if type(request)~="table"or request.State~="requested"or request.Owner~=player.UserId or request.Job~=game.JobId then return false end
+    if Config.DryRun or env.FullHiveStop or Report.PauseRequested or env.FullHivePending or env.FullHiveUncertain
+        or env.AutoHivePendingRequest or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning then return false end
+    request.State="running";request.Results={};request.BeforeActions=Report.Actions
+    local previous=Config.MovementMode;Config.MovementMode="Walk"
+    for _,part in ipairs(request.Parts or{})do
+        if env.FullHiveStop or Report.PauseRequested then break end
+        if part=="Hive"then part=hiveFloor()end
+        local result={Destination=typeof(part)=="Instance"and part:GetFullName()or"invalid"}
+        local ok,why=pcall(function()move(part);near(part)end)
+        result.OK=ok;result.Error=not ok and tostring(Report.Movement and Report.Movement.Failure or why)or nil
+        result.Distance=typeof(part)=="Instance"and distance(part)or nil
+        result.Movement=Report.Movement;request.Results[#request.Results+1]=result
+        if not ok and Report.CleanupError then break end
+    end
+    Config.MovementMode=previous;release();request.AfterActions=Report.Actions
+    request.State="complete";request.FinishedAt=os.time();return true
+end
 local function hiveLandingCheck()
     local request=env.FullHiveLandingCheck
     if type(request)~="table"or request.State~="requested"or request.Owner~=player.UserId or request.Job~=game.JobId then return false end
@@ -2863,6 +2936,7 @@ local function run()
             Report.AtlasControlError=nil
         end
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
+        if travelCheck()then s=refresh();continue end
         if hiveLandingCheck()then s=refresh();continue end
         if planterWorker and planterWorker.step(s)then s=refresh();continue end
         if background then
@@ -3332,6 +3406,13 @@ local function makeUI()
             saveSettings();syncHideTokens()
         end,
         tweenSpeed=function() return Config.Speed/10 end,
+        movementMode=function()return Config.MovementMode end,
+        setMovementMode=function(value)
+            if type(value)=="table"then value=value[1]end
+            if value~="Tween"and value~="Walk"then return end
+            Config.MovementMode=value;Report.MovementMode=value;env.FullHiveConfig=env.FullHiveConfig or{}
+            env.FullHiveConfig.MovementMode=value;saveSettings()
+        end,
         setTweenSpeed=function(value)
             value=tonumber(value)
             if type(value)~="number" or value~=value then return end

@@ -75,6 +75,10 @@ try {
     if ([version]$version -ge [version]'1.6.6') { $progressionSources="local ProgressionBlenderReceipt = (function()`n$progressionBlenderReceipt`nend)()`n"+$progressionSources }
     if ([version]$version -ge [version]'1.7.0') { $progressionSources="local AmuletPolicy = (function()`n$amuletPolicy`nend)()`nlocal QuestAssistPolicy = (function()`n$questPolicy`nend)()`nlocal createBackground = (function()`n$backgroundRuntime`nend)()`n"+$progressionSources }
     $windSources = ''
+    $walkSource=Get-Content -LiteralPath feather_walk.luau -Raw
+    $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw
+    $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources
+    $progressionSources="local createFeatherWalk = (function()`n$walkSource`nend)()`n"+$progressionSources
     $progressionSources="local packageReadCompat = (function()`n$packageReadSource`nend)()`n"+$progressionSources
     $progressionSources="local createGummyEntry = (function()`n$gummyEntrySource`nend)()`n"+$progressionSources
     $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources
