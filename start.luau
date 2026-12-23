@@ -1,4 +1,4 @@
--- Feather loader v1.3.19. Warm up the scheduler before cooperative Atlas startup.
+-- Feather loader v1.3.20. Warm up the scheduler before cooperative Atlas startup.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -19,7 +19,10 @@ local ok,chunk=pcall(function()
         assert(player,"Local player unavailable for Atlas startup")
         startup.State="staggering"
         task.wait(player.UserId%13)
-        local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/dc3d21a/artifacts/atlas_startup_yield.lua",true)
+        -- Stage the native Atlas walking correction on the approved test account.
+        local atlasRevision=player.Name=="QuackService11"and"830b432"or"dc3d21a"
+        startup.AtlasRevision=atlasRevision
+        local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/"..atlasRevision.."/artifacts/atlas_startup_yield.lua",true)
         -- Cooperative Atlas yields internally. Warm up without imposing an FPS minimum.
         startup.State="waiting-device"
         warn("[Feather] Warming up device scheduling before Atlas startup")
