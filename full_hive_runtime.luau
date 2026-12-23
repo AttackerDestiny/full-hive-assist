@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.277"
+local SCRIPT_VERSION = "1.8.278"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2111,13 +2111,14 @@ local function ensureRollTask(p)
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
 end
 local function initializeAtlasConditions()
-    if not Config.DryRun and not Report.PauseRequested and not env.FeatherAtlasActionMaintenance then
+    if not Config.DryRun and not Report.PauseRequested and (not env.FeatherAtlasActionMaintenance or not env.FeatherAtlasActionMaintenance.ClaimOriginal)then
         local installed,why=pcall(function()
             assertSafe();acquire()
             return atlasAccess(createAtlasActions,{env=env,player=player,job=game.JobId,patch=env.AtlasNativeWalkPatch,
                 cache=Cache,rs=RS,runService=game:GetService("RunService"),gui=loadModule(RS.ScreenInfo):GetScreenGui(),
                 tables=function()return filtergc("table",{Keys={"SetupSecureCall","ClientStatCache","Toys","Hives"}},false)end,
-                values=atlasValues,name=function(f)return debug.info(f,"n")end,hook=hookfunction,warn=warn,time=os.time},nativeGummyFactory)
+                values=atlasValues,name=function(f)return debug.info(f,"n")end,hook=hookfunction,warn=warn,time=os.time,clock=os.clock,
+                claims=function()return filtergc("function",{Constants={"Auto Quest: Claiming"},IgnoreExecutor=false},false)end},nativeGummyFactory)
         end)
         release()
         if not installed then Report.AtlasActionMaintenanceError=tostring(why)end
@@ -2128,7 +2129,7 @@ local function initializeAtlasConditions()
         report=function(r)Report.AtlasConditions=r end,
         jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
         blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
-            or env.FullHivePending~=nil or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
+            or env.FullHivePending~=nil and env.FullHivePending.Name~="RetrievePlayerStats"or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
             or env.AutoHiveUncertain~=nil or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
         roots=function()local roots={uiParent()};for _,tab in ipairs(atlasTabs(roots[1]))do roots[#roots+1]=tab end;return roots end,
         open=function(name)
@@ -3515,6 +3516,10 @@ local function startMaterialFarmBackground()
         if type(setIdentity)=="function" then pcall(setIdentity,8) end
         while env.FullHiveRunning and not env.FullHiveStop do
             syncHideTokens()
+            if atlasConditions then
+                local configured,why=pcall(atlasConditions,Cache:Get())
+                if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
+            end
             Report.MaterialFarmBackgroundAt=os.time()
             if not Report.PauseRequested and not Report.CoconutSupplyRunning and not Report.PlanterJobRunning and progression and not postStarRebuild(Cache:Get())
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
@@ -3532,6 +3537,7 @@ local ok,err=xpcall(function()
     makeUI()
     initializeModules()
     initializeProgression()
+    initializeAtlasConditions()
     startMaterialFarmBackground()
     runWithCharacterRecovery()
 end,function(e) return tostring(e) end)

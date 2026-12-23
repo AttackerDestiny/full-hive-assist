@@ -59331,7 +59331,11 @@ do
 			end,
 		}
 
+        local claimRetry={}
 		local function v132(label)
+            local last=claimRetry[label]
+            if last and os.clock()-last.At<30 and(getRootPart().Position-last.Position).Magnitude<12 then return end
+            claimRetry[label]={At=os.clock(),Position=getRootPart().Position}
 			local v134 = 0
 			local dialog = gameGui.Dialog
 			local OnettWithStickers, imageLabel
@@ -59359,7 +59363,10 @@ do
 						else
 							v134 += 1
 							goTo(OnettWithStickers.Platform.Position, label)
-							secureCall(gameApi.NPCs, localPlayer, OnettWithStickers)
+                            secureCall(function()
+                                if distanceTo(OnettWithStickers.Platform.Position,true)>12 then return end
+                                return gameApi.NPCs(localPlayer,OnettWithStickers)
+                            end)
 							local now = os.clock()
 
 							while not dialog.Visible and os.clock() - now < 2 do
