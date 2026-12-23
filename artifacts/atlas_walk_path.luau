@@ -1,0 +1,184 @@
+-- Atlas waypoint search with explicit shortcut admission and start-node arrival.
+return function(pathNodes,pathLinks,cfg,closedGates)
+local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
+local graphCache={}
+return function(from, to, useCannon, nodes, links, rejected)
+	local nodePositions = nodes or pathNodes
+	local rawLinks = links or pathLinks
+    local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
+    local entry=graphCache[key]
+    if not entry or entry.raw~=rawLinks then
+        local graph={}
+        for a,edges in pairs(rawLinks)do
+            graph[a]={}
+            for b,e in pairs(edges)do graph[a][b]=e end
+        end
+        for a,edges in pairs(rawLinks)do
+            for b,e in pairs(edges)do
+                if e.bidirectional and graph[b]and not graph[b][a]then
+                    graph[b][a]={bidirectional=true,label=e.label}
+                end
+            end
+        end
+        entry={raw=rawLinks,graph=graph,geometry={}};graphCache[key]=entry
+    end
+	local nodeLinks = entry.graph
+	local startNode = nil
+	local goalNode = nil
+	local huge = math.huge
+	local huge2 = math.huge
+	local raycastParams = RaycastParams.new()
+	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
+	local boards = workspace:FindFirstChild("Leaderboards")
+	if boards then roots[#roots + 1] = boards end
+	raycastParams.FilterDescendantsInstances = roots
+	raycastParams.FilterType = Enum.RaycastFilterType.Include
+	raycastParams.RespectCanCollide = true
+    local gateParams=RaycastParams.new()
+    local blockedGates=closedGates and closedGates()or{workspace.Gates}
+    local coconutLocked=false
+    for _,gate in ipairs(blockedGates)do
+        if gate.Name=="35 Bee Gate"then coconutLocked=true end
+    end
+    gateParams.FilterDescendantsInstances=blockedGates
+    gateParams.FilterType=Enum.RaycastFilterType.Include
+    gateParams.RespectCanCollide=closedGates==nil
+    local function groundEdge(a,b,label)
+        if label~=""then return true end
+        local first,last=nodePositions[a],nodePositions[b]
+        local rise=last.Y-first.Y
+        local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
+        -- A blank graph label cannot supply a jump up a cliff.
+        if rise>5 and rise>flat then return false end
+        entry.geometry[a]=entry.geometry[a]or{}
+        local old=entry.geometry[a][b]
+        if old then
+            if old.clear then return true end
+            if old.part and old.part.Parent and old.part.CanCollide then return false end
+        end
+        local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
+        local clear=not hit or hit.Normal and hit.Normal.Y>=0.6
+        entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance}
+        return clear
+    end
+
+	for k, nodePosition in pairs(nodePositions) do
+		local magnitude = (from - nodePosition).Magnitude
+		local magnitude2 = (to - nodePosition).Magnitude
+
+		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
+            or workspace:Raycast(from, nodePosition+Vector3.new(0,3,0)-from, raycastParams)
+            or workspace:Raycast(from,nodePosition+Vector3.new(0,3,0)-from,gateParams)) then
+			huge = magnitude
+			startNode = k
+		end
+
+		if magnitude2 < huge2 then
+			huge2 = magnitude2
+			goalNode = k
+		end
+	end
+
+	if not startNode or not goalNode then
+		return
+	end
+	local magnitude = (to - from).Magnitude
+	local goalPosition = nodePositions[goalNode]
+	local openSet = { [startNode] = { 0, magnitude, magnitude } }
+	local closedSet = {}
+	local cameFrom = {}
+	local huge3 = math.huge
+    local lastYield=os.clock()
+
+	while true do
+        if os.clock()-lastYield>0.008 then task.wait();lastYield=os.clock()end
+		local currentNode = nil
+		local currentG = nil
+		local currentH = nil
+		local huge4 = math.huge
+
+		for k, openEntry in pairs(openSet) do
+			local entryG = openEntry[1]
+			local entryH = openEntry[2]
+			local entryF = openEntry[3]
+
+			if entryF < huge4 then
+				currentNode = k
+				currentG = entryG
+				currentH = entryH
+				huge4 = entryF
+			end
+		end
+
+		if not currentNode then
+			return
+		end
+
+		if currentH < huge3 then
+			huge3 = currentH
+		end
+
+		openSet[currentNode] = nil
+		closedSet[currentNode] = true
+		if currentNode == goalNode then
+			break
+		end
+		local currentPosition = nodePositions[currentNode]
+
+		for k, link in pairs(nodeLinks[currentNode]) do
+			local neighborPosition = nodePositions[k]
+
+			if nodePositions[k] and not closedSet[k]
+                and not (coconutLocked and link.label=="CoconutJump")
+                and not (useCannon ~= true and cannonLabels[link.label])
+                and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
+                and not (cfg.vars.jumpshortcuts ~= true and
+                    (link.label == "MultiJump" or link.label == "CoconutJump"
+                    or ((link.label == "Jump" or link.label == "Jump1")
+                        and (math.abs(neighborPosition.Y-currentPosition.Y)>5
+                            or (neighborPosition-currentPosition).Magnitude>18))))
+                and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams)
+                and groundEdge(currentNode,k,link.label) then
+				local baseCost = currentG
+				local newCost
+
+				if not useCannon or link.label == "" or link.label == "Jump" or link.label == "Jump1" or link.label == "CoconutJump" or link.label == "MultiJump" or link.label == "Drop" or link.label == "Wait" or (from - to).Magnitude < 300 then
+					newCost = baseCost + (neighborPosition - currentPosition).Magnitude
+				else
+					newCost = baseCost + (from - currentPosition).Magnitude * 0.7
+				end
+
+				if not openSet[k] then
+					local v92 = newCost
+					local magnitude2 = useCannon and 0 or (neighborPosition - goalPosition).Magnitude
+					openSet[k] = { v92, magnitude2, v92 + magnitude2 }
+					cameFrom[k] = { parent = currentNode, connection = link }
+				elseif newCost < openSet[k][1] then
+					openSet[k][1] = newCost
+					openSet[k][3] = newCost + openSet[k][2]
+					cameFrom[k] = { parent = currentNode, connection = link }
+				end
+			end
+		end
+	end
+
+	local pathPoints = {}
+	local parent = goalNode
+
+	while true do
+		local cameFromEntry = cameFrom[parent]
+
+		if not cameFromEntry then
+			break
+		else
+			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent })
+			parent = cameFromEntry.parent
+		end
+	end
+
+	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
+	table.insert(pathPoints, { Position = to, Label = "" })
+	return pathPoints
+end
+
+end

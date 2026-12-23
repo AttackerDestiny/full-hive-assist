@@ -1,0 +1,38 @@
+return function(create)
+    local passed=0
+    local function check(v,m)assert(v,m);passed+=1 end
+    local function trial(kind)
+        local t=0;local pos=Vector3.zero;local calls=0;local searches=0
+        local goal=Vector3.new(10,0,0);local character={};local report={}
+        local h={Health=100,WalkSpeed=20,FloorMaterial="ground"}
+        local moveAllowed=kind~="stuck"and kind~="replan"and kind~="jitter"
+        function h:MoveTo(p)if moveAllowed then pos=p end end
+        local walker=create({cfg={vars={cannon=true}},
+            begin=function()end,report=function()return report end,
+            root=function()return {Position=pos}end,humanoid=function()return h end,
+            character=function()return character end,clock=function()return t end,
+            wait=function()t+=0.5;if kind=="jitter"then pos=Vector3.new(t%1==0 and -0.6 or 0.6,0,0)end end,
+            check=function()if kind=="cancel"then error("return",0)end end,
+            gate=function()if kind=="locked"then error("locked",0)end end,
+            handlers={["Glue Dispenser"]=function()calls+=1;error("return",0)end},
+            jump=function()end,call=function(f,p)return f(p)end,
+            find=function(_,_,cannon,_,_,rejected)
+                check(cannon==true,"Native cannon setting reaches planner unchanged")
+                searches+=1
+                if kind=="missing"then return nil end
+                if kind=="replan"and rejected.Edges[1]and rejected.Edges[1][2]then moveAllowed=true end
+                return {{Position=goal,Label=kind=="gummy"and"Glue Dispenser"or"",FromId=1,ToId=2}}
+            end})
+        local ok,why=pcall(walker,goal,"Sunflower Field")
+        return ok,why,report,searches,calls,t
+    end
+    local ok,_,r=trial("success");check(ok and r.State=="arrived","Native walker proves arrival")
+    local replanned,_,rr,count=trial("replan");check(replanned and count==2 and rr.RouteAttempt==2,"Blocked exact edge is excluded on bounded retry")
+    local stuck,_,_,attempts,time=trial("stuck");check(not stuck and attempts==3,"Three failed routes stop")
+    check(not trial("missing"),"Missing graph route never reports arrival")
+    check(not trial("locked"),"Access failure aborts before walking")
+    check(not trial("cancel"),"Atlas stop aborts walking")
+    local gummy,_,_,n,dispatches=trial("gummy");check(not gummy and n==1 and dispatches==1,"Gumdrop handler is never retried")
+    local jitter,_,_,tries,_,elapsed=trial("jitter");check(not jitter and tries==3 and elapsed<30,"Jitter cannot reset no-progress timer")
+    return {passed=passed}
+end
