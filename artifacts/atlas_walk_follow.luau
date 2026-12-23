@@ -8,11 +8,12 @@ return function(H)
         local rejected={Edges={},Starts={}};local current
         local function follow()
         local path=b.find(H.root().Position,target,b.cfg.vars.cannon==true,nil,nil,rejected)
+        if (type(path)~="table"or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
         assert(type(path)=="table"and #path>0,"No accessible Atlas walking route")
         -- Validate the complete route before moving, then each segment again.
         local from=H.root().Position
         for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
-        report.Method="Walk";report.Waypoints=#path
+        report.State="walking";report.Method=path.Navmesh and "Walk navigation"or"Walk";report.Waypoints=#path
         local character=H.character();local started=routeStarted
         local function flatDistance(p)
             local r=H.root().Position
@@ -69,7 +70,7 @@ return function(H)
                 -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
                 local rise=w.Position.Y-now.Y
                 if H.clock()-progress>1 and H.clock()-lastJump>2 and stepJumps<3
-                    and flatDistance(w.Position)<18 and rise>0.5 and rise<=5
+                    and flatDistance(w.Position)<18 and rise>0.5 and (rise<=5 or w.Steps)
                     and h.FloorMaterial~=Enum.Material.Air then
                     b.jump();stepJumps+=1;lastJump=H.clock()
                 end
@@ -91,6 +92,7 @@ return function(H)
                 rejected.Edges[current.FromId]=rejected.Edges[current.FromId]or{}
                 rejected.Edges[current.FromId][current.ToId]=true
             elseif current.StartId then rejected.Starts[current.StartId]=true
+            elseif current.NavmeshId then error(why,0)
             else error(why,0)end
             report.ReplannedAfter=tostring(why)
         end

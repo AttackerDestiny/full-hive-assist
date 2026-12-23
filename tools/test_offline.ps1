@@ -77,6 +77,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_atlas_walk_native.luau')+')()(compile('+(Literal 'artifacts/atlas_walk_follow.luau')+')());total+=r.passed;print("atlasNativeWalk",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_atlas_path.luau')+')()(compile('+(Literal 'artifacts/atlas_walk_path.luau')+')());total+=r.passed;print("atlasNativePath",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_walk_geometry.luau')+')()(compile('+(Literal 'artifacts/atlas_walk_path.luau')+')());total+=r.passed;print("atlasNativeGeometry",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_atlas_walk_navmesh.luau')+')()(compile('+(Literal 'artifacts/atlas_walk_navmesh.luau')+')());total+=r.passed;print("atlasNativeNavmesh",r.passed)end'+"`n"
     $code+='print("OFFLINE PASS",total)'+"`n"
     [IO.File]::WriteAllText($taskScript,$code,[Text.UTF8Encoding]::new($false))
     & $LuauPath $taskScript

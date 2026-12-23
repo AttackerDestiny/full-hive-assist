@@ -1,9 +1,10 @@
 return function(factory)
     local env=getfenv(factory);local old=env.workspace
-    local map,gates={},{};local wall=false;local floor=false
+    local map,gates={},{};local wall=false;local floor=false;local cliff=true
     env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function()end,
         Raycast=function(_,p,d,params)
             if params.FilterDescendantsInstances[1]~=map then return end
+            if cliff and d.Y>10 and math.abs(d.Z)<10 then return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}end
             if floor and p.Y+d.Y<=0 then return {Normal={Y=1},Instance={Parent=true,CanCollide=true}}end
             if wall and p.X==0 and p.Z==0 and d.X==0 and d.Z>0 then
                 return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}
@@ -18,7 +19,7 @@ return function(factory)
         local p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
         for _,w in ipairs(p)do assert(w.ToId~=2,"A blank label cannot climb the 16-stud platform wall")end
         n={Vector3.zero,Vector3.new(0,0,10),Vector3.new(20,0,0),Vector3.new(20,0,20),Vector3.new(0,0,20)}
-        wall=true
+        cliff=false;wall=true
         p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
         for _,w in ipairs(p)do assert(w.ToId~=2,"Walking graph routes around a vertical collision")end
         wall=false;floor=true

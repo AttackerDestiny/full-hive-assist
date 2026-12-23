@@ -43,13 +43,25 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
     gateParams.RespectCanCollide=closedGates==nil
+    local function ladder(part)
+        if not part or type(part.IsA)~="function"then return false end
+        if part:IsA("TrussPart")then return true end
+        local ancestor=part.Parent
+        local misc=workspace.Decorations:FindFirstChild("Misc")
+        for _=1,3 do
+            if not ancestor then break end
+            if ancestor.Parent==misc and type(ancestor.Name)=="string"and ancestor.Name:match("^Ladder")then return true end
+            ancestor=ancestor.Parent
+        end
+        return false
+    end
     local function groundEdge(a,b,label)
         if label~=""then return true end
         local first,last=nodePositions[a],nodePositions[b]
         local rise=last.Y-first.Y
         local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
         -- A blank graph label cannot supply a jump up a cliff.
-        if rise>5 and rise>flat then return false end
+        if rise>5 and flat<1 then return false end
         entry.geometry[a]=entry.geometry[a]or{}
         local old=entry.geometry[a][b]
         if old then
@@ -57,8 +69,9 @@ return function(from, to, useCannon, nodes, links, rejected)
             if old.part and old.part.Parent and old.part.CanCollide then return false end
         end
         local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
-        local clear=not hit or hit.Normal and hit.Normal.Y>=0.6
-        entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance}
+        local steps=hit and ladder(hit.Instance)
+        local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
+        entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
@@ -171,7 +184,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 		if not cameFromEntry then
 			break
 		else
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent })
+            local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
+			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
+                Steps=geometry and geometry.steps==true })
 			parent = cameFromEntry.parent
 		end
 	end

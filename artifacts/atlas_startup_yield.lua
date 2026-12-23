@@ -6795,13 +6795,25 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
     gateParams.RespectCanCollide=atlasClosedWalkingGates==nil
+    local function ladder(part)
+        if not part or type(part.IsA)~="function"then return false end
+        if part:IsA("TrussPart")then return true end
+        local ancestor=part.Parent
+        local misc=workspace.Decorations:FindFirstChild("Misc")
+        for _=1,3 do
+            if not ancestor then break end
+            if ancestor.Parent==misc and type(ancestor.Name)=="string"and ancestor.Name:match("^Ladder")then return true end
+            ancestor=ancestor.Parent
+        end
+        return false
+    end
     local function groundEdge(a,b,label)
         if label~=""then return true end
         local first,last=nodePositions[a],nodePositions[b]
         local rise=last.Y-first.Y
         local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
         -- A blank graph label cannot supply a jump up a cliff.
-        if rise>5 and rise>flat then return false end
+        if rise>5 and flat<1 then return false end
         entry.geometry[a]=entry.geometry[a]or{}
         local old=entry.geometry[a][b]
         if old then
@@ -6809,8 +6821,9 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
             if old.part and old.part.Parent and old.part.CanCollide then return false end
         end
         local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
-        local clear=not hit or hit.Normal and hit.Normal.Y>=0.6
-        entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance}
+        local steps=hit and ladder(hit.Instance)
+        local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
+        entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
@@ -6923,7 +6936,9 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
 		if not cameFromEntry then
 			break
 		else
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent })
+            local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
+			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
+                Steps=geometry and geometry.steps==true })
 			parent = cameFromEntry.parent
 		end
 	end
@@ -7134,7 +7149,7 @@ do
 		end
 	end
 
-    _G.AtlasWalkRevision=2
+    _G.AtlasWalkRevision=3
     local createNativeAtlasWalker=(function()
 -- Native Atlas transport. Does not acquire Feather leases or dispatch item/shop actions.
 return function(H)
@@ -7146,11 +7161,12 @@ return function(H)
         local rejected={Edges={},Starts={}};local current
         local function follow()
         local path=b.find(H.root().Position,target,b.cfg.vars.cannon==true,nil,nil,rejected)
+        if (type(path)~="table"or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
         assert(type(path)=="table"and #path>0,"No accessible Atlas walking route")
         -- Validate the complete route before moving, then each segment again.
         local from=H.root().Position
         for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
-        report.Method="Walk";report.Waypoints=#path
+        report.State="walking";report.Method=path.Navmesh and "Walk navigation"or"Walk";report.Waypoints=#path
         local character=H.character();local started=routeStarted
         local function flatDistance(p)
             local r=H.root().Position
@@ -7207,7 +7223,7 @@ return function(H)
                 -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
                 local rise=w.Position.Y-now.Y
                 if H.clock()-progress>1 and H.clock()-lastJump>2 and stepJumps<3
-                    and flatDistance(w.Position)<18 and rise>0.5 and rise<=5
+                    and flatDistance(w.Position)<18 and rise>0.5 and (rise<=5 or w.Steps)
                     and h.FloorMaterial~=Enum.Material.Air then
                     b.jump();stepJumps+=1;lastJump=H.clock()
                 end
@@ -7229,6 +7245,7 @@ return function(H)
                 rejected.Edges[current.FromId]=rejected.Edges[current.FromId]or{}
                 rejected.Edges[current.FromId][current.ToId]=true
             elseif current.StartId then rejected.Starts[current.StartId]=true
+            elseif current.NavmeshId then error(why,0)
             else error(why,0)end
             report.ReplannedAfter=tostring(why)
         end
@@ -7236,15 +7253,63 @@ return function(H)
 end
 
     end)()
+    local createAtlasNavmesh=(function()
+-- Native navigation fallback for destinations omitted by the Atlas waypoint graph.
+return function(H)
+    return function(from,to)
+        local h=H.humanoid()
+        local height=h.UseJumpPower and h.JumpPower*h.JumpPower/(2*H.gravity())or h.JumpHeight
+        if type(height)~="number"or height<=0 then return nil end
+        local path=H.create({AgentRadius=1.5,AgentHeight=5,AgentCanJump=true,
+            AgentJumpHeight=height,AgentCanClimb=false,WaypointSpacing=5})
+        local ok=pcall(function()path:ComputeAsync(from,to+Vector3.new(0,3,0))end)
+        if not ok or path.Status~=Enum.PathStatus.Success then return nil end
+        local waypoints=path:GetWaypoints()
+        if #waypoints==0 or #waypoints>400 then return nil end
+        local result={Navmesh=true}
+        local previous=from
+        for index,w in ipairs(waypoints)do
+            if w.Action==Enum.PathWaypointAction.Jump and w.Position.Y-previous.Y>height+2 then return nil end
+            H.gate(previous,w.Position)
+            result[#result+1]={Position=w.Position,Label=w.Action==Enum.PathWaypointAction.Jump and "Jump"or "",
+                NavmeshId=index}
+            previous=w.Position
+        end
+        H.gate(previous,to)
+        result[#result+1]={Position=to,Label=""}
+        return result
+    end
+end
+
+    end)()
     local nativeAtlasWalker
+    local nativeAtlasNavmesh
+    local nativeAtlasRouteWait
     local function travelTo(to, stepLabel)
         if typeof(to)~="Vector3"then
             logger.warn("No path found",stepLabel)
             error("return",0)
         end
+        local waiting=nativeAtlasRouteWait
+        if waiting and waiting.Target==to and waiting.Cannon==cfg.vars.cannon and waiting.Jumps==cfg.vars.jumpshortcuts
+            and os.clock()-waiting.At<15 and (getRootPart().Position-waiting.Position).Magnitude<8 then
+            _G.AtlasWalkReport={State="waiting-route",Destination=stepLabel or "destination",Target=tostring(to),
+                Failure=waiting.Reason,RetryAfter=math.max(0,15-(os.clock()-waiting.At))}
+            task.wait(0.25)
+            error("return",0)
+        end
+        if not nativeAtlasNavmesh then
+            nativeAtlasNavmesh=createAtlasNavmesh({humanoid=getHumanoid,gravity=function()return workspace.Gravity end,
+                create=function(options)return game:GetService("PathfindingService"):CreatePath(options)end,
+                gate=function(from,to)
+                    local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include
+                    params.FilterDescendantsInstances=atlasClosedWalkingGates()
+                    if workspace:Raycast(from,to-from,params)then error("Access blocked by game requirement",0)end
+                end})
+        end
         if not nativeAtlasWalker then
             nativeAtlasWalker=createNativeAtlasWalker({
-                cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,
+                cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
                 begin=function()
                     if getHumanoid().Health<=0 then error("return",0)end
                     waitForLanding();state.break1=nil
@@ -7280,9 +7345,14 @@ end
             local report=_G.AtlasWalkReport
             if report then report.State="blocked";report.Failure=tostring(why);report.Position=tostring(getRootPart().Position)end
             if getHumanoid().Health>0 then getHumanoid():MoveTo(getRootPart().Position)end
-            if why~="return"then logger.warn("Walk route unavailable",stepLabel,tostring(why))end
+            if why~="return"then
+                nativeAtlasRouteWait={Target=to,Position=getRootPart().Position,At=os.clock(),Reason=tostring(why),
+                    Cannon=cfg.vars.cannon,Jumps=cfg.vars.jumpshortcuts}
+                logger.warn("Walk route unavailable",stepLabel,tostring(why))
+            end
             error("return",0)
         end
+        nativeAtlasRouteWait=nil
     end
 	goTo = function(target, label, gentleTween)
 		if distanceTo(target) > 10 then
