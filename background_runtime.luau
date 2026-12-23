@@ -276,6 +276,10 @@ return function(H)
         return s.Honey>=cost+H.honeyReserve(s)
     end
     local function generate(name,s,expected,quest)
+        if name=="Moon Amulet Generator"and H.moonGearReady and not H.moonGearReady(s)then
+            state.MoonAmulet="Waiting for owned Cobalt Guard, Crimson Guard, Diamond Mask and Petal Belt"
+            return false
+        end
         local t,part=toy(name,s);if not t then return false end
         if H.Config.DryRun then return false end
         if expected and expected.category=="Honey" and not canSpendHoney(s,expected.amount)then return false end
@@ -286,6 +290,7 @@ return function(H)
         if quest and not matchingQuest(s,quest)then H.release();return false end
         if name=="Moon Amulet Generator"and H.moonCharmGearReserve
             and H.moonCharmGearReserve(s)>0 then H.release();return false end
+        if name=="Moon Amulet Generator"and H.moonGearReady and not H.moonGearReady(s)then H.release();return false end
         if expected then
             local category=t:FindFirstChild("CostCategory");local amount=t:FindFirstChild("CostAmount")
             if not category or not amount or category.Value~=expected.category or amount.Value~=expected.amount then H.release();return false end

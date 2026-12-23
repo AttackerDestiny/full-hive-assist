@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.276"
+local SCRIPT_VERSION = "1.8.277"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -253,7 +253,7 @@ env.FullHiveReport = Report
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local player, Events, Cache, Types, EggTypes
 local progression,atlasFarmOnly
-local background,shopFloor,planterWorker
+local background,shopFloor,planterWorker,atlasConditions
 local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
@@ -2073,6 +2073,7 @@ local function initializeProgression()
             setAtlasFireflies=function(enabled)
                 return setAtlasNamedToggle("Farm Fireflies","farmfireflies",enabled)
             end,
+            moonGearReady=AtlasConditionPolicy.moonReady,
             moonCharmGearReserve=function(s)
                 if not progression then return 0 end
                 local decision=progression.inspect(s)
@@ -2108,6 +2109,41 @@ local function ensureRollTask(p)
     rollTask.Job=game.JobId
     env.FullHiveRollTask=rollTask
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
+end
+local function initializeAtlasConditions()
+    if not Config.DryRun and not Report.PauseRequested and not env.FeatherAtlasActionMaintenance then
+        local installed,why=pcall(function()
+            assertSafe();acquire()
+            return atlasAccess(createAtlasActions,{env=env,player=player,job=game.JobId,patch=env.AtlasNativeWalkPatch,
+                cache=Cache,rs=RS,runService=game:GetService("RunService"),gui=loadModule(RS.ScreenInfo):GetScreenGui(),
+                tables=function()return filtergc("table",{Keys={"SetupSecureCall","ClientStatCache","Toys","Hives"}},false)end,
+                values=atlasValues,name=function(f)return debug.info(f,"n")end,hook=hookfunction,warn=warn,time=os.time},nativeGummyFactory)
+        end)
+        release()
+        if not installed then Report.AtlasActionMaintenanceError=tostring(why)end
+    end
+    atlasConditions=createAtlasConditions({policy=AtlasConditionPolicy,types=Types,clock=os.clock,time=os.time,
+        access=atlasAccess,named=atlasNamedToggleRaw,values=atlasValues,connections=getconnections,
+        wait=function()task.wait()end,
+        report=function(r)Report.AtlasConditions=r end,
+        jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
+        blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
+            or env.FullHivePending~=nil or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
+            or env.AutoHiveUncertain~=nil or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
+        roots=function()local roots={uiParent()};for _,tab in ipairs(atlasTabs(roots[1]))do roots[#roots+1]=tab end;return roots end,
+        open=function(name)
+            local w=assert(atlasWindow(uiParent()),"Atlas window unavailable")
+            local tabs=w:FindFirstChild("TabButtons");local list=tabs and tabs:FindFirstChild("ScrollingFrame")
+            local found
+            for _,b in ipairs(list and list:GetChildren()or{})do
+                if b:IsA("TextButton")and b.Text:match("^%s*(.-)%s*$")==name then
+                    assert(not found,"Ambiguous Atlas tab");found=b
+                end
+            end
+            assert(found,"Atlas tab unavailable: "..name)
+            for _,c in ipairs(getconnections(found.MouseButton1Click))do if type(c.Function)=="function"then c.Function()end end
+            task.wait()
+        end})
 end
 local function spend(cell,item,validate,expectedTask,eventBee)
     checkStop()
@@ -2936,6 +2972,11 @@ local function run()
     while not env.FullHiveStop do
         pauseCheckpoint()
         s=Cache:Get()
+        if not atlasConditions then initializeAtlasConditions()end
+        if atlasConditions then
+            local configured,why=pcall(atlasConditions,s)
+            if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
+        end
         if Report.Actions>=Config.MaxActions or Report.RoyalJellyUsed>=Config.MaxRoyalJellies then break end
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
@@ -3182,8 +3223,9 @@ local function runWithCharacterRecovery()
             Report.StatsReadRecoveries=(Report.StatsReadRecoveries or 0)+1
             Report.Phase="waiting-stats-read";Report.Activity="Waiting for the previous stats read to finish"
             -- Never overlap the original request or clear its flag. Only its
-            -- completion callback may release it. A stuck read stops after60s.
-            for _=1,240 do
+            -- completion callback may release it. Keep waiting rather than
+            -- converting a slow server into a permanent stopped error.
+            while env.FullHivePending do
                 checkStop()
                 assert(not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
                     and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
@@ -3192,7 +3234,6 @@ local function runWithCharacterRecovery()
                 assert(env.FullHivePending==request,"Pending request changed during stats recovery")
                 task.wait(0.25)
             end
-            assert(not env.FullHivePending,"Previous stats read is still pending; no overlapping retry")
             checkStop()
             assert(not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
                 and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,

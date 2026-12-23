@@ -27,6 +27,12 @@ try {
     $amuletReconcile = Get-Content -LiteralPath amulet_reconcile.luau -Raw
     $questPolicy = Get-Content -LiteralPath quest_assist_policy.luau -Raw
     $backgroundRuntime = Get-Content -LiteralPath background_runtime.luau -Raw
+    $atlasConditionPolicy=Get-Content -LiteralPath atlas_condition_policy.luau -Raw
+    $atlasConditionRuntime=Get-Content -LiteralPath atlas_condition_runtime.luau -Raw
+    $atlasActionMaintenance=Get-Content -LiteralPath atlas_action_maintenance.luau -Raw
+    $nativeAtlas=Get-Content -LiteralPath artifacts/atlas_startup_yield.lua -Raw
+    $nativeGummy=[regex]::Match($nativeAtlas,'handlers\["Glue Dispenser"\] = (function\(target\).*?\r?\n\tend)\r?\n\r?\n\thandlers.MultiJump',[Text.RegularExpressions.RegexOptions]::Singleline)
+    if(-not $nativeGummy.Success){throw 'Native Gummy handler missing'}
     $materialFarm = Get-Content -LiteralPath material_farm.luau -Raw
     $settingsSource = Get-Content -LiteralPath feather_settings.luau -Raw
     $planterPolicy = Get-Content -LiteralPath planter_policy.luau -Raw
@@ -79,6 +85,8 @@ try {
     $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw
     $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherWalk = (function()`n$walkSource`nend)()`n"+$progressionSources
+    $progressionSources="local AtlasConditionPolicy=(function()`n$atlasConditionPolicy`nend)()`nlocal createAtlasConditions=(function()`n$atlasConditionRuntime`nend)()`n"+$progressionSources
+    $progressionSources="local createAtlasActions=(function()`n$atlasActionMaintenance`nend)()`nlocal nativeGummyFactory=function(distanceTo,goTo,waitForLanding,inventory,walkTo,gameApi,ReplicatedStorage,localPlayer,RunService,gameGui,getRootPart,getHumanoid,logger)`nreturn $($nativeGummy.Groups[1].Value)`nend`n"+$progressionSources
     $progressionSources="local packageReadCompat = (function()`n$packageReadSource`nend)()`n"+$progressionSources
     $progressionSources="local createGummyEntry = (function()`n$gummyEntrySource`nend)()`n"+$progressionSources
     $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources

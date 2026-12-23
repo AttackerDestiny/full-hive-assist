@@ -89,7 +89,7 @@ return function(runtime)
             if runs==1 or (failure=="twice" and runs==2)then error(token,0)end
             check(report.Phase=="movement-recovered","Retry refreshes planning after movement cleanup")
         end,function()releases+=1;env.FullHiveAtlasOwned=failure=="release-failure"end,
-        function()if failure=="stop"then error("Stopped by user",0)end end,
+        function()if failure=="stop"or env.FullHiveStop then error("Stopped by user",0)end end,
         {wait=function()
             waits+=1
             check(releases==runs and not env.FullHiveAtlasOwned,"Atlas is resumed before each movement recovery wait")
@@ -191,7 +191,7 @@ return function(runtime)
             if runs==1 or failure=="twice"then error(token,0)end
             check(report.Phase=="stats-recovered"and not env.FullHivePending,"Fresh planning waits until original stats request completes")
         end,function()releases+=1;env.FullHiveAtlasOwned=failure=="release-failure"end,
-        function()if failure=="stop"then error("Stopped by user",0)end end,
+        function()if failure=="stop"or env.FullHiveStop then error("Stopped by user",0)end end,
         {wait=function()
             waits+=1
             if waits==1 or waits==240 then
@@ -201,6 +201,7 @@ return function(runtime)
             if failure=="late-read"and waits==3 then env.FullHivePending=nil end -- Simulated completion callback.
             if failure=="request-replaced"then env.FullHivePending={Name="ItemPackageEvent"}end
             if failure=="uncertain-during-wait"then env.FullHiveUncertain={Unresolved=true}end
+            if failure=="stuck"and waits==300 then env.FullHiveStop=true end
         end})
         token=sentinel;local ok,err=pcall(loop)
         if failure=="resolved"or failure=="late-read"then
@@ -210,7 +211,7 @@ return function(runtime)
             check(not ok and runs==2 and releases==1,"A second stats timeout stops")
             check(tostring(err):find("timed out again",1,true)~=nil,"Repeated stats failure is readable")
         elseif failure=="stuck"then
-            check(not ok and runs==1 and waits==240 and env.FullHivePending==read,"Stuck stats read stops without clearing or overlapping it")
+            check(not ok and runs==1 and waits==300 and env.FullHivePending==read,"Slow stats read keeps waiting past60s until human stop without overlap")
         elseif failure=="request-replaced"or failure=="uncertain-during-wait"then
             check(not ok and runs==1 and waits==1,"A changed workflow cannot slip through the recovery wait")
         elseif failure=="stop"or failure=="release-failure"then

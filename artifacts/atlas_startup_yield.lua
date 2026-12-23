@@ -7693,25 +7693,38 @@ end
 
 	handlers["Glue Dispenser"] = function(target)
 		if distanceTo(target) > 500 then
-			goTo(workspace.Toys["Gummy Bee Claimer"].Platform.Position + Vector3.new(-2, 0, 8), "Gummy Bee Claimer")
-
-			if cfg.vars.movement == "Tween" then
-				task.wait(0.2)
-			end
-
-			waitForLanding()
-			disableJumpRequests()
-			task.wait(1)
-			inventory:Use("Gumdrops")
-			local now = os.clock()
-
-			while distanceTo(target) > 500 and os.clock() - now < 4 do
-				RunService.Heartbeat:Wait()
-			end
-
-			if distanceTo(target) > 500 then
-				error("return", 0)
-			end
+            local env=(getgenv and getgenv())or _G
+            assert(not env.AtlasGummyEntryReceipt or env.AtlasGummyEntryReceipt.State=="verified","Earlier Gumdrop entry is unresolved")
+            local model=workspace.Toys["Gummy Bee Claimer"].GummyModel
+            goTo(model.Position+Vector3.new(0,model.Size.Y/2+3,0),"Gummy Bee portal")
+            waitForLanding()
+            local translated=require(ReplicatedStorage.Translate)("The Gummy Bee wants Gumdrops")
+            local ready=false;local now=os.clock()
+            while os.clock()-now<10 do
+                local root=getRootPart();local h=getHumanoid()
+                local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
+                if h.FloorMaterial~=Enum.Material.Air and workspace:Raycast(root.Position,Vector3.new(0,-8,0),params)then
+                    local alerts=gameGui:FindFirstChild("Alerts")
+                    for _,v in ipairs(alerts and alerts:GetChildren()or{})do
+                        if v:IsA("TextLabel")and v.Visible and v.Text==translated and v.TextTransparency<1 then ready=true end
+                    end
+                end
+                if ready then break end;RunService.Heartbeat:Wait()
+            end
+            if not ready then logger.warn("Gummy portal prompt not ready; no Gumdrop used");error("return",0)end
+            local before=gameApi:Cache({"Eggs","Gumdrops"})
+            if type(before)~="number"or before<1 then error("return",0)end
+            local receipt={Owner=localPlayer.UserId,Job=game.JobId,Before=before,State="sent",At=os.time()}
+            env.AtlasGummyEntryReceipt=receipt
+            inventory:Use("Gumdrops")
+            now=os.clock()
+            while os.clock()-now<15 do
+                if distanceTo(target)<500 and gameApi:Cache({"Eggs","Gumdrops"})==before-1 then
+                    receipt.State="verified";break
+                end
+                RunService.Heartbeat:Wait()
+            end
+            if receipt.State~="verified"then logger.warn("Gummy entry unconfirmed; Gumdrop will not be replayed");error("return",0)end
 		end
 
 		walkTo(target, true, 10)
@@ -42837,8 +42850,11 @@ end
 				return
 			end
 
-			if input:pressActivateButton() == "Claim Hive" then
-				input:pressActivateButton(true)
+			local platform=hive:FindFirstChild("Platform")
+			platform=platform and platform.Value
+			if platform and not hive.Owner.Value and distanceTo(platform.Position,true)<=12 then
+				-- Use the exact native hive activatable; translated UI text is not identity.
+				secureCall(gameApi.Hives,localPlayer,platform)
 				local now = os.clock()
 
 				while not localPlayer:FindFirstChild("Honeycomb") and os.clock() - now < 2 do
@@ -42854,14 +42870,14 @@ end
 			return
 		end
 
-		while not localPlayer:FindFirstChild("Honeycomb") and cfg do
+		while not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) and cfg do
 			if not RunService.Heartbeat:Wait() then
 				break
 			end
 
 			if not _G.hive then
 				for i = 6, 1, -1 do
-					if not localPlayer:FindFirstChild("Honeycomb") then
+					if not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) then
 						claimHiveSlot(i)
 						continue
 					end
@@ -42870,9 +42886,9 @@ end
 			else
 				claimHiveSlot(_G.hive)
 
-				if not localPlayer:FindFirstChild("Honeycomb") then
+				if not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) then
 					for i = 1, 6 do
-						if not localPlayer:FindFirstChild("Honeycomb") then
+						if not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) then
 							claimHiveSlot(i)
 							continue
 						end
@@ -54502,7 +54518,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						secureCall(gameApi.Toys, localPlayer, toyObject)
+						secureCall(function()
+                            if distanceTo(position2,true)>12 then logger.warn('Moved away; skipped delayed activation',name);return end
+                            return gameApi.Toys(localPlayer,toyObject)
+                        end)
 						now3 = os.clock()
 
 						while not (activateButton.BackgroundColor3 ~= Color3.fromRGB(50, 131, 255) or not (os.clock() - now3 < 2)) do
@@ -54931,7 +54950,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								end
 							end
 
-							secureCall(gameApi.Toys, localPlayer, toyObject)
+							secureCall(function()
+                            if distanceTo(position2,true)>12 then logger.warn('Moved away; skipped delayed activation',name);return end
+                            return gameApi.Toys(localPlayer,toyObject)
+                        end)
 							now3 = os.clock()
 
 							while not (activateButton.BackgroundColor3 ~= Color3.fromRGB(50, 131, 255) or not (os.clock() - now3 < 2)) do

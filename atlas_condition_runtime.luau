@@ -1,0 +1,72 @@
+-- Native callbacks only. Cached bindings avoid repeated UI/GC discovery per tick.
+return function(H)
+    local cached,nextAt={},0
+    local function numberRow(d)
+        local found
+        for _,root in ipairs(H.roots())do for _,label in ipairs(root:QueryDescendants("TextLabel"))do
+            if label.Text:match("^%s*(.-)%s*$")==d.label then
+                local frame=label.Parent;local button=frame:FindFirstChild("Button");local value=frame:FindFirstChild("Value")
+                if button and button:IsA("TextButton")and value then
+                    for _,c in ipairs(H.connections(button.MouseButton1Down))do if type(c.Function)=="function"then
+                        for _,fn in pairs(H.values(c.Function))do if type(fn)=="function"then
+                            local cell,key
+                            for _,v in pairs(H.values(fn))do
+                                if v==d.key then key=true end
+                                if type(v)=="table"and type(rawget(v,d.key))=="number"then
+                                    assert(not cell or cell==v,"Ambiguous slider state");cell=v
+                                end
+                            end
+                            if cell and key then
+                                assert(not found or found.Callback==fn,"Ambiguous native slider: "..d.key)
+                                found={Cell=cell,Key=d.key,Callback=fn,Button=button,Frame=frame,Value=value,Slider=true}
+                            end
+                        end end
+                    end end
+                end
+            end
+        end end
+        assert(found,"Native slider unavailable: "..d.key)
+        return found
+    end
+    local function binding(d)
+        local id=d.tab..":"..d.key
+        local row=cached[id]
+        if row and row.Button.Parent then return row end
+        local ok,result=pcall(function()return d.kind=="slider"and numberRow(d)or H.named(d.label,d.key)end)
+        if not ok then
+            H.open(d.tab)
+            result=d.kind=="slider"and numberRow(d)or H.named(d.label,d.key)
+        end
+        cached[id]=result;return result
+    end
+    return function(s)
+        if H.clock()<nextAt or H.blocked()then return end
+        nextAt=H.clock()+10
+        local f=H.policy.facts(s,H.types,H.jumpPower())
+        local report={At=H.time(),Bees=f.bees,Discovered=f.discovered,Legendary=f.legendary,Mythic=f.mythic,Controls={}}
+        H.report(report)
+        for _,d in ipairs(H.policy.plan(f))do
+            if H.blocked()then report.Deferred=true;break end
+            local ok,why=pcall(H.access,function()
+                local row=binding(d);local before=rawget(row.Cell,row.Key)
+                assert(type(before)==type(d.value),"Native setting type changed")
+                if before~=d.value then
+                    if row.Slider then
+                        local max=d.key=="windymax"and 25 or d.key=="mondochicktime"and 15 or 12
+                        local frame=row.Frame
+                        assert(frame.AbsoluteSize.X>0,"Slider is not laid out")
+                        local x=frame.AbsolutePosition.X+(d.value-1+0.001)/(max-1)*frame.AbsoluteSize.X
+                        row.Callback({Position=Vector2.new(x,frame.AbsolutePosition.Y)})
+                    else row.Callback()end
+                end
+                local after=rawget(row.Cell,row.Key)
+                assert(after==d.value,"Native control did not confirm: "..d.label)
+                if row.Slider then assert(tonumber(row.Value.Text)==after,"Native slider UI disagrees")
+                else assert(row.Button.Text==(after and utf8.char(10003)or""),"Native checkbox UI disagrees")end
+                report.Controls[d.key]={Desired=d.value,Observed=after,Changed=before~=after}
+            end)
+            if not ok then cached[d.tab..":"..d.key]=nil;report.Controls[d.key]={Desired=d.value,Error=tostring(why)}end
+            H.wait() -- Do not turn a full configuration pass into a frame stall.
+        end
+    end
+end
