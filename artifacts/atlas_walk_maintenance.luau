@@ -4,15 +4,15 @@ return function(H,createPath,createFollow,createNavigation)
     local existing=e.AtlasNativeWalkPatch
     if existing and existing.State=="installed"then
         assert(existing.Owner==H.owner and existing.Job==H.job and H.alive(existing),"Native walk owner changed")
-        assert(existing.Revision==4,"Different native walking revision already installed")
-        return existing
+        assert(existing.Revision==4 or existing.Revision==5,"Different native walking revision already installed")
+        if existing.Revision==5 then return existing end
     end
-    assert(not existing or not existing.Original,"Previous native hook requires review")
+    assert(not existing or existing.State=="installed"or not existing.Original,"Previous native hook requires review")
     H.ready()
     local b=H.binding()
     assert(b.Target and b.cfg and b.find and b.handlers and b.jump and b.root and b.humanoid
         and b.landing and b.state and b.closed and b.gate,"Incomplete native Atlas walking binding")
-    local r={Owner=H.owner,Job=H.job,Revision=4,Target=b.Target,Config=b.cfg,Anchor=b.Anchor,
+    local r=existing or {Owner=H.owner,Job=H.job,Target=b.Target,Config=b.cfg,Anchor=b.Anchor,
         State="preparing",At=H.time(),Origin=tostring(b.root().Position),Arrivals=0}
     e.AtlasNativeWalkPatch=r
     local before=H.paused()
@@ -29,14 +29,14 @@ return function(H,createPath,createFollow,createNavigation)
             check=function()if b.state.break1 or b.humanoid().Health<=0 then error("return",0)end end,
             gate=b.gate,call=function(f,target)return f(target)end,
             report=function(target,label)
-                local report={State="planning",Destination=label or "destination",Target=tostring(target),StartedAt=H.time(),Revision=4}
+                local report={State="planning",Destination=label or "destination",Target=tostring(target),StartedAt=H.time(),Revision=5}
                 r.Report=report;H.report(report);return report
             end})
         local blocked
         r.Implementation=function(target,label)
             if blocked and blocked.Target==target and blocked.Cannon==b.cfg.vars.cannon and blocked.Jumps==b.cfg.vars.jumpshortcuts
                 and H.clock()-blocked.At<15 and (b.root().Position-blocked.Position).Magnitude<8 then
-                r.Report={State="waiting-route",Destination=label or "destination",Target=tostring(target),Failure=blocked.Reason,Revision=4}
+                r.Report={State="waiting-route",Destination=label or "destination",Target=tostring(target),Failure=blocked.Reason,Revision=5}
                 H.report(r.Report);H.wait();error("return",0)
             end
             local success,err=pcall(follow,target,label)
@@ -52,9 +52,9 @@ return function(H,createPath,createFollow,createNavigation)
             blocked=nil;r.Arrivals+=1;r.LastArrival=r.Report
             return true
         end
-        r.Original=H.hook(b.Target,function(...)return r.Implementation(...)end)
+        if not r.Original then r.Original=H.hook(b.Target,function(...)return r.Implementation(...)end)end
         assert(type(r.Original)=="function","Native hook did not return its original")
-        r.State="installed"
+        r.State="installed";r.Revision=5;r.TweenCleanupInstalled=nil
     end)
     if not ok then
         if r.Original then

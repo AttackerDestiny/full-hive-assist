@@ -128,7 +128,7 @@ local ok,result=pcall(function()
         wait=function()game:GetService("RunService").Heartbeat:Wait()end,
         character=function()return player.Character end,gravity=function()return workspace.Gravity end,
         navigation=function(options)return game:GetService("PathfindingService"):CreatePath(options)end,
-        report=function(r)_G.AtlasWalkReport=r;_G.AtlasWalkRevision=4 end},createAtlasPath,createAtlasFollow,createAtlasNavigation)
+        report=function(r)_G.AtlasWalkReport=r;_G.AtlasWalkRevision=5 end},createAtlasPath,createAtlasFollow,createAtlasNavigation)
     if not installed.TweenCleanupInstalled then
         local b=binding()
         local previous=installed.Implementation

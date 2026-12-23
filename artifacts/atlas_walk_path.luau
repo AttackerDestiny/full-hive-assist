@@ -141,7 +141,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
 
-			if nodePositions[k] and not closedSet[k]
+			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
