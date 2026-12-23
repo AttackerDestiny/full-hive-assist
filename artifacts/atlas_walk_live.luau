@@ -490,9 +490,12 @@ local ok,result=pcall(function()
         end)
     end
     local function binding()
-        local target
-        for _,f in ipairs(filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false))do
-            if debug.info(f,"n")=="travelTo"then assert(not target,"Multiple live native Atlas walkers");target=f end
+        local owned=env.AtlasNativeWalkPatch
+        local target=owned and owned.Owner==player.UserId and owned.Job==game.JobId and owned.Original
+        if not target then
+            for _,f in ipairs(filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false))do
+                if debug.info(f,"n")=="travelTo"then assert(not target,"Multiple live native Atlas walkers");target=f end
+            end
         end
         assert(target,"Native Atlas walker unavailable")
         local b={Target=target,Anchor=button}
