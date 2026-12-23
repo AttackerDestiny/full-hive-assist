@@ -1,4 +1,4 @@
--- Feather loader v1.3.21. Warm up the scheduler before cooperative Atlas startup.
+-- Feather loader v1.3.22. Cooperative Atlas startup and native walking maintenance.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -8,7 +8,7 @@ env.FullHiveLoaderBusy=true
 local ok,chunk=pcall(function()
     local compile=loadstring or load
     assert(type(compile)=="function","Executor does not expose loadstring/load")
-    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/eda5cb1/core.luau?reload="..tostring(os.time()),true)
+    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/bcfe276/core.luau?reload="..tostring(os.time()),true)
     local header="-- Full Hive Assist for Atlas / Arceus X Android / Potassium."
     assert(type(source)=="string" and source:sub(1,#header)==header,"Downloaded content is not the Feather bundle")
     if not env.FullHiveAtlasLoaderDispatched then
@@ -19,8 +19,7 @@ local ok,chunk=pcall(function()
         assert(player,"Local player unavailable for Atlas startup")
         startup.State="staggering"
         task.wait(player.UserId%13)
-        -- Stage the native Atlas walking correction on the approved test account.
-        local atlasRevision=player.Name=="QuackService11"and"830b432"or"dc3d21a"
+        local atlasRevision="cb1d137"
         startup.AtlasRevision=atlasRevision
         local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/"..atlasRevision.."/artifacts/atlas_startup_yield.lua",true)
         -- Cooperative Atlas yields internally. Warm up without imposing an FPS minimum.
@@ -47,6 +46,19 @@ local ok,chunk=pcall(function()
         assert(started,"Atlas startup failed; Feather was not started: "..tostring(why))
     elseif env.FullHiveAtlasLoaderResult and not env.FullHiveAtlasLoaderResult.Completed then
         error("Atlas previously failed during startup; refusing to launch a duplicate over its partial state")
+    end
+    -- Existing Atlas closures retain their old code after a settings change.
+    -- Update that exact walker in place; never execute another Atlas over it.
+    local player=game:GetService("Players").LocalPlayer
+    local hive=player and type(player.FindFirstChild)=="function"and player:FindFirstChild("Honeycomb")
+    if hive and hive.Value and type(hookfunction)=="function"and type(filtergc)=="function"then
+        local patched,accepted,why=pcall(function()
+            local patch=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/615593e/artifacts/atlas_walk_live.luau",true)
+            return assert(compile(patch))()
+        end)
+        if not patched or accepted~=true then
+            warn("[Feather] Native Atlas walking maintenance deferred: "..tostring(patched and why or accepted))
+        end
     end
     task.wait()
     return assert(compile(source))
