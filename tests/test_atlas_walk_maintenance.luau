@@ -32,6 +32,8 @@ return function(install)
     check(r.State=="installed"and hooks==1 and not stopped,"One native hook installs under a restored Atlas pause")
     check(r.Original and r.Target and r.FeatherBinding.cfg==r.Config,"Original metadata and explicit Feather binding are retained")
     check(install(H,P,F,N)==r and select(2,state())==1,"Re-execution cannot stack native wrappers")
+    r.Revision=4
+    check(install(H,P,F,N)==r and r.Revision==5 and select(2,state())==1,"Older owned maintenance migrates without a second hook")
     check(r.Implementation(Vector3.new(10,0,0),"Sunflower")and r.Arrivals==1 and r.LastArrival.State=="arrived","Only actual completed walking records arrival")
     H.owner=2;check(not pcall(install,H,P,F,N),"Another account cannot adopt native ownership")
     H,P,F,N,e,state=fixture("paused");r=install(H,P,F,N);check(state()==true,"An intentional Atlas stop stays enabled")

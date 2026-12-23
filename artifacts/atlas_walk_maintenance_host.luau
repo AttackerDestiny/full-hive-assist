@@ -19,7 +19,7 @@ local ok,result=pcall(function()
             "Pending assist work; native walking maintenance deferred")
     end
     local before=env.AtlasNativeWalkPatch
-    if not(before and before.State=="installed")then
+    if not(before and before.State=="installed"and before.Revision==5)then
         assert(not env.FullHiveUncertain and not env.AutoHiveUncertain and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
             "Unresolved hive work blocks native maintenance")
         preparation={Owner=player.UserId,Job=game.JobId,BeforeStop=env.FullHiveStop,

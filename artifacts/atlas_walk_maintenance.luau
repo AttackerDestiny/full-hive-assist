@@ -2,10 +2,12 @@
 return function(H,createPath,createFollow,createNavigation)
     local e=H.env
     local existing=e.AtlasNativeWalkPatch
-    if existing and existing.State=="installed"then
+    if existing and (existing.State=="installed"or existing.Revision==4 and existing.Original and existing.Implementation
+        and tostring(existing.Error):find("Pending assist work; native walking maintenance deferred",1,true))then
         assert(existing.Owner==H.owner and existing.Job==H.job and H.alive(existing),"Native walk owner changed")
         assert(existing.Revision==4 or existing.Revision==5,"Different native walking revision already installed")
         if existing.Revision==5 then return existing end
+        existing.State="installed"
     end
     assert(not existing or existing.State=="installed"or not existing.Original,"Previous native hook requires review")
     H.ready()
@@ -57,14 +59,16 @@ return function(H,createPath,createFollow,createNavigation)
         r.State="installed";r.Revision=5;r.TweenCleanupInstalled=nil
     end)
     if not ok then
-        if r.Original then
+        if r.Original and not existing then
             local restored,reason=pcall(H.hook,b.Target,r.Original)
             r.RestoreError=not restored and tostring(reason)or nil
         end
-        r.State="failed";r.Error=tostring(why)
+        if existing then r.State="installed";r.MigrationError=tostring(why)
+        else r.State="failed";r.Error=tostring(why)end
     end
     local restored,reason=pcall(H.pause,before)
     r.AtlasRestored=restored;r.CleanupError=not restored and tostring(reason)or nil
-    assert(ok and restored,r.Error or r.CleanupError)
+    assert(ok and restored,r.MigrationError or r.Error or r.CleanupError)
+    r.Error=nil;r.MigrationError=nil
     return r
 end
