@@ -1,4 +1,4 @@
--- Account-scoped preferences only; request receipts and progression are never serialized.
+-- Account-scoped preferences/passive planter checkpoints; request receipts are never serialized.
 local S={}
 local booleans={UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true,AutoPlanters=true}
 local function clean(values)

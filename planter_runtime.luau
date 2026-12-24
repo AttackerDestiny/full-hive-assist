@@ -100,7 +100,7 @@ return function(H)
                             state.Degradation[p.field]={Value=old.degradation or 0,At=H.clock()}
                             H.saveHistory(state.LastFields)
                             H.loot(p,old)
-                        else state.PlantedAt[receipt.NewActor]={Job=H.job,At=H.clock()}end
+                        else state.PlantedAt[receipt.NewActor]={Job=H.job,At=H.clock(),Session=af.session}end
                         report.Planters.Status=p.kind.." confirmed: "..p.type.." in "..p.field
                         nextCheck=nil
                         return true

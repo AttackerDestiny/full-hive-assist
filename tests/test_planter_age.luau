@@ -2,7 +2,7 @@ return function(make,P)
     local passed=0;local function check(v,m)assert(v,m);passed+=1 end
     local now=100;local disk;local writes=0;local state={}
     local function host(job,s)
-        return {job=job,state=s,clock=function()return now end,load=function()return disk end,
+        return {job=job,session=job,state=s,clock=function()return now end,load=function()return disk end,
             save=function(v)disk=v;writes+=1 end}
     end
     local function row(actor,growth,field)
@@ -16,6 +16,12 @@ return function(make,P)
     local saved=disk;now=10000;state={};observe=make(host("second",state));rows={row(80,0.21)};observe(rows)
     check(rows[1].age==60 and rows[1].ageSource=="restored-checkpoint","New job and native actor ID retain matching planter age")
     check(rows[1].age<7200,"Offline/rejoin gap never counts as two-hour growth")
+    do
+        local sameJob=host("first",{});sameJob.session="new-load-time";local save=disk;disk=saved
+        local restore=make(sameJob);local r={row(300,0.21)};restore(r)
+        check(r[1].age==60,"Same JobId rejoin with a new native load timestamp restores age despite changed actor IDs")
+        disk=save
+    end
     now=10030;observe(rows);check(rows[1].age==90,"Restored planter continues accumulating")
     local before=rows[1].age;observe=make(host("second",state));observe(rows)
     check(rows[1].age==before,"Maintenance execution preserves the same observation clock")
@@ -38,6 +44,10 @@ return function(make,P)
     check(rows[1].age==nil and rows[2].age==nil,"Ambiguous native position fails closed")
     rows={row(7)};rows[1].position.X=0/0;observe(rows)
     check(rows[1].age==nil,"Invalid native coordinates cannot restore an age")
+    rows={row(7)};rows[1].position.Z=nil;observe(rows)
+    check(rows[1].age==nil,"Missing native coordinate fails closed without throwing")
+    local h=host("unknown",{});h.session=nil;local unknown=make(h);local rr={row()};unknown(rr)
+    check(rr[1].age==nil and rr[1].ageSource=="unverified-session","Missing player-load identity cannot accumulate age")
     observe({});check(next(disk)==nil,"Harvested/missing actors prune checkpoint entries")
     disk={};for k,v in pairs(saved)do disk[k]={Age=math.huge,Growth=v.Growth,Actor=v.Actor,Job=v.Job}end
     observe=make(host("last",{}));rows={row()};observe(rows)

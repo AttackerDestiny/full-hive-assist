@@ -14,11 +14,12 @@ return function(source,P,ages)
     local function actor(id)return {IsMine=true,Active=true,Owner=owner,ActorID=id,Type="Plastic",Pos={X=0,Y=0,Z=0},BulbPart={Parent=true},GrowthPercent=0.1}end
     records={actor(1)}
     local state={LastFields={},Degradation={}}
-    local f=h.facts({Eggs={PlasticPlanter=0}},state)
+    local f=h.facts({Eggs={PlasticPlanter=0},LoadTime=1},state)
     check(f.active[1].actor==1,"Reads initial native planter actor")
     records={actor(2)} -- Native LoadPlanter replaces its captured owner array.
-    f=h.facts({Eggs={PlasticPlanter=0}},state)
+    f=h.facts({Eggs={PlasticPlanter=0},LoadTime=1},state)
     check(#f.active==1 and f.active[1].actor==2,"Snapshot follows replaced native owner array")
+    check(f.session==1 and f.active[1].age==0,"Native load timestamp reaches the age tracker")
     local receipt={Owner=1,Job="job",Actors={[1]=true},Inventory=1,Item="PlasticPlanter",Kind="planter-plant",Type="Plastic",Field="Sunflower Field"}
     local ok,proof=P.receiptProof(receipt,{PlasticPlanter=0},f.active,1,"job")
     check(ok and proof.NewActor==2,"Replaced owner list plus exact stock delta proves placement")

@@ -73,7 +73,7 @@ return function(H)
             end
         end
         table.sort(rows,function(a,b)return tostring(a.actor)<tostring(b.actor)end)
-        observeAges(rows,state.PlantedAt)
+        observeAges(rows,state.PlantedAt,s.LoadTime)
         for name,info in pairs(types)do
             local item=items[name]
             if not item and info.Reusable==true then
@@ -98,7 +98,7 @@ return function(H)
             White={"Sunflower Field","Dandelion Field","Spider Field","Pineapple Patch","Coconut Field"}}
         for color,fields in pairs(fieldColors)do for _,field in ipairs(fields)do colors[field]={[color]=1}end end
         return {owned=f.ownedGear,inventory=s.Eggs,catalog=c,active=rows,available=available,allowed=access,
-            nectar=nectar,types=types,colors=colors,lastFields=state.LastFields,degradation=degradation,items=items}
+            nectar=nectar,types=types,colors=colors,lastFields=state.LastFields,degradation=degradation,items=items,session=s.LoadTime}
     end
     local function row(p,f)
         for _,v in ipairs(f.active)do if v.actor==p.actor then return v end end
