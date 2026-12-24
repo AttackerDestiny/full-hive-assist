@@ -2540,3 +2540,22 @@ Each continued accumulating afterward. File persistence saved; runningtrue, no e
 Final core4fa3549 (v1.8.283), public loaderbb716d5 (1.3.27). Runtime/report/UI283 and running state individually verified on all current connected accounts: QuackService1/2/3/4/5/6/7/08/9/11 and Yzzz450. See artifacts/verification_283.jsonl and the focused Service9 follow-up (its initial batch probe timed out). Cloudphone14 screenshot independently showed the ten running Service windows. Prior Altear1/5/Test03 sessions disconnected before this final deployment and were not presumed updated. QuackTest02 excluded throughout. Item/task/lease safeguards remained in place; production source has no auto-rejoin.
 
 Evidence: artifacts/planter_age_yzzz_rejoin_283.json, artifacts/verification_283.jsonl, artifacts/verification_283_service9.json.
+
+
+## v1.8.284 — Mother Bear food branch and native Atlas nectar clock
+
+Human requested Mother Bear feeding with mandatory hive travel and checking the supplied Atlas's planter-time logic. Focused source inspection found Atlas Nectar uses `percent.Value * planterInfo[name]` hours (Red/Blue Clay6, Tacky8), not a planting timestamp. Feather now uses growth × native PlanterTypes.MaxGrowth as a separate growth-equivalent clock for nectar-only eligibility, while retaining conservative observed history. The final location/access/ownership/growth checks use the same decision. Full-growth material rules remain authoritative. No retry/backup loop or rejoin was added.
+
+Mother actions come only from exact active native Mother Bear Use Items tasks, ordinary food whitelist and exact remaining integer count. Existing stock only, after gear reservations. The worker travels to the hive, refreshes/revalidates quest instance, availability and bee Birth/type, then checks hive proximity again immediately before one request. Durable copied FeedBefore records the actual character and hive positions. Accepted full inventory delta, unchanged bee identity/gift preservation and fresh quest progress (or native claimed completion) are all required before clearing the receipt. Unknown outcomes retain it and never replay. Food/quest changes during travel send nothing.
+
+**11,524 offline checks pass**, including54 quest-feeding checks, native growth-clock boundaries, inherited Red/Tacky eligibility, lower-progress Blue exclusion, and retained full-growth/material/access guards.
+
+Live Yzzz450 /3552886716 /Arceus X /job402a2527-cf92-4d79-8f7d-05e7b51149a4, Started1798098379:
+
+- Red Clay actor2 in Pepper harvested at78.2%, receipt inventory0->1 and exact actor removed. NectarHarvesttrue. Invigorating increased from roughly5.7h to11.36h.
+- Tacky actor3 in Dandelion also harvested below100%; LastFields records the confirmed Dandelion harvest. Comforting increased from about10.09h to17.82h. Its successful loot job finished before the next planter jobs. New Tacky actor7 placed in Sunflower and Pesticide actor8 in Mushroom; Blue Clay remained in Strawberry with1.644 native growth-hours, below its2h threshold.
+- Treat Tutorial was actually0/1, stock270879 at initial diagnosis. After harvest loot stock rose; the actual feed baseline was270912. Mother feed used exactly1 Treat on Baby(2,3), Birth1749039327, to stock270911; native quest progress was directly verified1/1 after the feed.
+- Actual dispatch position(-186.6122,4.5840,331.0696), hive target(-186.5985,2.7750,331.0768), distance approximately1.81 studs. Subsequent farming/loot changed total Treat stock again; those later changes do not replace the copied request baseline.
+- No pending/uncertain/error remained at successful observation, Atlas resumed. No isolated setting test or manually seeded quest completion was presented as natural proof.
+
+Coree6ad3f7 /v1.8.284, loaderbbef0c4 /1.3.28. All current non02 sessions individually verified runtime/report/UI284/running with new StartedAt and no control confirmation errors: Yzzz450 and QuackService1/2/3/4/5/6/7/08/9/11. Earlier disconnected Altear/Test03 sessions were not presumed updated. QuackTest02 excluded. Evidence: artifacts/yzzz_mother_284.json, artifacts/yzzz_feed_and_planters_284.json, artifacts/verification_284.jsonl.

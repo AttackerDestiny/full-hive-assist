@@ -291,3 +291,10 @@ Feather now owns guide-order planter purchases, fully-grown wax farming and adap
 ### v1.8.283 planter age continuity
 
 Nectar-maintenance ages are now checkpointed per account and restored against native planter identity/growth after rejoining, including same-server rejoins where actor IDs change. Offline time is excluded. Newly inherited planters with no previous checkpoint accumulate a conservative observed age; unknown past hours are not fabricated. Material farming still requires 100% growth, and confirmed harvests retain reward-token collection. See [PLANTER_NECTAR.md](PLANTER_NECTAR.md).
+
+
+### v1.8.284 Mother Bear feeding and Atlas nectar timing
+
+Active Mother Bear ordinary-food objectives (Treat, Strawberry, Blueberry, SunflowerSeed, Pineapple) are assisted using available owned stock after gear reservations. Feather travels to the hive and rechecks proximity, quest instance/remaining progress, food and exact bee identity before one bounded feed; actual inventory/bee/quest progress must prove the receipt. No special-food/egg feeding or extra food purchases are added. Unknown outcomes never replay. Yzzz Treat Tutorial was live-verified0/1->1/1 with one Treat at the hive.
+
+Nectar maintenance now also uses Atlas's native growth-fraction × base-duration clock. Saved observation ages remain conservative history and no longer block inherited high-growth planters. Material farming still waits100%; see [PLANTER_NECTAR.md](PLANTER_NECTAR.md).
