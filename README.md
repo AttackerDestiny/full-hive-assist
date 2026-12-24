@@ -298,3 +298,10 @@ Nectar-maintenance ages are now checkpointed per account and restored against na
 Active Mother Bear ordinary-food objectives (Treat, Strawberry, Blueberry, SunflowerSeed, Pineapple) are assisted using available owned stock after gear reservations. Feather travels to the hive and rechecks proximity, quest instance/remaining progress, food and exact bee identity before one bounded feed; actual inventory/bee/quest progress must prove the receipt. No special-food/egg feeding or extra food purchases are added. Unknown outcomes never replay. Yzzz Treat Tutorial was live-verified0/1->1/1 with one Treat at the hive.
 
 Nectar maintenance now also uses Atlas's native growth-fraction × base-duration clock. Saved observation ages remain conservative history and no longer block inherited high-growth planters. Material farming still waits100%; see [PLANTER_NECTAR.md](PLANTER_NECTAR.md).
+
+
+### v1.8.285 Event acquisition preference
+
+Assist automatically obtains Tabby, Festive and Vicious. Puppy and Gummy acquisition is disabled, including claiming/buying, Gummy funding and owned-egg hatching. Existing copies remain protected and may still be gifted by the existing workflow. Missing excluded Events create no mandatory hive goal or reserved cell; spare final-layout cells use the existing gifted-Diamond filler policy. Cobalt's no-buy/no-gift rule and independent owned-egg exception remain unchanged.
+
+Current v1.8.286: Plastic first prepares one Caustic Wax in Rose Field at full growth, independently of Red Clay purchase eligibility. Verified owned wax is checkpointed, then Plastic resumes nectar work. Event protection is limited to Vicious, Bear, Festive, Tabby, Gummy and Cobalt (normal/gifted); Cobalt acquisition is enabled, automatic Cobalt gifting stays disabled. Gummy/Puppy are not automatically acquired.

@@ -1,4 +1,4 @@
-return function(runtime,M)
+return function(runtime,M,P)
     local source=assert(runtime:match("(local function mythicDiscoveryStep%(s,p%).-)\nlocal function starReady"))
     local factory=assert(loadstring("return function(H)\n"..
         "local Report,env,Config,Events,MythicDiscovery=H.Report,H.env,H.Config,{},H.M\n"..
@@ -16,11 +16,11 @@ return function(runtime,M)
     local function check(v,m)assert(v,m);passed+=1 end
     do
         local source=assert(runtime:match("(local function discoveryOwnedJelly%(s%).-)\nlocal function jellyBatchReady"))
-        local make=assert(loadstring("return function(H)local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return H.hive end;local Report=H.report;local MythicDiscovery=H.M;local function scan()return {}end;local Types={};local Config={Layout50=true};"..source.." return discoveryOwnedJelly end"))()
+        local make=assert(loadstring("return function(H,Policy)local discoveryLease=H.lease;local player={UserId=1};local game={JobId='job'};local function hive()return H.hive end;local Report=H.report;local MythicDiscovery=H.M;local function scan()return {}end;local Types={};local Config={Layout50=true};"..source.." return discoveryOwnedJelly end"))()
         local funded=true
         local H={lease={StarTreatFunded=true,Owner=1,Job='job',Hive='hive',Phase='acquire'},hive={Name='hive'},
             report={Progression={DiscoveryPreparation=true,ReservedItems={RoyalJelly=10}}},M={fundedSSA=function()return funded end}}
-        local ready=make(H)
+        local ready=make(H,P)
         check(not ready({Eggs={RoyalJelly=90}}),"Bulk Until Gifted cannot touch a crafting jelly reservation")
         check(not ready({Eggs={RoyalJelly=10}}),"Crafting jelly reservation is held")
         H.report.Progression.ReservedItems.RoyalJelly=0

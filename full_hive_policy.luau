@@ -475,9 +475,11 @@ function P.refillFor(slots, collectorFallback, quotaRolling)
 end
 -- Explicit post-Star layout; callers preparing Star coverage retain the legacy plan.
 P.layoutSingles={"Basic","Bumble","Cool","Looker","Commander","Bucko","Bubble","Diamond"}
-P.layoutEvents={"Tabby","Gummy","Vicious","Festive","Puppy"}
-function P.eventAcquisitionAllowed(name)return name~="Puppy"and name~="Gummy"end
-function P.eventRequired(cells,name)return P.eventAcquisitionAllowed(name)or P.count(cells,name)>0 end
+P.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Gummy=true,Cobalt=true}
+P.layoutEvents={"Tabby","Gummy","Vicious","Festive","Cobalt"}
+function P.eventAcquisitionAllowed(name)return P.eventKeeps[name]==true and name~="Gummy"and name~="Bear"end
+function P.eventGiftAllowed(name)return P.eventKeeps[name]==true and name~="Cobalt"end
+function P.eventRequired(cells,name)return P.eventKeeps[name]==true and(P.eventAcquisitionAllowed(name)or P.count(cells,name)>0)end
 function P.layoutShyReduced(capacity)
     return type(capacity)=="number"and capacity%1==0 and capacity>=45 and capacity<=50
 end
@@ -601,7 +603,7 @@ function P.planLayout50(cells,types,ctx)
     end
     -- Event gifting remains the existing Star Treat workflow, without extra cells.
     if huntBlue and stage=="final"then for _,name in ipairs(P.layoutEvents)do
-        if P.eventRequired(cells,name)and P.count(cells,name,true)==0 then needs[#needs+1]={name=name,amount=1,gifted=true}end
+        if P.eventGiftAllowed(name)and P.eventRequired(cells,name)and P.count(cells,name,true)==0 then needs[#needs+1]={name=name,amount=1,gifted=true}end
     end end
     local frosties={}
     for _,c in ipairs(cells)do
@@ -725,7 +727,7 @@ function P.plan(cells, types, ctx)
     for _, c in ipairs(cells) do
         if c.bee then
             local rarity = assert(types[c.bee.Type], "Unknown bee " .. c.bee.Type).Rarity
-            if rarity == "Event" or (rarity == "Mythic" and not (stage=="mid"and c.bee.Type=="Spicy")) then
+            if rarity == "Event"and P.eventKeeps[c.bee.Type]or (rarity == "Mythic" and not (stage=="mid"and c.bee.Type=="Spicy")) then
                 keep[P.key(c)], protected[P.key(c)] = true, true
             end
         end
@@ -828,7 +830,7 @@ function P.plan(cells, types, ctx)
                 need("Music", 1, true)
                 if babyGoal > 0 then need("Baby", 1, true) end
             end
-            for _,name in ipairs({"Tabby", "Gummy", "Vicious", "Puppy", "Festive"}) do if P.eventRequired(cells,name)then need(name, 1, true)end end
+            for _,name in ipairs(P.layoutEvents)do if P.eventRequired(cells,name)then need(name,1,P.eventGiftAllowed(name))end end
         end
         local tadGoal = stage == "final" and 10 or 10
         local buoyGoal = stage == "final" and 17 or 15

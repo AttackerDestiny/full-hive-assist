@@ -21,25 +21,25 @@ return function(P,T,runtime,G,M,Q,background)
     for _,bear in ipairs({false,true})do
         local c=fixture(bear)
         for i=#c,1,-1 do if c[i].bee.Type=="Gummy"or c[i].bee.Type=="Puppy"then table.remove(c,i)end end
-        add(c,"Diamond",2,true)
+        add(c,"Diamond",1,true)
         for i,v in ipairs(c)do v.x=(i-1)%5+1;v.y=math.floor((i-1)/5)+1 end
         local p=P.planLayout50(c,T,ctx(50))
         check(p.complete and not p.target,"Missing acquisition-disabled Events do not stall complete 50-slot layout")
-        check(p.layout.Diamond==(bear and 5 or 6),"Unneeded Event cells use the existing extra-Diamond filler rule")
+        check(p.layout.Diamond==(bear and 4 or 5),"Unneeded Event cells use the existing extra-Diamond filler rule")
         local missing=false;for _,v in ipairs(p.needs)do if v.name=="Gummy"or v.name=="Puppy"then missing=true end end
         check(not missing,"Absent Puppy/Gummy do not create mandatory goals")
         check(not p.capacityStatus.Conflict,"Disabled acquisitions reserve no phantom hive cells")
     end
     do
         local c=fixture(false);local p=P.planLayout50(c,T,ctx(50))
-        for _,name in ipairs({"Gummy","Puppy"})do
+        for _,name in ipairs({"Gummy","Cobalt"})do
             local held=coordinate(c,name)
             check(p.keep[P.key(held)]and p.protected[P.key(held)],"Already-owned disabled-acquisition Event stays protected")
         end
     end
     do
         local c=fixture(false);while #c>45 do table.remove(c)end
-        for i,name in ipairs({'Vector','Vector','Vector','Spicy','Cobalt','Crimson','Carpenter'})do c[#c-i+1].bee={Type=name,Traits=i==7 and {'Gifted'}or{}}end
+        for i,name in ipairs({'Vector','Vector','Vector','Spicy','Puppy','Crimson','Carpenter'})do c[#c-i+1].bee={Type=name,Traits=i==7 and {'Gifted'}or{}}end
         local x=ctx(45);x.eggs={Star=0};x.legendaryRoute='waiting'
         local p=P.plan(c,T,x)
         check(p.lateCleanup and p.layout50 and p.blueQuotaActive==false,'Used-egg late cleanup uses flexible gifted rebuild without blue hunting')
@@ -95,7 +95,7 @@ return function(P,T,runtime,G,M,Q,background)
         check(p.layout.Diamond==(bear and 3 or 4),"Bear replaces exactly one extra gifted Diamond")
         check(p.babyGoal==4 and P.count(c,"Baby")==4,"Gifted Tadpoles never reduce requested Baby4")
         for _,bee in ipairs(c)do check(p.keep[P.key(bee)]and p.protected[P.key(bee)],"Every exact-profile force is protected")end
-        for _,name in ipairs({"Photon","Cobalt","Fuzzy","Vector","Spicy","Precise","Demon","Lion","Ninja","Bomber","Carpenter"})do
+        for _,name in ipairs({"Photon","Puppy","Fuzzy","Vector","Spicy","Precise","Demon","Lion","Ninja","Bomber","Carpenter"})do
             local copy=fixture(bear);local last=copy[#copy];last.bee={Type=name,Traits={"Gifted"}}
             local q=P.plan(copy,T,ctx());local task=P.startRollTask(last,copy,q)
             check(not q.keep[P.key(last)]and not q.protected[P.key(last)],"Excluded Event/Mythic/gifted type is a safe replacement: "..name)

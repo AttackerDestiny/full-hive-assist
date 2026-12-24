@@ -1,0 +1,28 @@
+return function(P,T,starSource)
+    local n=0;local function check(v,m)assert(v,m);n+=1 end
+    local allowed={Vicious=true,Bear=true,Festive=true,Tabby=true,Gummy=true,Cobalt=true}
+    for name,info in pairs(T)do if info.Rarity=="Event"then
+        check((P.eventKeeps[name]==true)==(allowed[name]==true),"Exact Event allowlist: "..name)
+        for _,gifted in ipairs({false,true})do
+            local cell={x=1,y=1,bee={Type=name,Traits=gifted and{"Gifted"}or{}}}
+            for _,slots in ipairs({25,35,43,44,46,50})do
+                local p=P.plan({cell},T,{slots=slots,layout50=true,starUsed=slots>=46 and 2 or 0,eggs={},jelly=1000000,honey=1e15})
+                check((p.protected[P.key(cell)]==true)==(allowed[name]==true),"Normal/gifted protection agrees at every stage: "..name)
+                if not allowed[name]then check(not p.keep[P.key(cell)],"Unlisted Events are not promoted to ordinary gifted keeps")end
+            end
+        end
+    end end
+    check(P.eventAcquisitionAllowed("Cobalt"),"Cobalt is automatically obtainable")
+    check(not P.eventGiftAllowed("Cobalt"),"Latest acquisition request does not silently enable Cobalt auto-gifting")
+    check(not P.eventAcquisitionAllowed("Gummy")and not P.eventAcquisitionAllowed("Puppy"),"Prior acquisition exclusions persist")
+    local body=assert(starSource:match("local Policy = %(function%(%)%s*(.-)\nend%)%(%)\nlocal required = Policy.starRequirements"))
+    local progress=assert(loadstring(assert(starSource:match("local StarProgress = %(function%(%)\n(.-)\nend%)%(%)"))))()
+    local star=assert(loadstring("return function(StarProgress)\n"..body.."\nend"))()(progress)
+    for name,info in pairs(T)do if info.Rarity=="Event"then for _,gifted in ipairs({false,true})do
+        local c={x=1,y=1,bee={Type=name,Traits=gifted and{"Gifted"}or{}}}
+        check((star.permanent(c,T)==true)==(allowed[name]==true),"Star preparation protects the same six Events")
+        check(star.starSafe(c,{c},T,{})==not allowed[name],"Gifted unlisted Events are safe during funded Star work")
+        check(star.prepSafe(c,{c},T)==not allowed[name],"Ordinary Star preparation uses the same Event rule")
+    end end end
+    return{passed=n}
+end

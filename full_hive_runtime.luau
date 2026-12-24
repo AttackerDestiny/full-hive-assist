@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.285"
+local SCRIPT_VERSION = "1.8.286"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1334,7 +1334,7 @@ local function eventStarHoney(s)
         or FeatherWindUI.giftedDiscoveryCount(s,Types)>=40 or (s.Eggs.StarTreat or 0)>0 then return 0 end
     local target
     for _,c in ipairs(scan(s))do
-        if (c.bee.Type=="Bear"or table.find(Policy.layoutEvents,c.bee.Type))and not Policy.gifted(c)then target=c.bee.Type;break end
+        if Policy.eventGiftAllowed(c.bee.Type)and not Policy.gifted(c)then target=c.bee.Type;break end
     end
     if not target then return 0 end
     local tickets=math.max(0,(s.Eggs.Ticket or 0)-((pg.ReservedItems or{}).Ticket or 0))
@@ -1542,7 +1542,7 @@ local function discoveryOwnedJelly(s)
     if(reserved.RoyalJelly or 0)>0 then return false end
     if discoveryLease.Phase~="restore"and not MythicDiscovery.fundedSSA(s,scan(s),Types,
         {discoveryPreparation=report.DiscoveryPreparation,reservedItems=reserved,
-            layoutEvents=Config.Layout50 and {Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=true}})then return false end
+            layoutEvents=Policy.eventKeeps})then return false end
     return (s.Eggs.RoyalJelly or 0)>(reserved.RoyalJelly or 0)
 end
 local function jellyBatchReady(s)
@@ -2423,7 +2423,7 @@ local function eventAction(s,cells,p,mythicOnly)
     end
     if mythicOnly then return false end
     local normalEvent
-    for _,name in ipairs({"Tabby","Vicious","Festive","Puppy","Gummy"}) do
+    for _,name in ipairs({"Tabby","Vicious","Festive","Gummy","Bear"}) do
         for _,c in ipairs(cells) do
             if c.bee.Type==name and not Policy.gifted(c) then normalEvent=c; break end
         end
@@ -2432,7 +2432,7 @@ local function eventAction(s,cells,p,mythicOnly)
     if not normalEvent then
         for _,c in ipairs(cells) do
             local info=Types and Types[c.bee.Type]
-            if info and info.Rarity=="Event" and c.bee.Type~="Cobalt"and (not p.layout50 or p.keep[Policy.key(c)])and not Policy.gifted(c) then normalEvent=c;break end
+            if info and info.Rarity=="Event" and Policy.eventGiftAllowed(c.bee.Type)and (not p.layout50 or p.keep[Policy.key(c)])and not Policy.gifted(c) then normalEvent=c;break end
         end
     end
     local eventCanWork=canPlace or not basicLock and Report and Report.Progression and Report.Progression.DiscoveryPreparation
@@ -2442,7 +2442,7 @@ local function eventAction(s,cells,p,mythicOnly)
     if eventCanWork and normalEvent and (s.Eggs.StarTreat or 0)>0
         and(not progression or progression.allowsHive(s,"StarTreat"))then
         mode("off")
-        if spend(normalEvent,"StarTreat",function(c,_,fresh) return Types[c.bee.Type].Rarity=="Event" and c.bee.Type~="Cobalt"and (not(fresh or{}).layout50 or (c.bee.Type=="Bear"or table.find(Policy.layoutEvents,c.bee.Type))and fresh.keep[Policy.key(c)])and not Policy.gifted(c) end)~=false then
+        if spend(normalEvent,"StarTreat",function(c,_,fresh) return Types[c.bee.Type].Rarity=="Event" and Policy.eventGiftAllowed(c.bee.Type)and (not(fresh or{}).layout50 or fresh.keep[Policy.key(c)])and not Policy.gifted(c) end)~=false then
             return true
         end
     end
@@ -2464,7 +2464,7 @@ local function eventAction(s,cells,p,mythicOnly)
             end
             -- Jelly ownership indicates a previously acquired unique bee; do not rebuy it.
             local owned=(s.Eggs[egg] or 0)>0 or (s.Eggs[egg.."Jelly"] or 0)>0
-            if name~="Cobalt"and not owned and Config.AutoPurchase then
+            if not owned and Config.AutoPurchase then
                 local function canBuy(fresh,currency,cost)
                     return Policy.eventAcquisitionAllowed(name)and (fresh.Eggs[currency] or 0)>=cost and (fresh.Eggs[egg] or 0)==0
                         and (fresh.Eggs[egg.."Jelly"] or 0)==0 and Policy.count(scan(fresh),name)==0
@@ -2656,7 +2656,7 @@ local function discoverySnapshot(s)
     decision.discoveryLease=discoveryLease
     decision.ssaAvailable=supremeStarFundingStopped(s)
     if Config.Layout50 and select(2,scan(s))>=46 and starEggUses(s)>=2 then
-        decision.layoutEvents={Tabby=true,Gummy=true,Vicious=true,Festive=true,Puppy=true,Bear=Policy.count(cells,"Bear")>0}
+        decision.layoutEvents=Policy.eventKeeps
     end
     return MythicDiscovery.plan(s,cells,Types,decision),cells,decision
 end

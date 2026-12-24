@@ -56,6 +56,11 @@ return function(H)
         return ok and yes==true
     end
     local function snapshot(s,state)
+        if type(s.Eggs.CausticWax)=="number"and s.Eggs.CausticWax>=1
+            and state.LastFields.FirstCaustic~="verified"then
+            state.LastFields.FirstCaustic="verified"
+            H.saveHistory(state.LastFields)
+        end
         -- LoadPlanter replaces this owner list; keep the known closure, not a stale table.
         records=getupvalues(native.CheckForNearbyHarvestablePlanters)[1]
         if type(records)~="table"then return nil end
@@ -125,7 +130,7 @@ return function(H)
         if p.kind=="harvest"then
             local v=row(p,f)
             return v and(v.growth>=1 or p.nectarHarvest==true and v.growth>0 and H.policy.nectarHarvestReady(v,types)
-                and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog))
+                and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields))
                 and(H.root().Position-v.position).Magnitude<=12 or false
         end
         local active=actives.Get(display[p.type])

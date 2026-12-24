@@ -72,7 +72,7 @@ return function(M)
         s.Eggs[item]=0;s.Eggs.StarTreat=1
         a=M.plan(s,h,types,d)
         check(a.kind=="feed" and a.item=="StarTreat" and a.amount==1,"Owned Star Treat fallback for "..name)
-        types.Photon={ID="PhotonId",Rarity="Event"};h[#h+1]={x=8,y=1,bee={Type="Photon",Traits={}}}
+        types.Festive={ID="FestiveId",Rarity="Event"};h[#h+1]={x=8,y=1,bee={Type="Festive",Traits={}}}
         check(M.plan(s,h,types,d).kind=="wait","Normal Event blocks Mythic Star Treat")
         s.Eggs[item]=2000
         check(M.plan(s,h,types,d).item==item,"Fruit remains available while Events need gifts")

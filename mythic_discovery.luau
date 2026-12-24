@@ -94,6 +94,7 @@ function M.status(stats,types,report,progression,lease)
     return "Waiting for post-Star preparation"
 end
 function M.eventsGifted(cells,types,allowed)
+    allowed=allowed or{Vicious=true,Bear=true,Festive=true,Tabby=true,Gummy=true,Cobalt=true}
     for _,c in ipairs(cells) do
         local info=c.bee and types[c.bee.Type]
         if info and info.Rarity=="Event" and c.bee.Type~="Cobalt"and (not allowed or allowed[c.bee.Type])and not table.find(c.bee.Traits or {},"Gifted") then return false end

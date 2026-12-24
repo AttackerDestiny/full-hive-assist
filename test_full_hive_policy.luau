@@ -191,8 +191,9 @@ return function(P,T)
         for _,c in ipairs(h) do
             if T[c.bee.Type].Rarity=="Event" or T[c.bee.Type].Rarity=="Mythic" then
                 local midSpicy=c.bee.Type=="Spicy"and slots>=40 and slots<44
-                check((c.bee.Type=="Fuzzy" and not P.gifted(c)) or midSpicy or plan.protected[P.key(c)],"Protected bee released outside explicit Mythic exceptions: "..c.bee.Type)
-                check((c.bee.Type=="Fuzzy" and not P.gifted(c)) or midSpicy or not plan.target or P.key(c)~=P.key(plan.target),"Protected bee targeted outside explicit Mythic exceptions")
+                local excludedEvent=T[c.bee.Type].Rarity=="Event"and not P.eventKeeps[c.bee.Type]
+                check(excludedEvent or(c.bee.Type=="Fuzzy" and not P.gifted(c)) or midSpicy or plan.protected[P.key(c)],"Protected bee released outside explicit Event/Mythic exceptions: "..c.bee.Type)
+                check(excludedEvent or(c.bee.Type=="Fuzzy" and not P.gifted(c)) or midSpicy or not plan.target or P.key(c)~=P.key(plan.target),"Protected bee targeted outside explicit Event/Mythic exceptions")
             end
         end
     end

@@ -349,6 +349,7 @@ local Policy = (function()
 -- Pure selection rules; embedded into the standalone combined script.
 local Policy = {}
 Policy.optionalMythics = {Spicy=true, Vector=true}
+Policy.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Gummy=true,Cobalt=true}
 Policy.giftedDiscovered = {}
 Policy.postEgg = false
 Policy.ignoreNormalMythics = false
@@ -377,7 +378,7 @@ function Policy.permanent(cell, types)
     if not cell.bee then return false end
     if Policy.normalStarMythic(cell,types)then return false end
     local info = assert(types[cell.bee.Type], "Unknown bee type")
-    return info.Rarity == "Event" or (info.Rarity == "Mythic" and not (Policy.postEgg and Policy.optionalMythics[cell.bee.Type]))
+    return info.Rarity == "Event"and Policy.eventKeeps[cell.bee.Type]==true or (info.Rarity == "Mythic" and not (Policy.postEgg and Policy.optionalMythics[cell.bee.Type]))
 end
 function Policy.flexible(cell)
     return cell.bee and (cell.bee.Type == "Bubble" or cell.bee.Type == "Frosty")
@@ -425,6 +426,7 @@ function Policy.stageMissing(cells, types, includeLegendary)
     return missing
 end
 function Policy.starSafe(cell, cells, types, required)
+    if cell.bee and types[cell.bee.Type].Rarity=="Event"then return not Policy.eventKeeps[cell.bee.Type]end
     if Policy.starSSAEquipped and cell.bee and types[cell.bee.Type].Rarity=="Mythic"then return false end
     if Policy.ignoreNormalMythics and Policy.flexible(cell)then
         return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
@@ -448,6 +450,7 @@ function Policy.starSafe(cell, cells, types, required)
     return true
 end
 local function ordinaryPrepSafe(cell, cells, types)
+    if cell.bee and types[cell.bee.Type].Rarity=="Event"then return not Policy.eventKeeps[cell.bee.Type]end
     if Policy.ignoreNormalMythics and Policy.flexible(cell)then
         return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
     end

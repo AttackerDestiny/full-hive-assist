@@ -54,9 +54,10 @@ try {
     $code+='do local result=compile('+(Literal 'tests/test_material_farm.luau')+')()(compile('+(Literal 'material_farm.luau')+')(),runtime);total+=result.passed;print("materialFarm",result.passed)end'+"`n"
     $code+='do local result=compile('+(Literal 'tests/test_event_star_funding.luau')+')()(runtime,P);total+=result.passed;print("eventStarFunding",result.passed)end'+"`n"
     $code+='do local test=compile('+(Literal 'tests/test_event_purchase.luau')+')();local result=test(P,runtime); total+=result.passed;print("tests/test_event_purchase.luau",result.passed) end'+"`n"
+    $code+='do local result=compile('+(Literal 'tests/test_event_allowlist.luau')+')()(P,T,starSource);total+=result.passed;print("eventAllowlist",result.passed)end'+"`n"
     if ($bundle -match 'local MythicDiscovery =') {
         $code+='do local m=compile('+(Literal 'mythic_discovery.luau')+')();local t=compile('+(Literal 'tests/test_mythic_discovery.luau')+')();local r=t(m);total+=r.passed;print("tests/test_mythic_discovery.luau",r.passed)end'+"`n"
-        $code+='do local m=compile('+(Literal 'mythic_discovery.luau')+')();local t=compile('+(Literal 'tests/test_mythic_runtime.luau')+')();local r=t(runtime,m);total+=r.passed;print("tests/test_mythic_runtime.luau",r.passed)end'+"`n"
+        $code+='do local m=compile('+(Literal 'mythic_discovery.luau')+')();local t=compile('+(Literal 'tests/test_mythic_runtime.luau')+')();local r=t(runtime,m,P);total+=r.passed;print("tests/test_mythic_runtime.luau",r.passed)end'+"`n"
     }
     $code+='do local t=compile('+(Literal 'tests/test_roll_atlas_lease.luau')+')();local r=t('+(Literal 'background_runtime.luau')+',runtime);total+=r.passed;print("tests/test_roll_atlas_lease.luau",r.passed)end'+"`n"
     $code+='do local m=compile('+(Literal 'feather_restart.luau')+')();local t=compile('+(Literal 'tests/test_feather_restart.luau')+')();local r=t(m,'+(Literal 'start.luau')+');total+=r.passed;print("tests/test_feather_restart.luau",r.passed)end'+"`n"

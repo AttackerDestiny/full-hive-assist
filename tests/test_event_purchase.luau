@@ -62,13 +62,16 @@ return function(P,runtime)
     for _,c in ipairs(events)do if c.bee.Type=="Tabby"then c.bee.Traits={"Gifted"}end end
     local giftedPhoton=false
     local allEvents=make(P,function()error("Owned Star Treat should be used before purchases")end,function()return events end,nil,nil,nil,nil,nil,
-        {Photon={Rarity="Event"},Cobalt={Rarity="Event"}},function(c,item,validate)assert(c.bee.Type=="Photon" and item=="StarTreat");assert(not validate({bee={Type="Cobalt",Traits={}}}),"Final gift guard rejects Cobalt");giftedPhoton=true;return {}end)
-    assert(allEvents({Eggs={StarTreat=1}},events,readyPlan) and giftedPhoton,"Event priority includes Photon outside the historical six-bee list")
+        {Photon={Rarity="Event"},Cobalt={Rarity="Event"}},function()giftedPhoton=true;return {}end)
+    assert(not allEvents({Eggs={StarTreat=1}},events,readyPlan)and not giftedPhoton,"Unlisted Photon never receives Event gifting")
     local remaining={}
     for i,name in ipairs({"Tabby","Gummy","Festive","Vicious","Puppy"})do remaining[i]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end
-    local noCobalt=make(P,function()error("Cobalt must not be purchased or funded")end,function()return remaining end,nil,nil,nil,nil,nil,
+    local cobaltBuys=0
+    local noCobalt=make(P,function(item,amount,shop,_,validate)
+        assert(item=="CobaltBee"and amount==1 and shop=="TicketShop");cobaltBuys+=1;return true
+    end,function()return remaining end,nil,nil,nil,nil,nil,
         {Cobalt={Rarity="Event"}},function()error("Cobalt must not receive Star Treats")end)
-    assert(not noCobalt({Eggs={Ticket=1000,StarTreat=1}},remaining,readyPlan),"No Cobalt purchase after other five Events owned")
+    assert(noCobalt({Eggs={Ticket=1000,StarTreat=1}},remaining,readyPlan)and cobaltBuys==1,"Missing Cobalt is automatically purchased")
     remaining[#remaining+1]={x=6,y=1,bee={Type="Cobalt",Traits={}}}
     assert(not noCobalt({Eggs={Ticket=1000,StarTreat=1}},remaining,readyPlan),"Fallback cannot gift normal Cobalt")
     assert(not noCobalt({Honey=1e15,Eggs={Ticket=1000}},remaining,readyPlan),"No Star Treat or ticket funding solely for Cobalt")
@@ -97,7 +100,7 @@ return function(P,runtime)
     do
         local held={x=2,y=8,Reason="ssa-mythic-acquire"}
         local gummy={x=3,y=8,bee={Type="Gummy",Traits={}}}
-        local cells={gummy};for i,name in ipairs({"Tabby","Vicious","Festive","Puppy"})do cells[#cells+1]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end;local p={layout50=true,candidates={},keep={[P.key(gummy)]=true},protected={[P.key(gummy)]=true}}
+        local cells={gummy};for i,name in ipairs({"Tabby","Vicious","Festive","Cobalt"})do cells[#cells+1]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end;local p={layout50=true,candidates={},keep={[P.key(gummy)]=true},protected={[P.key(gummy)]=true}}
         local stats={Eggs={Ticket=1000}};local n=0;local env={}
         local worker=make(P,function(item,amount,shop,_,validate)
             assert(item=="StarTreat"and amount==1 and validate(stats));n+=1;return true
@@ -110,7 +113,7 @@ return function(P,runtime)
     end
     do
         local retained={}
-        for i,name in ipairs({"Tabby","Festive","Vicious"})do retained[i]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end
+        for i,name in ipairs({"Tabby","Festive","Vicious","Cobalt"})do retained[i]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end
         local blocked=make(P,function()error("Disabled Puppy/Gummy acquisition must not buy anything")end,function()return retained end,nil,
             {hatchEvent=function()error("Disabled Puppy/Gummy eggs must not hatch")end},nil,nil,nil,{})
         assert(not blocked({Eggs={Ticket=10000000,Gumdrops=10000000,Stinger=10000000,GummyBee=1,PuppyBee=1}},retained,readyPlan),

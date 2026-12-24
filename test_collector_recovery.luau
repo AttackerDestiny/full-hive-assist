@@ -378,7 +378,7 @@ return function(P,T,runtime)
         add("Baby",3,true);add("Baby",1);add("Music",1,true);add("Music",3)
         add("Shy",1,true);add("Frosty",4,true);add("Bubble",5,true)
         add("Tadpole",2);add("Buoyant",1,true);add("Buoyant",2)
-        for _,name in ipairs({"Cobalt","Vicious","Puppy","Festive","Gummy","Photon","Tabby","Bear","Precise","Spicy","Fuzzy"})do add(name,1)end
+        for _,name in ipairs({"Cobalt","Vicious","Tadpole","Festive","Gummy","Buoyant","Tabby","Bear","Precise","Spicy","Fuzzy"})do add(name,1)end
         for _,name in ipairs({"Looker","Commander","Lion","Diamond","Demon","Ninja","Basic","Cool","Bucko","Bumble"})do add(name,1,true)end
         check(#bees==46 and #P.starJellyMissing(bees)==0,"Live-like fixture has46 bees and no missing gifted failsafes")
         local baseCtx={slots=46,starUsed=2,jelly=2520,honey=30000000000,legendaryRoute="six",collectorFallback=true}

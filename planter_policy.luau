@@ -63,8 +63,16 @@ function P.targets(owned)
     end
     return {Comforting=23,Motivating=23},"Comforting + Motivating"
 end
-function P.materialGoal(owned,inventory,catalog)
+function P.materialGoal(owned,inventory,catalog,history)
     local nextId=P.nextPurchase(owned)
+    -- The guide's first Plastic/Rose reward is preparation, not purchase eligibility.
+    -- Once actual wax has been observed, do not chase the cooldown reward again.
+    if owned["Plastic Planter"] and not owned["Red Clay Planter"] then
+        if (inventory.CausticWax or 0)<1 and not(history and history.FirstCaustic=="verified")then
+            return {planter="Plastic",field="Rose Field",item="CausticWax",missing=1},nextId
+        end
+        return nil,nextId
+    end
     local gear=nextId and catalog.gear[nextId]
     if not gear then return nil,nextId end
     local items=gear.items or{}
@@ -85,7 +93,7 @@ end
 function P.plan(f)
     local targets,profile=P.targets(f.owned)
     local base={kind="wait",reason="Planters growing to 100%",targets=targets,profile=profile}
-    local goal,nextId=P.materialGoal(f.owned,f.inventory,f.catalog)
+    local goal,nextId=P.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields)
     base.purchase=nextId;base.material=goal
     local used,occupied,nectars={},{},{}
     local complete=P.baseFour(f.owned)
@@ -120,6 +128,7 @@ function P.plan(f)
                 for name,info in pairs(f.types)do
                     local baseFour=P.baseFour(f.owned)
                     if info.Reusable==true and f.available[name]and not used[name]
+                        and(not goal or name~=goal.planter)
                         and(not baseFour or name~="Plastic"and name~="Candy")then
                         local bonus=(info.NectarMultipliers or{})[nectar]or 1
                         local growth=((info.GrowthMultipliers or{}).Zones or{})[field]or 1
