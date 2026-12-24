@@ -41,5 +41,11 @@ return function(S)
     check(S.new(host(12)).load().HideTokens==true,"Hide Tokens enabled preference survives restart")
     pref.save({HideTokens=false},true)
     check(S.new(host(12)).load().HideTokens==false,"Hide Tokens disabled preference survives restart")
+    local ages={["Red Clay:Pepper Patch:1:2:3"]={Age=7199,Growth=0.4,Actor=1,Job="old"}}
+    check(pref.savePlanterAges(ages),"Planter ages save separately from receipts/preferences")
+    check(S.new(host(12)).loadPlanterAges()["Red Clay:Pepper Patch:1:2:3"].Age==7199,"New execution reloads planter checkpoint")
+    check(next(S.new(host(13)).loadPlanterAges())==nil,"Planter age checkpoint cannot cross accounts")
+    local bad=host(12);bad.write=function()error("disk failure")end
+    check(not S.new(bad).savePlanterAges(ages),"Age save failure is not claimed as durable persistence")
     return {passed=passed}
 end

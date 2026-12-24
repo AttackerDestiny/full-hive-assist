@@ -76,6 +76,7 @@ function P.plan(f)
     base.purchase=nextId;base.material=goal
     local used,occupied,nectars={},{},{}
     local complete=P.baseFour(f.owned)
+    if complete and not goal then base.reason="Planters growing; nectar harvest at 2 hours or full growth"end
     for _,v in ipairs(f.active)do
         used[v.type]=true;occupied[v.field]=true
         local n=P.nectar(v.field);if n then nectars[n]=(nectars[n]or 0)+1 end

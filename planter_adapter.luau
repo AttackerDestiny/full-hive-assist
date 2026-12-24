@@ -9,6 +9,13 @@ return function(H)
     local records=getupvalues(native.CheckForNearbyHarvestablePlanters)[1]
     assert(type(records)=="table","Native planter record table unavailable")
     local items,display={},{ }
+    local observeAges=H.ages({state=H.env.FullHivePlanterState,job=game.JobId,clock=H.clock,
+        load=H.loadAges,save=function(entries)
+            if H.saveAges then
+                local ok=H.saveAges(entries)
+                H.report.PlanterAgePersistence=ok and"saved"or"unavailable; active-session ages only"
+            end
+        end})
     for _,id in ipairs(H.policy.order)do items[H.policy.names[id]]=H.policy.items[id]end
     for name,info in pairs(types)do display[name]=info.DisplayName end
     local atlasRow
@@ -60,14 +67,13 @@ return function(H)
                 if v.Owner~=H.player or not v.ActorID or not types[v.Type]or not v.BulbPart or not v.BulbPart.Parent then return nil end
                 local field=fieldAt(v.Pos)
                 field=field or "Unknown field"
-                local placed=state.PlantedAt and state.PlantedAt[v.ActorID]
                 rows[#rows+1]={actor=v.ActorID,type=v.Type,field=field,growth=v.GrowthPercent,
-                    age=placed and placed.Job==game.JobId and H.clock()-placed.At or nil,
                     degradation=v.FieldDeg,part=v.BulbPart,position=v.Pos}
                 degradation[field]=v.FieldDeg
             end
         end
         table.sort(rows,function(a,b)return tostring(a.actor)<tostring(b.actor)end)
+        observeAges(rows,state.PlantedAt)
         for name,info in pairs(types)do
             local item=items[name]
             if not item and info.Reusable==true then

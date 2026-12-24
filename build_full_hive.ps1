@@ -38,6 +38,7 @@ try {
     $planterPolicy = Get-Content -LiteralPath planter_policy.luau -Raw
     $planterRuntime = Get-Content -LiteralPath planter_runtime.luau -Raw
     $planterAdapter = Get-Content -LiteralPath planter_adapter.luau -Raw
+    $planterAge = Get-Content -LiteralPath planter_age.luau -Raw
     $tokenVisibilitySource = Get-Content -LiteralPath feather_token_visibility.luau -Raw
     $diamondPickupSource = Get-Content -LiteralPath diamond_pickup.luau -Raw
     $gatedPickupSource = Get-Content -LiteralPath gated_treasure_pickup.luau -Raw
@@ -92,7 +93,7 @@ try {
     $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources
     $progressionSources="local MaterialFarm = (function()`n$materialFarm`nend)()`n"+$progressionSources
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
-    $progressionSources="local PlanterPolicy = (function()`n$planterPolicy`nend)()`nlocal createPlanterRuntime = (function()`n$planterRuntime`nend)()`nlocal createPlanterAdapter = (function()`n$planterAdapter`nend)()`n"+$progressionSources
+    $progressionSources="local PlanterPolicy = (function()`n$planterPolicy`nend)()`nlocal createPlanterRuntime = (function()`n$planterRuntime`nend)()`nlocal createPlanterAges = (function()`n$planterAge`nend)()`nlocal createPlanterAdapter = (function()`n$planterAdapter`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
     $progressionSources="local DiamondPickup = (function()`n$diamondPickupSource`nend)()`n"+$progressionSources
     $progressionSources="local GatedTreasurePickup = (function()`n$gatedPickupSource`nend)()`n"+$progressionSources

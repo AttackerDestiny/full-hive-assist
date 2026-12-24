@@ -1,4 +1,4 @@
-return function(source,P)
+return function(source,P,ages)
     local passed=0
     local function check(v,m)assert(v,m);passed+=1 end
     local owner={};local records={}
@@ -8,7 +8,7 @@ return function(source,P)
     local rs={LocalPlanters={Module=native},PlanterTypes={Module={GetTypes=function()return {Plastic={DisplayName="Plastic Planter",Reusable=true}}end}},PlayerActives={Module={Get=function()return {Cost={Category="Eggs",Amount=1,Type="PlasticPlanter"}}end}}}
     local fakeDebug={getupvalues=function()return {records}end}
     local factory=assert(loadstring("return function(game,workspace,debug)\n"..source.."\nend"))()({ReplicatedStorage=rs,JobId="job"},{FlowerZones=zones},fakeDebug)
-    local h=factory({load=function(obj)return obj.Module end,policy=P,player=owner,env={},report={},
+    local h=factory({load=function(obj)return obj.Module end,policy=P,player=owner,env={FullHivePlanterState={}},report={},ages=ages,
         runtime=function(args)return args end,buildFacts=function()return {ownedGear={}},{gear={}}end,
         nectarSeconds=function()return 0 end,clock=function()return 100 end})
     local function actor(id)return {IsMine=true,Active=true,Owner=owner,ActorID=id,Type="Plastic",Pos={X=0,Y=0,Z=0},BulbPart={Parent=true},GrowthPercent=0.1}end

@@ -15,6 +15,20 @@ function S.new(H)
     local path="Feather-settings-"..tostring(H.userId)..".json"
     local store={path=path}
     local planterPath="Feather-planters-"..tostring(H.userId)..".json"
+    local planterAgePath="Feather-planter-ages-"..tostring(H.userId)..".json"
+    function store.loadPlanterAges()
+        if type(H.read)~="function"then return {}end
+        local ok,data=pcall(function()return H.decode(H.read(planterAgePath))end)
+        if not ok or type(data)~="table"or data.Schema~=1 or data.Owner~=H.userId or type(data.Entries)~="table"then return {}end
+        -- Individual checkpoint values are validated against fresh native actors.
+        return data.Entries
+    end
+    function store.savePlanterAges(entries)
+        if type(H.write)~="function"then store.planterAgeError="Executor planter age persistence unavailable";return false end
+        local ok,why=pcall(function()H.write(planterAgePath,H.encode({Schema=1,Owner=H.userId,Entries=entries}))end)
+        store.planterAgeError=not ok and tostring(why)or nil
+        return ok
+    end
     function store.loadPlanterHistory()
         if type(H.read)~="function"then return {}end
         local ok,data=pcall(function()return H.decode(H.read(planterPath))end)
