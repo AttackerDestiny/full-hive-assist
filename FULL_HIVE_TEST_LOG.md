@@ -2515,3 +2515,28 @@ Cold Atlasad69 actually claimed hives for Altear1/5 from unclaimed starts. The l
 Outstanding blockers: Altear1 and Test03 stopped280 after installer cleanup with pending exact native settings audits; do not clear without actual server settings matching the original four-flag baseline. Yzzz450 stopped280 with a retained Blue Clay planter-plant receipt (actors130/131, Strawberry Field); no replay. Phone13/16 status attempts timed out; phone14 screenshot independently showed ten Service windows. QuackTest02 excluded throughout.
 
 Still unconfirmed: natural Gummy portal entry/one-Gumdrop result, natural in-range booster activation, complete remaining Altear stats/cleanup recovery, performance cause. Intentional test rejoins are human-authorized, but production contains no auto-rejoin. Do not label the whole requested test plan complete.
+
+
+## v1.8.283 — persisted planter ages, actual Yzzz same-server rejoin
+
+Human requested fixing age loss after rejoin and supplied the completed local Revolution Macro nectar video. Visual inspection of its automatic/full-grown harvest settings and manual duration tracks informed the review; narration was not used. Reward-token collection remains the existing post-confirmation planter loot job. Material preparation still waits100%.
+
+Implementation: separate account-scoped passive age checkpoints, native type/field/position/nondecreasing-growth matching, native LoadTime session identity, conservative active observed time, no offline gap added, changed actors inside the same load session reset. Unknown identities fail closed. One checkpoint per observed minute or actor/session change. No automatic rejoin or retry/backup layer in application code.
+
+The first live282 same-server test correctly exposed that JobId alone cannot identify a client load: owned native actor IDs changed25/26/27 ->29/30/31 while the JobId stayed304b0db7-dade-4d6a-be87-f55eee2de0fa. This was fixed before the final283 verification. The saved original test minimum was reconciled once against matching live native type/position/field and monotonic growth, preserving the actual earlier minimum; no future/offline duration was invented, no planter item action replayed and no spend receipt cleared. The isolated test file records that reconciliation; production has no test-baseline fallback.
+
+Final actual same-server rejoin on Yzzz450 / User3552886716 / Arceus X: native LoadTime1798093427 ->1798093738. Actor29 Blue Clay ->32,30 Red Clay ->33,31 Tacky ->34. All three checkpoint minima retained:
+
+| Planter | Saved minimum before rejoin | First sampled restored age |
+|---|---:|---:|
+| Blue Clay, Strawberry |1069.0695s|1092.7272s|
+| Red Clay, Pepper |71.8429s|95.5005s|
+| Tacky, Dandelion |71.8429s|95.5005s|
+
+Each continued accumulating afterward. File persistence saved; runningtrue, no error/pending/uncertainty at continuity proof. Later safe same-session maintenance also retained the ages (Blue1155.1363s, Red/Tacky157.9096s; runtime3830). This verifies actual rejoin continuity, not a natural two-hour harvest or guaranteed capped five-nectar uptime. Previously untracked older planters keep only a newly observed minimum; unknown past hours are not fabricated.
+
+**11,464 offline checks pass**, including same-job/new-load ID changes, exact2h boundary, offline exclusion, actor replacement/growth reset, corrupt/ambiguous coordinates, account scoping and material-harvest gating. Native load identity is passed through the real adapter and confirmed by tests.
+
+Final core4fa3549 (v1.8.283), public loaderbb716d5 (1.3.27). Runtime/report/UI283 and running state individually verified on all current connected accounts: QuackService1/2/3/4/5/6/7/08/9/11 and Yzzz450. See artifacts/verification_283.jsonl and the focused Service9 follow-up (its initial batch probe timed out). Cloudphone14 screenshot independently showed the ten running Service windows. Prior Altear1/5/Test03 sessions disconnected before this final deployment and were not presumed updated. QuackTest02 excluded throughout. Item/task/lease safeguards remained in place; production source has no auto-rejoin.
+
+Evidence: artifacts/planter_age_yzzz_rejoin_283.json, artifacts/verification_283.jsonl, artifacts/verification_283_service9.json.

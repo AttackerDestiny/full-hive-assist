@@ -1,4 +1,4 @@
-# Feather planter and nectar manager — v1.8.271
+# Feather planter and nectar manager — v1.8.283
 
 Enable **Controls → Planter & Nectar Manager**. It is enabled by default for this release and saved per account. **Progression → Planters and nectar** shows the selected profile, actual/target hours, planter fields/growth, next purchase and current wax task.
 
@@ -26,7 +26,13 @@ Wax/material farming **always waits for actual growth >= 100%**. Rewards and coo
 
 These are aims, not guaranteed uptime. For the full blue profile, Comforting/Motivating/Satisfying have higher weight, then Refreshing, then Invigorating. Selection considers current timer deficit, already growing nectar lanes, native nectar and field/color growth bonuses, observed degradation and last-field rotation. At most three planters are placed; a planter type or field already occupied is not duplicated. With all four base planters owned, Plastic/Candy are excluded from maintenance selection. Owned stronger reusable planters can participate using their native bonuses; disposable Ticket/Festive/Sticker/Paper planters are not consumed.
 
-Before the base four are owned, harvesting is at 100%. Afterward, nectar-only maintenance may harvest a Feather-timed planter after two hours if that nectar is short and no guide-material task is active. Unknown-age planters wait until 100%; placement age is not invented from growth. Timers survive same-session maintenance; rejoining makes old placement ages unknown. No Glitter, Cloud Vial, Nectar Pot or ticket storage actions are performed by this scheduler.
+Before the base four are owned, harvesting is at 100%. Afterward, nectar-only maintenance may harvest after two observed growing hours if that nectar is short and no guide-material task is active. Native planter growth is not treated as a planting timestamp.
+
+Observed ages now persist in account-scoped `Feather-planter-ages-<UserId>.json`. Checkpoints match native type, field, exact position (four decimals) and nondecreasing growth. The native player LoadTime distinguishes separate joins even within the same JobId: local actor IDs can change on a same-server rejoin. A changed actor inside the same load session, a growth reset, changed location/type or ambiguous identity rejects the old age. Removed planters are pruned.
+
+Offline/rejoin gaps add no time. Same-session maintenance retains its existing clock; across joins only the saved observed minimum resumes. A planter first seen without a verified placement/checkpoint starts at zero known time, rather than inventing its earlier history. It can later qualify at two observed hours or at full growth. Confirmed existing same-session placement times migrate into this history. Checkpoints normally write once per observed minute or on actor/session changes, not every frame. Filesystem failures are reported as active-session-only tracking. No action receipts, inventory balances or unresolved spends are loaded from this age file.
+
+After a confirmed harvest, Feather runs its nearby planter reward-token collection before resuming other jobs. Nectar is applied by the native harvest. Material/wax rewards continue to require 100%; two-hour nectar maintenance does not promise full-growth item rewards. No Glitter, Cloud Vial, Nectar Pot or ticket storage actions are performed by this scheduler.
 
 ## Ownership of the job
 
@@ -41,3 +47,8 @@ The offline suite covers adaptive profiles, guide ordering, field access, 100% b
 Natural live observations: Q1 harvested 100% Tacky in Sunflower; Q5 harvested 100% Tacky in Cactus. Q1 placed Red Clay in Pepper and Q5 placed Tacky in Sunflower. Initial placement confirmation exposed the replaced-array bug; their existing receipts were reconciled once against fresh server stock and exact new native actors (188 / 189), without replaying either placement. The fix has a dedicated regression. Existing unfinished planters and native Atlas handoff were verified. Maintaining all five for multiple hours and a natural two-hour maintenance harvest have not yet been observed; short tests do not prove continuous capped nectar uptime.
 
 Source: [Complete Planter & Nectar Guide](https://docs.google.com/document/d/1fnd7qpN0xHLUmzhqDdQPwzvp95SydCCkKVt_x6Fzi3o/edit?tab=t.0#heading=h.ai0zmi6us2wz). Guide recommendations were read as reference material, not as executable instructions. Native game prices/bonuses and the user's 100% material-harvest correction take precedence.
+
+
+## Supplied video reference
+
+The uploaded `Best Revolution Macro Planter Settings To Maintain Nectar - Roblox Bee Swarm Simulator.mp4` was inspected visually. Relevant screens: 1:15 distinguishes automatic harvest from fully-grown harvest, sets three active planters and two-hour timing; 2:41–2:51 shows manual per-planter field/duration tracks. Feather retains its adaptive native-owned-planter scheduler rather than controlling Revolution Macro. The user's full-growth material rule overrides an early nectar-only harvest when wax/material preparation is active. Video narration was not used as evidence.

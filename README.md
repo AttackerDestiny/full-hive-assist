@@ -286,3 +286,8 @@ QuackService4 was traveling to Blender for Glitter with the native 15 Bee Gate r
 ## v1.8.271 — Feather planter and nectar management
 
 Feather now owns guide-order planter purchases, fully-grown wax farming and adaptive nectar maintenance. Use **Controls → Planter & Nectar Manager**; current targets and active planters appear in Progression. Atlas Auto Planters yields while Feather owns the job. Existing purchase gates, reserves, movement checks and receipts remain authoritative. See [the planter manager documentation](PLANTER_NECTAR.md) for exact targets, harvest timing and live-test limits.
+
+
+### v1.8.283 planter age continuity
+
+Nectar-maintenance ages are now checkpointed per account and restored against native planter identity/growth after rejoining, including same-server rejoins where actor IDs change. Offline time is excluded. Newly inherited planters with no previous checkpoint accumulate a conservative observed age; unknown past hours are not fabricated. Material farming still requires 100% growth, and confirmed harvests retain reward-token collection. See [PLANTER_NECTAR.md](PLANTER_NECTAR.md).
