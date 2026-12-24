@@ -108,5 +108,15 @@ return function(P,runtime)
         stats.Eggs.Ticket=1000;env.FullHiveUncertain={};assert(not worker(stats,cells,p)and n==1,"Unresolved receipt blocks parallel Event funding")
         assert(held.x==2 and held.y==8 and held.Reason=="ssa-mythic-acquire","Parallel Event work preserves exact task")
     end
-    return {passed=28}
+    do
+        local retained={}
+        for i,name in ipairs({"Tabby","Festive","Vicious"})do retained[i]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end
+        local blocked=make(P,function()error("Disabled Puppy/Gummy acquisition must not buy anything")end,function()return retained end,nil,
+            {hatchEvent=function()error("Disabled Puppy/Gummy eggs must not hatch")end},nil,nil,nil,{})
+        assert(not blocked({Eggs={Ticket=10000000,Gumdrops=10000000,Stinger=10000000,GummyBee=1,PuppyBee=1}},retained,readyPlan),
+            "Disabled Events neither buy/claim nor hatch owned eggs even with sufficient resources")
+        assert(not P.eventAcquisitionAllowed("Gummy")and not P.eventAcquisitionAllowed("Puppy"),"Both requested acquisition exclusions apply")
+        assert(P.eventAcquisitionAllowed("Tabby")and P.eventAcquisitionAllowed("Festive")and P.eventAcquisitionAllowed("Vicious"),"Other automatic Event acquisitions remain enabled")
+    end
+    return {passed=31}
 end

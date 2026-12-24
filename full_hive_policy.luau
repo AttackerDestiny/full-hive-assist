@@ -476,6 +476,8 @@ end
 -- Explicit post-Star layout; callers preparing Star coverage retain the legacy plan.
 P.layoutSingles={"Basic","Bumble","Cool","Looker","Commander","Bucko","Bubble","Diamond"}
 P.layoutEvents={"Tabby","Gummy","Vicious","Festive","Puppy"}
+function P.eventAcquisitionAllowed(name)return name~="Puppy"and name~="Gummy"end
+function P.eventRequired(cells,name)return P.eventAcquisitionAllowed(name)or P.count(cells,name)>0 end
 function P.layoutShyReduced(capacity)
     return type(capacity)=="number"and capacity%1==0 and capacity>=45 and capacity<=50
 end
@@ -529,8 +531,10 @@ function P.planLayout50(cells,types,ctx)
     local bear=P.count(cells,"Bear")>0
     local babyGoal=P.babyLoveGoal(cells)
     local releasedBabies=4-babyGoal
-    local base=47+(bear and 1 or 0)
-    local diamondGoal=1+math.min(bear and 2 or 3,math.max(0,ctx.slots-base))+releasedBabies
+    local optionalMissing=0
+    for _,name in ipairs(P.layoutEvents)do if not P.eventRequired(cells,name)then optionalMissing+=1 end end
+    local base=47+(bear and 1 or 0)-optionalMissing
+    local diamondGoal=1+math.min((bear and 2 or 3)+optionalMissing,math.max(0,ctx.slots-base))+releasedBabies
     local task=ctx.activeRollTask
     local function reserve(name,amount,giftedOnly)
         local ranked={}
@@ -564,7 +568,7 @@ function P.planLayout50(cells,types,ctx)
             needs[#needs+1]={name=name,amount=1,gifted=true}
         end
     end
-    for _,name in ipairs(P.layoutEvents)do goal(name,1,false)end
+    for _,name in ipairs(P.layoutEvents)do if P.eventRequired(cells,name)then goal(name,1,false)end end
     if bear then goal("Bear",1,false)end
     if not huntBlue then
         reserve("Lion",1,true);reserve("Demon",1,true)
@@ -597,7 +601,7 @@ function P.planLayout50(cells,types,ctx)
     end
     -- Event gifting remains the existing Star Treat workflow, without extra cells.
     if huntBlue and stage=="final"then for _,name in ipairs(P.layoutEvents)do
-        if P.count(cells,name,true)==0 then needs[#needs+1]={name=name,amount=1,gifted=true}end
+        if P.eventRequired(cells,name)and P.count(cells,name,true)==0 then needs[#needs+1]={name=name,amount=1,gifted=true}end
     end end
     local frosties={}
     for _,c in ipairs(cells)do
@@ -646,7 +650,7 @@ function P.planLayout50(cells,types,ctx)
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
         capacityStatus=capacity,fallbackCandidates=fallback,collectorFallback=recovery,recoveryGifted=mode=="gifted",
         complete=huntBlue and stage=="final"and ctx.slots==50 and #cells==50 and #needs==0 and #candidates==0,
-        layout={Bear=bear,FixedSlots=22+(bear and 1 or 0)-releasedBabies,Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
+        layout={Bear=bear,FixedSlots=22+(bear and 1 or 0)-releasedBabies-optionalMissing,Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
 end
 function P.plan(cells, types, ctx)
     local stage = P.stage(ctx)
@@ -824,7 +828,7 @@ function P.plan(cells, types, ctx)
                 need("Music", 1, true)
                 if babyGoal > 0 then need("Baby", 1, true) end
             end
-            for _,name in ipairs({"Tabby", "Gummy", "Vicious", "Puppy", "Festive"}) do need(name, 1, true) end
+            for _,name in ipairs({"Tabby", "Gummy", "Vicious", "Puppy", "Festive"}) do if P.eventRequired(cells,name)then need(name, 1, true)end end
         end
         local tadGoal = stage == "final" and 10 or 10
         local buoyGoal = stage == "final" and 17 or 15

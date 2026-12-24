@@ -18,6 +18,25 @@ return function(P,T,runtime,G,M,Q,background)
     local function coordinate(cells,name)
         for _,c in ipairs(cells)do if c.bee.Type==name then return c end end
     end
+    for _,bear in ipairs({false,true})do
+        local c=fixture(bear)
+        for i=#c,1,-1 do if c[i].bee.Type=="Gummy"or c[i].bee.Type=="Puppy"then table.remove(c,i)end end
+        add(c,"Diamond",2,true)
+        for i,v in ipairs(c)do v.x=(i-1)%5+1;v.y=math.floor((i-1)/5)+1 end
+        local p=P.planLayout50(c,T,ctx(50))
+        check(p.complete and not p.target,"Missing acquisition-disabled Events do not stall complete 50-slot layout")
+        check(p.layout.Diamond==(bear and 5 or 6),"Unneeded Event cells use the existing extra-Diamond filler rule")
+        local missing=false;for _,v in ipairs(p.needs)do if v.name=="Gummy"or v.name=="Puppy"then missing=true end end
+        check(not missing,"Absent Puppy/Gummy do not create mandatory goals")
+        check(not p.capacityStatus.Conflict,"Disabled acquisitions reserve no phantom hive cells")
+    end
+    do
+        local c=fixture(false);local p=P.planLayout50(c,T,ctx(50))
+        for _,name in ipairs({"Gummy","Puppy"})do
+            local held=coordinate(c,name)
+            check(p.keep[P.key(held)]and p.protected[P.key(held)],"Already-owned disabled-acquisition Event stays protected")
+        end
+    end
     do
         local c=fixture(false);while #c>45 do table.remove(c)end
         for i,name in ipairs({'Vector','Vector','Vector','Spicy','Cobalt','Crimson','Carpenter'})do c[#c-i+1].bee={Type=name,Traits=i==7 and {'Gifted'}or{}}end

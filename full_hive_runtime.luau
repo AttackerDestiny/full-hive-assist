@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.284"
+local SCRIPT_VERSION = "1.8.285"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2448,6 +2448,7 @@ local function eventAction(s,cells,p,mythicOnly)
     end
     local order={"Tabby","Gummy","Festive","Cobalt","Vicious","Puppy"}
     for _,name in ipairs(order) do
+        if not Policy.eventAcquisitionAllowed(name)then continue end
         local egg=name.."Bee"
         if Policy.count(cells,name)==0 then
             if (s.Eggs[egg] or 0)>0 then
@@ -2465,7 +2466,7 @@ local function eventAction(s,cells,p,mythicOnly)
             local owned=(s.Eggs[egg] or 0)>0 or (s.Eggs[egg.."Jelly"] or 0)>0
             if name~="Cobalt"and not owned and Config.AutoPurchase then
                 local function canBuy(fresh,currency,cost)
-                    return (fresh.Eggs[currency] or 0)>=cost and (fresh.Eggs[egg] or 0)==0
+                    return Policy.eventAcquisitionAllowed(name)and (fresh.Eggs[currency] or 0)>=cost and (fresh.Eggs[egg] or 0)==0
                         and (fresh.Eggs[egg.."Jelly"] or 0)==0 and Policy.count(scan(fresh),name)==0
                         and (not progression or progression.allowsEventPurchase(fresh,currency,cost))
                 end
