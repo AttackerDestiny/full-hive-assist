@@ -2484,3 +2484,34 @@ Implemented every threshold/quest/level rule in ATLAS_CONDITIONS.md. All setting
 Live thresholds confirmed on all Service accounts and Altear5/Test03 (20–25 applicable controls, Errors={}); Q1 original stats read remained pending on277, so a scoped passive bridge applied25 controls without restarting/canceling/clearing its original request. Native action companion installed on all current clients including Altear1/5/Test03, with actual Stateinstalled/ClaimOriginal proof, no item action during installation, and native Stop restored. Honey Bee/Science claim cooldown records naturally appeared on Service7/5/4/1; Service7 resumed Pine Tree and its actual native arrival was verified. This proves resumed farming and installed retry handling, not a completed Honey Bee quest or all-route completeness.
 Sources: cold Atlas claim requires actual Honeycomb.Value and native Hives ButtonEffect at its exact platform; localized English button equality removed. Toy guard rechecks position inside delayed dispatch. Gummy handler uses standing model + translated alert + one copied Gumdrop baseline/delta/arrival receipt; no uncertainty replay. Natural new hive claim/Gummy entry/delayed toy skip not observed; no rejoin authorized/performed. Native action maintenance pending-read compatibility only changes verified function guards, never pending item work or inventory.
 Final observed accounts: Service1/2/3/4/5 job85ff19f2;6/7/08/9/11 job02715143. Services mostly279 (newStarted1798049984..88;08later1798050038), later Service9 endpoint reported278 with the same current native guards/settings; connection IDs churned. Altear1/5/Test03 job11b2146a: Q1 runtime277Started1798049674+279passivebridge, Q5 runtime278Started1798049877, Test03runtime278Started1798049872. All three pending original RetrievePlayerStats, running/waiting safely. Full279 restart blocked there; do not clear receipts to force it. Earlier duplicate Quacks/Yzzz sessions disappeared; all connected sessions were rediscovered. QuackTest02 excluded. Cloudphone14 showed all10 Service windows with active Feather statuses; phone13 API unreachable. Full11306 offline checks and core/native/source/bridge compile passed. Loader1.3.23 pins cored7c4b5f and cold Atlasf5e4e1c, live walker615593e.
+
+
+## v1.8.281 live maintenance follow-up / loader1.3.25
+
+Core4edbeb1 removes the accidental rolling-settings lease from native-guard installation. Loader94b511e pins that exact core, preserving cold Atlasad69f7a. No RPC wrapper substitution was made: focused native decompilation proved ClientStatCache.Update ultimately uses the same RetrievePlayerStats RemoteFunction. No retry/fallback was added.
+
+Offline **11,417 PASS**, including six actual initializer pause/cleanup checks. Root NPC route admission remains in place; the earlier30-second cooldown is removed. Unpublished hive precision experiments were moved out of the repository; they were never shipped as a fix.
+
+All rows below were verified as Arceus X, running, runtime/report/UI1.8.281, no control-confirmation errors, no item uncertainty. A readonly request may be in flight. Evidence: artifacts/verification_281.jsonl.
+
+| Account | Job prefix | newStartedAt | Completed stats reads |
+|---|---|---:|---:|
+| QuackService1 | e6c21a2b |1798090703|51|
+| QuackService2 | e6c21a2b |1798090348|222|
+| QuackService3 | e6c21a2b |1798090348|201|
+| QuackService4 | e6c21a2b |1798090348|213|
+| QuackService5 | e6c21a2b |1798090519|134|
+| QuackService6 |7aec060d|1798090349|212|
+| QuackService7 |7aec060d|1798090520|118|
+| QuackService08 |7aec060d|1798090348|117|
+| QuackService9 |7aec060d|1798090702|50|
+| QuackService11 |7aec060d|1798090520|123|
+| QuackAltear5 |11b2146a|1798090742|0; first read pending|
+
+Service2 exact hooked Wealth Clock callback at436.904 studs: skipped0->1, rejected-before-native-dispatch. Intentional late-call test only; no natural booster reward claimed. Frame sample10.009s:121 frames, mean12.089FPS, max429.32ms,30 frames>100ms; insufficient evidence for a performance improvement.
+
+Cold Atlasad69 actually claimed hives for Altear1/5 from unclaimed starts. The latest intentional Q5 test rejoin returned to the same server and claimed Hive3, but the queued continuation did not run: an existing startup executed280. Only subsequent maintenance validates281; no281 cold-start claim.
+
+Outstanding blockers: Altear1 and Test03 stopped280 after installer cleanup with pending exact native settings audits; do not clear without actual server settings matching the original four-flag baseline. Yzzz450 stopped280 with a retained Blue Clay planter-plant receipt (actors130/131, Strawberry Field); no replay. Phone13/16 status attempts timed out; phone14 screenshot independently showed ten Service windows. QuackTest02 excluded throughout.
+
+Still unconfirmed: natural Gummy portal entry/one-Gumdrop result, natural in-range booster activation, complete remaining Altear stats/cleanup recovery, performance cause. Intentional test rejoins are human-authorized, but production contains no auto-rejoin. Do not label the whole requested test plan complete.
