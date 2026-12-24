@@ -25,7 +25,7 @@ return function(P,T,runtime,Star)
     local full={}
     local function add(name,n,gifted)for _=1,n do local i=#full+1;full[i]={x=(i-1)%5+1,y=math.floor((i-1)/5)+1,bee={Type=name,Traits=gifted and {'Gifted'}or{}}}end end
     add('Baby',4);add('Music',4);add('Shy',1,true)
-    for _,name in ipairs(P.layoutSingles)do add(name,name=='Diamond'and 5 or 1,true)end
+    for _,name in ipairs(P.layoutSingles)do add(name,name=='Diamond'and 4 or 1,true)end
     for _,name in ipairs(P.layoutEvents)do add(name,1)end
     add('Tadpole',10);add('Buoyant',15)
     local final,done=make({Layout50=true},T,Star,P,full,50)

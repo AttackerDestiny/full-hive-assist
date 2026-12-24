@@ -349,7 +349,7 @@ local Policy = (function()
 -- Pure selection rules; embedded into the standalone combined script.
 local Policy = {}
 Policy.optionalMythics = {Spicy=true, Vector=true}
-Policy.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true}
+Policy.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true,Puppy=true}
 Policy.giftedDiscovered = {}
 Policy.postEgg = false
 Policy.ignoreNormalMythics = false

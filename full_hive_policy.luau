@@ -475,8 +475,8 @@ function P.refillFor(slots, collectorFallback, quotaRolling)
 end
 -- Explicit post-Star layout; callers preparing Star coverage retain the legacy plan.
 P.layoutSingles={"Basic","Bumble","Cool","Looker","Commander","Bucko","Bubble","Diamond"}
-P.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true}
-P.layoutEvents={"Tabby","Vicious","Festive","Cobalt"}
+P.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true,Puppy=true}
+P.layoutEvents={"Tabby","Vicious","Festive","Cobalt","Puppy"}
 function P.eventAcquisitionAllowed(name,count)
     return name=="Tabby"or name=="Festive"or name=="Cobalt"or name=="Vicious"
         or name=="Puppy"and type(count)=="number"and count%1==0 and count>=43 and count<=50
@@ -491,7 +491,7 @@ function P.eventGiftTarget(cells)
         if c.bee.Type==name and not P.gifted(c)then return c end
     end end
 end
-function P.eventRequired(cells,name)return P.eventKeeps[name]==true and(P.eventAcquisitionAllowed(name)or P.count(cells,name)>0)end
+function P.eventRequired(cells,name)return P.eventKeeps[name]==true and(P.eventAcquisitionAllowed(name,#cells)or P.count(cells,name)>0)end
 function P.layoutShyReduced(capacity)
     return type(capacity)=="number"and capacity%1==0 and capacity>=45 and capacity<=50
 end

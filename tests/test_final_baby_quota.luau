@@ -14,7 +14,7 @@ return function(P,T)
         local cells={}
         for _,name in ipairs(P.trueSingles) do add(cells,name,1,true) end
         add(cells,"Diamond",3,true);add(cells,"Music",1,true);add(cells,"Music",3,false)
-        for _,name in ipairs({"Tabby","Bear","Vicious","Cobalt","Festive"}) do add(cells,name,1,true) end
+        for _,name in ipairs({"Tabby","Puppy","Vicious","Cobalt","Festive"}) do add(cells,name,1,true) end
         add(cells,"Fuzzy",1,true);add(cells,"Tadpole",4,true);add(cells,"Tadpole",6,false)
         add(cells,"Buoyant",1,true);add(cells,"Buoyant",16,false);add(cells,"Baby",1,false);add(cells,"Frosty",1,true)
         local p=plan(cells);local target=p.target
