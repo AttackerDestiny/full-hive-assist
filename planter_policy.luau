@@ -63,12 +63,21 @@ function P.targets(owned)
     end
     return {Comforting=23,Motivating=23},"Comforting + Motivating"
 end
-function P.materialGoal(owned,inventory,catalog,history)
+P.causticRoutes={Plastic="Rose Field",["Blue Clay"]="Clover Field",["Red Clay"]="Clover Field"}
+P.causticCooldown=2628000 -- Atlas-source monthly reward timer, seconds.
+function P.causticReady(name,history,now)
+    local raw=history and history["CausticHarvest:"..name]
+    if raw==nil then return true end
+    local at=tonumber(raw)
+    return type(now)=="number"and at~=nil and at>=0 and now>=at and now-at>P.causticCooldown
+end
+function P.materialGoal(owned,inventory,catalog,history,now)
     local nextId=P.nextPurchase(owned)
     -- The guide's first Plastic/Rose reward is preparation, not purchase eligibility.
     -- Once actual wax has been observed, do not chase the cooldown reward again.
     if owned["Plastic Planter"] and not owned["Red Clay Planter"] then
-        if (inventory.CausticWax or 0)<1 and not(history and history.FirstCaustic=="verified")then
+        if (inventory.CausticWax or 0)<1 and not(history and history.FirstCaustic=="verified")
+            and P.causticReady("Plastic",history,now)then
             return {planter="Plastic",field="Rose Field",item="CausticWax",missing=1},nextId
         end
         return nil,nextId
@@ -78,22 +87,24 @@ function P.materialGoal(owned,inventory,catalog,history)
     local items=gear.items or{}
     local function short(item)return math.max(0,(items[item]or 0)-(inventory[item]or 0))end
     -- Only named fully-grown reward routes from the guide; never assume a drop.
-    if short("CausticWax")>0 then
-        if owned["Blue Clay Planter"]then return {planter="Blue Clay",field="Clover Field",item="CausticWax",missing=short("CausticWax")},nextId end
-        if owned["Red Clay Planter"]then return {planter="Red Clay",field="Clover Field",item="CausticWax",missing=short("CausticWax")},nextId end
-        if owned["Plastic Planter"]then return {planter="Plastic",field="Rose Field",item="CausticWax",missing=short("CausticWax")},nextId end
-    end
     if short("HardWax")>0 and owned["Red Clay Planter"]then return {planter="Red Clay",field="Pumpkin Patch",item="HardWax",missing=short("HardWax")},nextId end
     if short("SoftWax")>0 then
         if owned["Red Clay Planter"]then return {planter="Red Clay",field="Pumpkin Patch",item="SoftWax",missing=short("SoftWax")},nextId end
-        if owned["Plastic Planter"]then return {planter="Plastic",field="Rose Field",item="SoftWax",missing=short("SoftWax")},nextId end
+    end
+    if short("CausticWax")>0 then
+        for _,id in ipairs({"Blue Clay Planter","Red Clay Planter"})do
+            local name=P.names[id]
+            if owned[id]and P.causticReady(name,history,now)then
+                return {planter=name,field="Clover Field",item="CausticWax",missing=short("CausticWax")},nextId
+            end
+        end
     end
     return nil,nextId
 end
 function P.plan(f)
     local targets,profile=P.targets(f.owned)
     local base={kind="wait",reason="Planters growing to 100%",targets=targets,profile=profile}
-    local goal,nextId=P.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields)
+    local goal,nextId=P.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields,f.now)
     base.purchase=nextId;base.material=goal
     local used,occupied,nectars={},{},{}
     local complete=P.baseFour(f.owned)
@@ -148,7 +159,7 @@ function P.plan(f)
         end end
     end
     if best then base.kind="plant";base.type=best.type;base.field=best.field;base.nectar=best.nectar
-    else base.reason="Nectar targets covered; waiting for growth or accessible fields"end
+    else base.reason=goal and("Waiting for "..goal.planter.." to farm "..goal.item.." in "..goal.field.." at 100% growth")or"Nectar targets covered; waiting for growth or accessible fields"end
     return base
 end
 return P

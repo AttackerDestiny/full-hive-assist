@@ -97,6 +97,10 @@ return function(H)
                         if p.kind=="harvest"then
                             state.PlantedAt[p.actor]=nil
                             state.LastFields[p.type]=p.field
+                            if old.growth==1 and H.policy.causticRoutes and H.policy.causticRoutes[p.type]==p.field then
+                                -- Confirmed full harvest attempt, not proof that reward tokens were collected.
+                                state.LastFields["CausticHarvest:"..p.type]=tostring(os.time())
+                            end
                             state.Degradation[p.field]={Value=old.degradation or 0,At=H.clock()}
                             H.saveHistory(state.LastFields)
                             H.loot(p,old)

@@ -58,7 +58,21 @@ return function(P,makeRuntime,Progression)
     check(not P.materialGoal({["Plastic Planter"]=true},{CausticWax=1},{gear={}}),"One actual Caustic releases Plastic to nectar")
     check(not P.materialGoal({["Plastic Planter"]=true},{},{gear={}},{FirstCaustic="verified"}),"Previously observed wax does not chase cooldown after consumption")
     goal=P.materialGoal({["Plastic Planter"]=true,["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true},{},{gear={["Pesticide Planter"]={items={CausticWax=3,HardWax=10}}}})
-    check(goal.planter=="Blue Clay"and goal.field=="Clover Field","Caustic wax gets Blue Clay Clover")
+    check(goal.planter=="Red Clay"and goal.field=="Pumpkin Patch"and goal.item=="HardWax","Red Pumpkin builds needed wax before Clover")
+    local guideOwned={["Plastic Planter"]=true,["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true}
+    local guideCatalog={gear={["Pesticide Planter"]={items={CausticWax=3,HardWax=10,SoftWax=20}}}}
+    goal=P.materialGoal(guideOwned,{HardWax=10,SoftWax=20},guideCatalog,{},100)
+    check(goal.planter=="Blue Clay"and goal.field=="Clover Field","After other wax Blue Clay farms missing Caustic")
+    goal=P.materialGoal(guideOwned,{HardWax=10,SoftWax=20},guideCatalog,{["CausticHarvest:Blue Clay"]="100"},101)
+    check(goal.planter=="Red Clay"and goal.field=="Clover Field","Red Clay gets its independent Clover reward while Blue cooldown runs")
+    local timers={["CausticHarvest:Blue Clay"]="100",["CausticHarvest:Red Clay"]="100"}
+    check(not P.materialGoal(guideOwned,{HardWax=10,SoftWax=20},guideCatalog,timers,101),"Both cooldowns release planters to nectar despite remaining Caustic deficit")
+    check(not P.causticReady("Blue Clay",timers,100+P.causticCooldown),"Atlas exact cooldown boundary remains unavailable")
+    check(P.causticReady("Blue Clay",timers,101+P.causticCooldown),"Expired Atlas cooldown allows needed reward again")
+    check(not P.materialGoal(guideOwned,{HardWax=10,SoftWax=20,CausticWax=3},guideCatalog,{},100),"Enough actual recipe rewards release nectar priority")
+    guideOwned["Pesticide Planter"]=true
+    check(not P.materialGoal(guideOwned,{},guideCatalog,{},100),"Finished four-planter guide never chases other planter rewards")
+    check(not P.causticRoutes.Tacky and not P.causticRoutes.Pesticide,"Reward extension is confined to Plastic and clay guide routes")
     local function fixture(kind,fail)
         local now=0;local sent=0;local released=0;local enabled=true;local atlas=true;local before=true
         local env={};local report={Actions=0};local stock=kind=="plant"and 1 or 0

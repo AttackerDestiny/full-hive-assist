@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.286"
+local SCRIPT_VERSION = "1.8.287"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2006,13 +2006,12 @@ local function initializeProgression()
     env.FullHivePlanterState=env.FullHivePlanterState or {Owner=player.UserId,LastFields=settingsStore.loadPlanterHistory(),Degradation={}}
     planterWorker=createPlanterAdapter({env=env,report=Report,player=player,policy=PlanterPolicy,runtime=createPlanterRuntime,
         ages=createPlanterAges,loadAges=settingsStore.loadPlanterAges,saveAges=settingsStore.savePlanterAges,
+        rewardHistory=function()return settingsStore.loadAtlasCausticHistory(player.Name)end,
         load=loadModule,reqs=Reqs,events=Events,buildFacts=buildFacts,nectarSeconds=nectarSeconds,
         catalogForPlanters=function(f,c)
-            local d=ProgressionPolicy.plan(f,c)
             local eligible={gear={}}
-            for _,queue in pairs(d.gearQueues or{})do for _,entry in ipairs(queue)do
-                if PlanterPolicy.items[entry.id]then eligible.gear[entry.id]=c.gear[entry.id]end
-            end end
+            -- Preparation may precede purchase eligibility; this catalog never buys gear.
+            for _,id in ipairs(PlanterPolicy.order)do eligible.gear[id]=c.gear[id]end
             return eligible
         end,
         access=atlasAccess,atlasRow=atlasNamedToggleRaw,setAtlas=setAtlasNamedToggle,coconutAllowed=coconutAllowed,

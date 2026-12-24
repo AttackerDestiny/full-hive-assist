@@ -47,5 +47,12 @@ return function(S)
     check(next(S.new(host(13)).loadPlanterAges())==nil,"Planter age checkpoint cannot cross accounts")
     local bad=host(12);bad.write=function()error("disk failure")end
     check(not S.new(bad).savePlanterAges(ages),"Age save failure is not claimed as durable persistence")
+    disk["atlasplanters-TestGuide.json"]={caustic={["Plastic Planter"]=100,["Red Clay Planter"]=200,["Blue Clay Planter"]=-1,["Tacky Planter"]=300}}
+    local reward=S.new(host(12)).loadAtlasCausticHistory("TestGuide")
+    check(reward["Plastic Planter"]==100 and reward["Red Clay Planter"]==200,"Imports actual Atlas per-account Caustic timer schema")
+    check(reward["Blue Clay Planter"]==nil and reward["Tacky Planter"]==nil,"Invalid timers and out-of-guide planters excluded")
+    check(next(S.new(host(12)).loadAtlasCausticHistory("OtherAccount"))==nil,"Other account does not inherit reward cooldowns")
+    check(pref.savePlanterHistory({["CausticHarvest:Red Clay"]="200",FirstCaustic="verified"}),"Reward history saves without item receipts")
+    check(S.new(host(12)).loadPlanterHistory()["CausticHarvest:Red Clay"]=="200","Reward cooldown survives restart")
     return {passed=passed}
 end

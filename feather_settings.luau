@@ -40,6 +40,18 @@ function S.new(H)
         if type(H.write)~="function"then return false end
         return pcall(function()H.write(planterPath,H.encode({Schema=1,Owner=H.userId,LastFields=fields}))end)
     end
+    function store.loadAtlasCausticHistory(account)
+        if type(H.read)~="function"then return {}end
+        local ok,data=pcall(function()return H.decode(H.read("atlasplanters-"..account..".json"))end)
+        local out={}
+        if ok and type(data)=="table"and type(data.caustic)=="table"then
+            for _,name in ipairs({"Plastic Planter","Red Clay Planter","Blue Clay Planter"})do
+                local at=data.caustic[name]
+                if type(at)=="number"and at==at and at>=0 and at<math.huge then out[name]=at end
+            end
+        end
+        return out
+    end
     local rebuildPath="Feather-rebuild-"..tostring(H.userId)..".json"
     function store.loadRebuild()
         if type(H.read)~="function"then return nil end

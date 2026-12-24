@@ -9,6 +9,7 @@ return function(H)
     local records=getupvalues(native.CheckForNearbyHarvestablePlanters)[1]
     assert(type(records)=="table","Native planter record table unavailable")
     local items,display={},{ }
+    local importedRewards=false
     local observeAges=H.ages({state=H.env.FullHivePlanterState,job=game.JobId,clock=H.clock,
         load=H.loadAges,save=function(entries)
             if H.saveAges then
@@ -56,6 +57,15 @@ return function(H)
         return ok and yes==true
     end
     local function snapshot(s,state)
+        if not importedRewards then
+            for id,at in pairs(H.rewardHistory and H.rewardHistory()or{})do
+                local name=H.policy.names[id];local key=name and("CausticHarvest:"..name)
+                if key and(not tonumber(state.LastFields[key])or tonumber(state.LastFields[key])<at)then
+                    state.LastFields[key]=tostring(at)
+                end
+            end
+            importedRewards=true
+        end
         if type(s.Eggs.CausticWax)=="number"and s.Eggs.CausticWax>=1
             and state.LastFields.FirstCaustic~="verified"then
             state.LastFields.FirstCaustic="verified"
@@ -105,7 +115,7 @@ return function(H)
             White={"Sunflower Field","Dandelion Field","Spider Field","Pineapple Patch","Coconut Field"}}
         for color,fields in pairs(fieldColors)do for _,field in ipairs(fields)do colors[field]={[color]=1}end end
         return {owned=f.ownedGear,inventory=s.Eggs,catalog=c,active=rows,available=available,allowed=access,
-            nectar=nectar,types=types,colors=colors,lastFields=state.LastFields,degradation=degradation,items=items,session=s.LoadTime}
+            nectar=nectar,types=types,colors=colors,lastFields=state.LastFields,degradation=degradation,items=items,session=s.LoadTime,now=os.time()}
     end
     local function row(p,f)
         for _,v in ipairs(f.active)do if v.actor==p.actor then return v end end
@@ -130,7 +140,7 @@ return function(H)
         if p.kind=="harvest"then
             local v=row(p,f)
             return v and(v.growth>=1 or p.nectarHarvest==true and v.growth>0 and H.policy.nectarHarvestReady(v,types)
-                and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields))
+                and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields,f.now))
                 and(H.root().Position-v.position).Magnitude<=12 or false
         end
         local active=actives.Get(display[p.type])
