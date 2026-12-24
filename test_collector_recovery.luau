@@ -115,7 +115,7 @@ return function(P,T,runtime)
             task,target,cells,q=outcome(name,false,0,cap)
             check(not P.rollTaskDone(task,target,cells,T,q) and P.rollTaskSafe(task,target,cells,T,q),"Surplus normal "..name.." stays eligible")
         end
-        for _,name in ipairs({"Tabby","Gummy","Fuzzy","Vector"}) do
+        for _,name in ipairs({"Tabby","Bear","Fuzzy","Vector"}) do
             for _,gifted in ipairs({false,true}) do
                 local task,target,cells,q=outcome(name,gifted,0,0)
                 check(P.rollTaskDone(task,target,cells,T,q) and not P.rollTaskSafe(task,target,cells,T,q),"New Event/Mythic remains protected")
@@ -378,7 +378,7 @@ return function(P,T,runtime)
         add("Baby",3,true);add("Baby",1);add("Music",1,true);add("Music",3)
         add("Shy",1,true);add("Frosty",4,true);add("Bubble",5,true)
         add("Tadpole",2);add("Buoyant",1,true);add("Buoyant",2)
-        for _,name in ipairs({"Cobalt","Vicious","Tadpole","Festive","Gummy","Buoyant","Tabby","Bear","Precise","Spicy","Fuzzy"})do add(name,1)end
+        for _,name in ipairs({"Cobalt","Vicious","Tadpole","Festive","Vector","Buoyant","Tabby","Bear","Precise","Spicy","Fuzzy"})do add(name,1)end
         for _,name in ipairs({"Looker","Commander","Lion","Diamond","Demon","Ninja","Basic","Cool","Bucko","Bumble"})do add(name,1,true)end
         check(#bees==46 and #P.starJellyMissing(bees)==0,"Live-like fixture has46 bees and no missing gifted failsafes")
         local baseCtx={slots=46,starUsed=2,jelly=2520,honey=30000000000,legendaryRoute="six",collectorFallback=true}

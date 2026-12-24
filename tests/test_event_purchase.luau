@@ -70,11 +70,11 @@ return function(P,runtime)
     local noCobalt=make(P,function(item,amount,shop,_,validate)
         assert(item=="CobaltBee"and amount==1 and shop=="TicketShop");cobaltBuys+=1;return true
     end,function()return remaining end,nil,nil,nil,nil,nil,
-        {Cobalt={Rarity="Event"}},function()error("Cobalt must not receive Star Treats")end)
+        {Cobalt={Rarity="Event"}},function(c,item)assert(c.bee.Type=="Cobalt"and item=="StarTreat");return true end)
     assert(noCobalt({Eggs={Ticket=1000,StarTreat=1}},remaining,readyPlan)and cobaltBuys==1,"Missing Cobalt is automatically purchased")
     remaining[#remaining+1]={x=6,y=1,bee={Type="Cobalt",Traits={}}}
-    assert(not noCobalt({Eggs={Ticket=1000,StarTreat=1}},remaining,readyPlan),"Fallback cannot gift normal Cobalt")
-    assert(not noCobalt({Honey=1e15,Eggs={Ticket=1000}},remaining,readyPlan),"No Star Treat or ticket funding solely for Cobalt")
+    assert(noCobalt({Eggs={Ticket=1000,StarTreat=1}},remaining,readyPlan),"Normal Cobalt receives a Star Treat")
+    remaining[#remaining].bee.Traits={"Gifted"};assert(not noCobalt({Honey=1e15,Eggs={Ticket=1000}},remaining,readyPlan),"Gifted Cobalt needs no additional Star Treat")
     table.remove(remaining)
     local hatched=false
     local ownedEgg=make(P,function()error("Owned egg must not be rebought")end,function()return remaining end,nil,
@@ -99,13 +99,13 @@ return function(P,runtime)
     end
     do
         local held={x=2,y=8,Reason="ssa-mythic-acquire"}
-        local gummy={x=3,y=8,bee={Type="Gummy",Traits={}}}
+        local gummy={x=3,y=8,bee={Type="Bear",Traits={}}}
         local cells={gummy};for i,name in ipairs({"Tabby","Vicious","Festive","Cobalt"})do cells[#cells+1]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end;local p={layout50=true,candidates={},keep={[P.key(gummy)]=true},protected={[P.key(gummy)]=true}}
         local stats={Eggs={Ticket=1000}};local n=0;local env={}
         local worker=make(P,function(item,amount,shop,_,validate)
             assert(item=="StarTreat"and amount==1 and validate(stats));n+=1;return true
         end,function()return cells end,held,{eventCurrency=function(s)return s.Eggs.Ticket end,allowsHive=function()return true end,allowsEventPurchase=function()return false end},
-            nil,nil,nil,{Gummy={Rarity="Event"}},nil,{Progression={DiscoveryPreparation=true}},env)
+            nil,nil,nil,{Bear={Rarity="Event"}},nil,{Progression={DiscoveryPreparation=true}},env)
         assert(worker(stats,cells,p)and n==1,"SSA task can buy Event Star Treat without retiring its roll coordinate")
         stats.Eggs.Ticket=499;assert(not worker(stats,cells,p)and n==1,"Below500 cannot reach native ticket quote or buy during SSA")
         stats.Eggs.Ticket=1000;env.FullHiveUncertain={};assert(not worker(stats,cells,p)and n==1,"Unresolved receipt blocks parallel Event funding")
@@ -121,5 +121,33 @@ return function(P,runtime)
         assert(not P.eventAcquisitionAllowed("Gummy")and not P.eventAcquisitionAllowed("Puppy"),"Both requested acquisition exclusions apply")
         assert(P.eventAcquisitionAllowed("Tabby")and P.eventAcquisitionAllowed("Festive")and P.eventAcquisitionAllowed("Vicious"),"Other automatic Event acquisitions remain enabled")
     end
-    return {passed=31}
+    local extra=0
+    do
+        local occupied={}
+        for i,name in ipairs({"Tabby","Festive","Cobalt","Vicious"})do occupied[i]={x=i,y=1,bee={Type=name,Traits={"Gifted"}}}end
+        while #occupied<42 do local i=#occupied+1;occupied[i]={x=i,y=1,bee={Type="Bubble",Traits={}}}end
+        local buys=0;local live={Eggs={Ticket=1000}}
+        local w=make(P,function(item,amount,shop,_,validate)
+            assert(item=="PuppyBee"and amount==1 and shop=="TicketShop"and validate(live))
+            local last=table.remove(occupied);assert(not validate(live),"Final purchase recheck rejects lost43rd bee");occupied[#occupied+1]=last
+            buys+=1;return true
+        end,function()return occupied end,nil,nil,nil,nil,nil,{})
+        assert(not w(live,occupied,readyPlan)and buys==0,"42 bees cannot buy Puppy");extra+=1
+        occupied[43]={x=43,y=1,bee={Type="Bubble",Traits={}}}
+        assert(w(live,occupied,readyPlan)and buys==1,"Exactly43 occupied bees unlock Puppy acquisition");extra+=2
+    end
+    for _,bear in ipairs({false,true})do
+        local list={};local types={}
+        for i,name in ipairs(bear and {"Bear","Tabby","Vicious","Festive","Cobalt","Puppy","Gummy"}or{"Tabby","Vicious","Festive","Cobalt","Puppy","Gummy"})do
+            list[i]={x=i,y=1,bee={Type=name,Traits={}}};types[name]={Rarity="Event"}
+        end
+        local gifted={};local worker=make(P,function()error("Owned Star Treat is used first")end,function()return list end,nil,nil,nil,nil,nil,types,
+            function(c,item,validate)
+                assert(item=="StarTreat"and validate(c,list,{layout50=true,keep=(function()local k={};for _,v in ipairs(list)do if v.bee.Type~="Puppy"then k[P.key(v)]=true end end;return k end)()}))
+                gifted[#gifted+1]=c.bee.Type;c.bee.Traits={"Gifted"};return true
+            end)
+        for _=1,bear and 6 or 5 do assert(worker({Eggs={StarTreat=1}},list,readyPlan));extra+=1 end
+        assert(table.concat(gifted,",")==table.concat(P.eventGiftOrder(list),","),"Actual gifting dispatcher follows Bear-dependent order");extra+=1
+    end
+    return {passed=31+extra}
 end

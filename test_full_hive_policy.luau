@@ -264,8 +264,8 @@ return function(P,T)
     h=hive({{"Basic",1,true},{"Bumble",1,true},{"Cool",1,true},{"Looker",1,true},{"Bubble",1,true},
         {"Commander",1,true},{"Bucko",1,true},{"Diamond",4,true},{"Music",1,true},{"Music",3},
         {"Tadpole",4,true},{"Tadpole",6},{"Buoyant",1,true},{"Buoyant",16},{"Fuzzy",1,true},
-        {"Tabby",1,true},{"Gummy",1,true},{"Vicious",1,true},{"Puppy",1,true},{"Festive",1,true},
-        {"Cobalt",1},{"Frosty",1,true}})
+        {"Tabby",1,true},{"Bear",1,true},{"Vicious",1,true},{"Vector",1,true},{"Festive",1,true},
+        {"Cobalt",1,true},{"Frosty",1,true}})
     check(#h==50,"Final hive fixture has 50 bees")
     local finalCtx=ctx(50,2);finalCtx.questRetired={Shy=true};p=P.plan(h,T,finalCtx)
     check(p.complete and not p.target and #p.needs==0,"Final hive must stop rolling when all requirements hold")

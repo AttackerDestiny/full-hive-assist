@@ -1,6 +1,6 @@
 return function(P,T,starSource)
     local n=0;local function check(v,m)assert(v,m);n+=1 end
-    local allowed={Vicious=true,Bear=true,Festive=true,Tabby=true,Gummy=true,Cobalt=true}
+    local allowed={Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true}
     for name,info in pairs(T)do if info.Rarity=="Event"then
         check((P.eventKeeps[name]==true)==(allowed[name]==true),"Exact Event allowlist: "..name)
         for _,gifted in ipairs({false,true})do
@@ -13,8 +13,22 @@ return function(P,T,starSource)
         end
     end end
     check(P.eventAcquisitionAllowed("Cobalt"),"Cobalt is automatically obtainable")
-    check(not P.eventGiftAllowed("Cobalt"),"Latest acquisition request does not silently enable Cobalt auto-gifting")
+    check(P.eventGiftAllowed("Cobalt")and not P.eventGiftAllowed("Gummy"),"Cobalt replaces Gummy for automatic gifting")
     check(not P.eventAcquisitionAllowed("Gummy")and not P.eventAcquisitionAllowed("Puppy"),"Prior acquisition exclusions persist")
+    for _,count in ipairs({1,42,43,44,50})do
+        check(P.eventAcquisitionAllowed("Puppy",count)==(count>=43),"Puppy acquisition uses occupied bee boundary "..count)
+        check(not P.eventAcquisitionAllowed("Gummy",count)and not P.eventAcquisitionAllowed("Bear",count),"Gummy and Bear are never acquired")
+    end
+    local cells={}
+    for i,name in ipairs({"Tabby","Vicious","Festive","Cobalt","Gummy","Puppy"})do cells[i]={x=i,y=1,bee={Type=name,Traits={}}}end
+    check(table.concat(P.eventGiftOrder(cells),",")=="Tabby,Vicious,Festive,Cobalt,Puppy","Exact non-Bear gifting order")
+    for _,name in ipairs({"Tabby","Vicious","Festive","Cobalt","Puppy"})do
+        local target=P.eventGiftTarget(cells);check(target and target.bee.Type==name,"Non-Bear next gifted Event "..name);target.bee.Traits={"Gifted"}
+    end
+    check(not P.eventGiftTarget(cells),"Gummy does not receive remaining Star Treats")
+    cells[#cells+1]={x=7,y=1,bee={Type="Bear",Traits={}}}
+    check(table.concat(P.eventGiftOrder(cells),",")=="Bear,Tabby,Vicious,Festive,Cobalt,Puppy","Exact owned-Bear gifting order")
+    check(P.eventGiftTarget(cells).bee.Type=="Bear","Ungifted owned Bear is first")
     local body=assert(starSource:match("local Policy = %(function%(%)%s*(.-)\nend%)%(%)\nlocal required = Policy.starRequirements"))
     local progress=assert(loadstring(assert(starSource:match("local StarProgress = %(function%(%)\n(.-)\nend%)%(%)"))))()
     local star=assert(loadstring("return function(StarProgress)\n"..body.."\nend"))()(progress)

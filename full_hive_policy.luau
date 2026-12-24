@@ -475,10 +475,22 @@ function P.refillFor(slots, collectorFallback, quotaRolling)
 end
 -- Explicit post-Star layout; callers preparing Star coverage retain the legacy plan.
 P.layoutSingles={"Basic","Bumble","Cool","Looker","Commander","Bucko","Bubble","Diamond"}
-P.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Gummy=true,Cobalt=true}
-P.layoutEvents={"Tabby","Gummy","Vicious","Festive","Cobalt"}
-function P.eventAcquisitionAllowed(name)return P.eventKeeps[name]==true and name~="Gummy"and name~="Bear"end
-function P.eventGiftAllowed(name)return P.eventKeeps[name]==true and name~="Cobalt"end
+P.eventKeeps={Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true}
+P.layoutEvents={"Tabby","Vicious","Festive","Cobalt"}
+function P.eventAcquisitionAllowed(name,count)
+    return name=="Tabby"or name=="Festive"or name=="Cobalt"or name=="Vicious"
+        or name=="Puppy"and type(count)=="number"and count%1==0 and count>=43 and count<=50
+end
+function P.eventGiftAllowed(name)return P.eventKeeps[name]==true or name=="Puppy"end
+function P.eventGiftOrder(cells)
+    return P.count(cells,"Bear")>0 and {"Bear","Tabby","Vicious","Festive","Cobalt","Puppy"}
+        or {"Tabby","Vicious","Festive","Cobalt","Puppy"}
+end
+function P.eventGiftTarget(cells)
+    for _,name in ipairs(P.eventGiftOrder(cells))do for _,c in ipairs(cells)do
+        if c.bee.Type==name and not P.gifted(c)then return c end
+    end end
+end
 function P.eventRequired(cells,name)return P.eventKeeps[name]==true and(P.eventAcquisitionAllowed(name)or P.count(cells,name)>0)end
 function P.layoutShyReduced(capacity)
     return type(capacity)=="number"and capacity%1==0 and capacity>=45 and capacity<=50
@@ -535,8 +547,8 @@ function P.planLayout50(cells,types,ctx)
     local releasedBabies=4-babyGoal
     local optionalMissing=0
     for _,name in ipairs(P.layoutEvents)do if not P.eventRequired(cells,name)then optionalMissing+=1 end end
-    local base=47+(bear and 1 or 0)-optionalMissing
-    local diamondGoal=1+math.min((bear and 2 or 3)+optionalMissing,math.max(0,ctx.slots-base))+releasedBabies
+    local base=42+#P.layoutEvents+(bear and 1 or 0)-optionalMissing
+    local diamondGoal=1+math.min(50-base,math.max(0,ctx.slots-base))+releasedBabies
     local task=ctx.activeRollTask
     local function reserve(name,amount,giftedOnly)
         local ranked={}
@@ -652,7 +664,7 @@ function P.planLayout50(cells,types,ctx)
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
         capacityStatus=capacity,fallbackCandidates=fallback,collectorFallback=recovery,recoveryGifted=mode=="gifted",
         complete=huntBlue and stage=="final"and ctx.slots==50 and #cells==50 and #needs==0 and #candidates==0,
-        layout={Bear=bear,FixedSlots=22+(bear and 1 or 0)-releasedBabies-optionalMissing,Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
+        layout={Bear=bear,FixedSlots=17+#P.layoutEvents+(bear and 1 or 0)-releasedBabies-optionalMissing,Tadpole=10,Buoyant=15,Diamond=diamondGoal,Required=capacity.Minimum}}
 end
 function P.plan(cells, types, ctx)
     local stage = P.stage(ctx)

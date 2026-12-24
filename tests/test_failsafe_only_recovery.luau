@@ -15,7 +15,7 @@ return function(P,T,runtime)
         add("Bubble",7,true);add("Frosty",2,true);add("Basic",1,true)
         add("Baby",1,true);add("Baby",3,false);add("Music",4,false);add("Shy",3,false)
         add("Ninja",1,true);add("Ninja",3,false);add("Lion",2,false)
-        for _,row in ipairs({{"Gummy",false},{"Vicious",true},{"Festive",true},{"Bear",false},{"Tabby",true},{"Cobalt",false}}) do add(row[1],1,row[2]) end
+        for _,row in ipairs({{"Vector",false},{"Vicious",true},{"Festive",true},{"Bear",false},{"Tabby",true},{"Cobalt",false}}) do add(row[1],1,row[2]) end
         add("Fuzzy",2,false);add("Precise",1,false)
         local target={x=5,y=8,bee={Type="Hasty",Traits={"Gifted"}}}
         cells[#cells+1]=target

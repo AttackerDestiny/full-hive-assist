@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.287"
+local SCRIPT_VERSION = "1.8.288"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1332,10 +1332,8 @@ local function eventStarHoney(s)
     Report.EventStarTreatFunding=nil
     if not Config.AutoPurchase or not pg.DiscoveryPreparation or not Types
         or FeatherWindUI.giftedDiscoveryCount(s,Types)>=40 or (s.Eggs.StarTreat or 0)>0 then return 0 end
-    local target
-    for _,c in ipairs(scan(s))do
-        if Policy.eventGiftAllowed(c.bee.Type)and not Policy.gifted(c)then target=c.bee.Type;break end
-    end
+    local nextEvent=Policy.eventGiftTarget(scan(s))
+    local target=nextEvent and nextEvent.bee.Type
     if not target then return 0 end
     local tickets=math.max(0,(s.Eggs.Ticket or 0)-((pg.ReservedItems or{}).Ticket or 0))
     if tickets<500 or tickets>=1000 then return 0 end
@@ -2421,19 +2419,7 @@ local function eventAction(s,cells,p,mythicOnly)
         end
     end
     if mythicOnly then return false end
-    local normalEvent
-    for _,name in ipairs({"Tabby","Vicious","Festive","Gummy","Bear"}) do
-        for _,c in ipairs(cells) do
-            if c.bee.Type==name and not Policy.gifted(c) then normalEvent=c; break end
-        end
-        if normalEvent then break end
-    end
-    if not normalEvent then
-        for _,c in ipairs(cells) do
-            local info=Types and Types[c.bee.Type]
-            if info and info.Rarity=="Event" and Policy.eventGiftAllowed(c.bee.Type)and (not p.layout50 or p.keep[Policy.key(c)])and not Policy.gifted(c) then normalEvent=c;break end
-        end
-    end
+    local normalEvent=Policy.eventGiftTarget(cells)
     local eventCanWork=canPlace or not basicLock and Report and Report.Progression and Report.Progression.DiscoveryPreparation
         and not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
         and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning
@@ -2441,23 +2427,27 @@ local function eventAction(s,cells,p,mythicOnly)
     if eventCanWork and normalEvent and (s.Eggs.StarTreat or 0)>0
         and(not progression or progression.allowsHive(s,"StarTreat"))then
         mode("off")
-        if spend(normalEvent,"StarTreat",function(c,_,fresh) return Types[c.bee.Type].Rarity=="Event" and Policy.eventGiftAllowed(c.bee.Type)and (not(fresh or{}).layout50 or fresh.keep[Policy.key(c)])and not Policy.gifted(c) end)~=false then
+        if spend(normalEvent,"StarTreat",function(c,freshCells,fresh)
+            local first=Policy.eventGiftTarget(freshCells)
+            return first and Policy.key(first)==Policy.key(c)and Types[c.bee.Type].Rarity=="Event" and Policy.eventGiftAllowed(c.bee.Type)and (c.bee.Type=="Puppy"or not(fresh or{}).layout50 or fresh.keep[Policy.key(c)])and not Policy.gifted(c)
+        end)~=false then
             return true
         end
     end
     local order={"Tabby","Gummy","Festive","Cobalt","Vicious","Puppy"}
     for _,name in ipairs(order) do
-        if not Policy.eventAcquisitionAllowed(name)then continue end
+        if not Policy.eventAcquisitionAllowed(name,#cells)then continue end
         local egg=name.."Bee"
         if Policy.count(cells,name)==0 then
             if (s.Eggs[egg] or 0)>0 then
                 local hatched,_,empty
-                if progression then hatched,_,empty=progression.hatchEvent(s,egg,name) end
+                if progression then hatched,_,empty=progression.hatchEvent(s,egg,name,
+                    function(fresh)return Policy.eventAcquisitionAllowed(name,#scan(fresh))end) end
                 if hatched then return true end
                 if target and not empty and (not progression or progression.eventCurrency(s,"Ticket")~=nil) then
                     mode("off")
                     if spend(target,egg,function(c,freshCells,fresh,freshStats)
-                        return (freshStats.Eggs[egg] or 0)>0 and Policy.count(freshCells,name)==0 and safe(c,fresh)
+                        return Policy.eventAcquisitionAllowed(name,#freshCells)and (freshStats.Eggs[egg] or 0)>0 and Policy.count(freshCells,name)==0 and safe(c,fresh)
                     end,nil,name)~=false then return true end
                 end
             end
@@ -2465,7 +2455,7 @@ local function eventAction(s,cells,p,mythicOnly)
             local owned=(s.Eggs[egg] or 0)>0 or (s.Eggs[egg.."Jelly"] or 0)>0
             if not owned and Config.AutoPurchase then
                 local function canBuy(fresh,currency,cost)
-                    return Policy.eventAcquisitionAllowed(name)and (fresh.Eggs[currency] or 0)>=cost and (fresh.Eggs[egg] or 0)==0
+                    return Policy.eventAcquisitionAllowed(name,#scan(fresh))and (fresh.Eggs[currency] or 0)>=cost and (fresh.Eggs[egg] or 0)==0
                         and (fresh.Eggs[egg.."Jelly"] or 0)==0 and Policy.count(scan(fresh),name)==0
                         and (not progression or progression.allowsEventPurchase(fresh,currency,cost))
                 end

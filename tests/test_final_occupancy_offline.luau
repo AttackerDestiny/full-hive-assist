@@ -17,7 +17,7 @@ return function(P, types)
     for _, name in ipairs(P.trueSingles) do add(name, 1, true) end
     add("Diamond", 3, true)
     add("Music", 1, true); add("Music", 3, false)
-    for _, name in ipairs({"Tabby", "Gummy", "Vicious", "Cobalt", "Festive"}) do add(name, 1, true) end
+    for _, name in ipairs({"Tabby", "Bear", "Vicious", "Cobalt", "Festive"}) do add(name, 1, true) end
     add("Fuzzy", 1, true)
     add("Tadpole", 4, true); add("Tadpole", 6, false)
     add("Buoyant", 1, true); add("Buoyant", 16, false)

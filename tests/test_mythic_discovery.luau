@@ -102,7 +102,8 @@ return function(M)
     check(not M.validateFeed(b,0,true,s.Honeycomb,s),"Star Treat requires a confirmed gift")
     s.Honeycomb.x1.y1.Traits={"Gifted"};check(M.validateFeed(b,0,true,s.Honeycomb,s),"Star Treat gift receipt validates")
     s.Honeycomb.x1.y1.Birth=99;check(not M.validateFeed(b,0,true,s.Honeycomb,s),"Same-coordinate replacement cannot validate a feed")
-    check(M.eventsGifted({{bee={Type="Cobalt",Traits={}}}},{Cobalt={Rarity="Event"}}),"Excluded Cobalt cannot stall Mythic Star Treat fallback")
+    check(not M.eventsGifted({{bee={Type="Cobalt",Traits={}}}},{Cobalt={Rarity="Event"}}),"Retained Cobalt takes Event-first Star Treat priority")
+    check(M.eventsGifted({{bee={Type="Gummy",Traits={}}}},{Gummy={Rarity="Event"}}),"Unprotected Gummy does not block Mythic gifting")
     check(not M.eventsGifted({{bee={Type="Tabby",Traits={}}}},{Tabby={Rarity="Event"}}),"Other Events retain first priority for Star Treats")
     local borrowed={{x=1,y=1,bee={Type="Tadpole",Traits={},Birth=12}},
         {x=2,y=1,bee={Type="Buoyant",Traits={"Gifted"},Birth=13}},

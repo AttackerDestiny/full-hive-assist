@@ -340,10 +340,11 @@ return function(H)
             and f.occupied<f.capacity and R.grow(s,f.capacity) then return true end
         return R.perform(d,s,f,c,read)
     end
-    function R.hatchEvent(s,egg,bee)
+    function R.hatchEvent(s,egg,bee,validate)
         local function replan(fresh)
             local f,c=H.buildFacts(fresh)
             local current=P.plan(f,c)
+            if validate and not validate(fresh)then return {action={kind="wait"}},f,c end
             local empty=f.emptyCell
             local ready=not H.Config.AutoProgression or current.action.kind=="wait" or current.action.kind=="hive"
             if ready and empty and empty.verified and (fresh.Eggs[egg] or 0)>0 then

@@ -11,7 +11,7 @@ return function(P,T,runtime,G,M,Q,background)
         for _,n in ipairs(P.layoutEvents)do add(c,n,1,true)end
         add(c,"Tadpole",10,false);add(c,"Buoyant",15,false)
         if bear then add(c,"Bear",1,true)end
-        add(c,"Diamond",bear and 2 or 3,true)
+        add(c,"Diamond",bear and 3 or 4,true)
         return c
     end
     local function ctx(slots)return {layout50=true,slots=slots or 50,starUsed=2,jelly=1000000,honey=1e15,enforceGrowth=true,eggs={}}end
@@ -21,7 +21,7 @@ return function(P,T,runtime,G,M,Q,background)
     for _,bear in ipairs({false,true})do
         local c=fixture(bear)
         for i=#c,1,-1 do if c[i].bee.Type=="Gummy"or c[i].bee.Type=="Puppy"then table.remove(c,i)end end
-        add(c,"Diamond",1,true)
+        -- No optional protected Events remain in this layout.
         for i,v in ipairs(c)do v.x=(i-1)%5+1;v.y=math.floor((i-1)/5)+1 end
         local p=P.planLayout50(c,T,ctx(50))
         check(p.complete and not p.target,"Missing acquisition-disabled Events do not stall complete 50-slot layout")
@@ -32,7 +32,7 @@ return function(P,T,runtime,G,M,Q,background)
     end
     do
         local c=fixture(false);local p=P.planLayout50(c,T,ctx(50))
-        for _,name in ipairs({"Gummy","Cobalt"})do
+        for _,name in ipairs({"Tabby","Cobalt"})do
             local held=coordinate(c,name)
             check(p.keep[P.key(held)]and p.protected[P.key(held)],"Already-owned disabled-acquisition Event stays protected")
         end
@@ -56,7 +56,7 @@ return function(P,T,runtime,G,M,Q,background)
     do
         local c={};add(c,"Baby",3,true);add(c,"Music",4,true);add(c,"Shy",2,true)
         for _,n in ipairs(P.layoutSingles)do add(c,n,1,true)end
-        add(c,"Diamond",1,true)
+        add(c,"Diamond",1,true) -- Released Baby cell already filled.
         for _,n in ipairs(P.layoutEvents)do add(c,n,1,true)end
         add(c,"Tadpole",1,true);add(c,"Tadpole",1,false);add(c,"Buoyant",2,false)
         while #c<44 do add(c,"Frosty",1,true)end
@@ -91,8 +91,8 @@ return function(P,T,runtime,G,M,Q,background)
         local c=fixture(bear);local p=P.plan(c,T,ctx())
         check(#c==50 and p.layout50 and p.complete,"Exact50 composition completes with/without Bear")
         check(p.capacityStatus.Minimum==50 and not p.capacityStatus.Conflict,"Projection fits exactly50")
-        check(p.layout.FixedSlots==(bear and 23 or 22),"Fixed force count accounts for optional Bear")
-        check(p.layout.Diamond==(bear and 3 or 4),"Bear replaces exactly one extra gifted Diamond")
+        check(p.layout.FixedSlots==(bear and 22 or 21),"Fixed force count accounts for optional Bear")
+        check(p.layout.Diamond==(bear and 4 or 5),"Bear replaces exactly one extra gifted Diamond")
         check(p.babyGoal==4 and P.count(c,"Baby")==4,"Gifted Tadpoles never reduce requested Baby4")
         for _,bee in ipairs(c)do check(p.keep[P.key(bee)]and p.protected[P.key(bee)],"Every exact-profile force is protected")end
         for _,name in ipairs({"Photon","Puppy","Fuzzy","Vector","Spicy","Precise","Demon","Lion","Ninja","Bomber","Carpenter"})do
@@ -114,7 +114,7 @@ return function(P,T,runtime,G,M,Q,background)
             local c=fixture(bear);local n=0
             for _,v in ipairs(c)do if v.bee.Type=='Tadpole'and n<giftedTads then v.bee.Traits={'Gifted'};n+=1 end end
             local q=P.plan(c,T,ctx());check(q.babyGoal==4-giftedTads,'Gifted Tadpole replaces one Baby support slot')
-            check(q.layout.Diamond==(bear and 3 or 4)+giftedTads,'Each released Baby funds one additional gifted Diamond')
+            check(q.layout.Diamond==(bear and 4 or 5)+giftedTads,'Each released Baby funds one additional gifted Diamond')
             local released=0
             for _,v in ipairs(c)do if v.bee.Type=='Baby'and not q.keep[P.key(v)]then
                 check(P.rollTaskSafe(P.startRollTask(v,c,q),v,c,T,q),'Released Baby is safe under final roll guard')
@@ -135,7 +135,7 @@ return function(P,T,runtime,G,M,Q,background)
     end
     for _,slots in ipairs({46,47,48,49,50})do for _,bear in ipairs({false,true})do
         local c=fixture(bear);while #c>slots do for i,b in ipairs(c)do if b.bee.Type=="Buoyant"then table.remove(c,i);break end end end
-        local p=P.plan(c,T,ctx(slots));local expected=math.max(slots,bear and 48 or 47)
+        local p=P.plan(c,T,ctx(slots));local expected=math.max(slots,bear and 47 or 46)
         check(p.capacityStatus.Minimum==expected,"Capacity projection matches current available Diamond extras")
         check(p.capacityStatus.Minimum<=50,"No blue/final plan invents a66-cell requirement")
     end end
