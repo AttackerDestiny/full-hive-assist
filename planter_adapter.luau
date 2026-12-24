@@ -69,6 +69,8 @@ return function(H)
                 field=field or "Unknown field"
                 rows[#rows+1]={actor=v.ActorID,type=v.Type,field=field,growth=v.GrowthPercent,
                     degradation=v.FieldDeg,part=v.BulbPart,position=v.Pos}
+                local seconds=H.policy.nectarGrowthSeconds(rows[#rows],types)
+                rows[#rows].growthHours=seconds and seconds/3600 or nil
                 degradation[field]=v.FieldDeg
             end
         end
@@ -122,7 +124,7 @@ return function(H)
         if fieldAt(H.root().Position)~=p.field then return false end
         if p.kind=="harvest"then
             local v=row(p,f)
-            return v and(v.growth>=1 or p.nectarHarvest==true and v.growth>0 and v.age and v.age>=7200
+            return v and(v.growth>=1 or p.nectarHarvest==true and v.growth>0 and H.policy.nectarHarvestReady(v,types)
                 and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog))
                 and(H.root().Position-v.position).Magnitude<=12 or false
         end

@@ -72,6 +72,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_planters.luau')+')()(compile('+(Literal 'planter_policy.luau')+')(),compile('+(Literal 'planter_runtime.luau')+')(),Progression);total+=r.passed;print("planters",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_planter_adapter.luau')+')()('+(Literal 'planter_adapter.luau')+',compile('+(Literal 'planter_policy.luau')+')(),compile('+(Literal 'planter_age.luau')+')());total+=r.passed;print("planterAdapter",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_planter_age.luau')+')()(compile('+(Literal 'planter_age.luau')+')(),compile('+(Literal 'planter_policy.luau')+')());total+=r.passed;print("planterAge",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_quest_feeding.luau')+')()(compile('+(Literal 'quest_feeding.luau')+')(),QuestAssist);total+=r.passed;print("questFeeding",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_settings.luau')+')()(compile('+(Literal 'feather_settings.luau')+')());total+=r.passed;print("featherSettings",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_walk.luau')+')()(compile('+(Literal 'feather_walk.luau')+')(),compile('+(Literal 'feather_settings.luau')+')());total+=r.passed;print("featherWalk",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_atlas_path.luau')+')()(compile('+(Literal 'feather_atlas_path.luau')+')());total+=r.passed;print("atlasPath",r.passed)end'+"`n"

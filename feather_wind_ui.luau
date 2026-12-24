@@ -449,7 +449,8 @@ function UI.mount(parent,overlay,version,callbacks)
                     local target=ps.Targets and ps.Targets[name]
                     if target then pl[#pl+1]=string.format("%s: %.1fh / %.1fh",name,(ps.Nectar or{})[name]or 0,target)end
                 end
-                for _,v in ipairs(ps.Active or{})do pl[#pl+1]=string.format("%s · %s · %.1f%%",v.type,v.field,(v.growth or 0)*100)end
+                for _,v in ipairs(ps.Active or{})do pl[#pl+1]=string.format("%s · %s · %.1f%%%s",v.type,v.field,(v.growth or 0)*100,
+                    v.growthHours and string.format(" · %.1fh growth",v.growthHours)or"")end
                 update(planters,"SetDesc","planters",table.concat(pl,"\n"))
                 update(background,"SetDesc","background",state.background)
                 update(giftedTypes,"SetDesc","giftedTypes",state.giftedTypes~=nil and tostring(state.giftedTypes).." discovered gifted bee types" or "Waiting for discovery data...")

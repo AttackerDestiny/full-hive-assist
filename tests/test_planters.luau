@@ -4,6 +4,13 @@ return function(P,makeRuntime,Progression)
     check(P.insidePoint(0,-0.5,-65.91,40.35,65.75),"Native Sunflower planter 0.16 studs over edge remains mapped")
     check(not P.insidePoint(0,0,-67,40.35,65.75),"Edge tolerance does not accept unrelated ground")
     check(not P.insidePoint(0,25,0,40,65),"Vertically separated arenas are not merged")
+    local nativeTypes={["Red Clay"]={MaxGrowth=21600},Tacky={MaxGrowth=28800},["Blue Clay"]={MaxGrowth=21600}}
+    check(P.nectarHarvestReady({type="Red Clay",growth=0.738,age=3540},nativeTypes),"Atlas Red Clay growth-hours authorize harvest despite short tracked minimum")
+    check(P.nectarHarvestReady({type="Tacky",growth=0.719,age=3540},nativeTypes),"Atlas Tacky growth-hours survive inherited planter history")
+    check(not P.nectarHarvestReady({type="Blue Clay",growth=0.235,age=4560},nativeTypes),"Blue Clay below two growth-hours is not harvested")
+    check(P.nectarHarvestReady({type="Red Clay",growth=1/3},nativeTypes),"Native two-growth-hour boundary is exact")
+    check(not P.nectarHarvestReady({type="Red Clay",growth=1/3-0.000001},nativeTypes),"Growth time never rounds up before threshold")
+    check(not P.nectarHarvestReady({type="Unknown",growth=0.9},nativeTypes),"Unknown native duration cannot invent growth time")
     local owned={["Plastic Planter"]=true,["Red Clay Planter"]=true,["Blue Clay Planter"]=true}
     local t,profile=P.targets(owned)
     check(t.Motivating==23 and t.Comforting==23 and not t.Satisfying,"Starter reusable planters target two nectars, 23h each")

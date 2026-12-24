@@ -224,7 +224,7 @@ return function(Q,createSwitch,source)
     ok,acted,fed,switched=fixture("ready")
     check(ok and not acted and fed==0 and switched==1,"Existing level 12 enables Atlas only")
     -- Exercise the real quest-assist Basic Egg purchase branch with a receipt.
-    check(source:find('if(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end',1,true)~=nil,
+    check(source:find('if not a.mother and(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end',1,true)~=nil,
         "Background dispatcher runs the Basic Egg own objective after higher-priority work")
     local ownSegment=assert(source:match("(    local function assistQuest%(a,s%).-)\n    function R.inspect"))
     local ownFactory=assert(loadstring("return function(H,Q,env,report,player,pending,matchingQuest,finish) local state={};local function generate()error('unexpected generator')end;local activeNames={};local Actives={};local A={};local function onField()return true end;local function event()error('unexpected active item')end;"..ownSegment.." return assistQuest,state end"))()

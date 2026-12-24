@@ -26,6 +26,7 @@ try {
     $amuletPopup = Get-Content -LiteralPath amulet_popup.luau -Raw
     $amuletReconcile = Get-Content -LiteralPath amulet_reconcile.luau -Raw
     $questPolicy = Get-Content -LiteralPath quest_assist_policy.luau -Raw
+    $questFeeding = Get-Content -LiteralPath quest_feeding.luau -Raw
     $backgroundRuntime = Get-Content -LiteralPath background_runtime.luau -Raw
     $atlasConditionPolicy=Get-Content -LiteralPath atlas_condition_policy.luau -Raw
     $atlasConditionRuntime=Get-Content -LiteralPath atlas_condition_runtime.luau -Raw
@@ -80,7 +81,7 @@ try {
     if ([version]$version -ge [version]'1.6.1') { $progressionSources="local ProgressionFunds = (function()`n$progressionFunds`nend)()`n"+$progressionSources }
     if ([version]$version -ge [version]'1.6.5') { $progressionSources="local ProgressionHatchReceipt = (function()`n$progressionHatchReceipt`nend)()`n"+$progressionSources }
     if ([version]$version -ge [version]'1.6.6') { $progressionSources="local ProgressionBlenderReceipt = (function()`n$progressionBlenderReceipt`nend)()`n"+$progressionSources }
-    if ([version]$version -ge [version]'1.7.0') { $progressionSources="local AmuletPolicy = (function()`n$amuletPolicy`nend)()`nlocal QuestAssistPolicy = (function()`n$questPolicy`nend)()`nlocal createBackground = (function()`n$backgroundRuntime`nend)()`n"+$progressionSources }
+    if ([version]$version -ge [version]'1.7.0') { $progressionSources="local AmuletPolicy = (function()`n$amuletPolicy`nend)()`nlocal QuestAssistPolicy = (function()`n$questPolicy`nend)()`nlocal createQuestFeed = (function()`n$questFeeding`nend)()`nlocal createBackground = (function()`n$backgroundRuntime`nend)()`n"+$progressionSources }
     $windSources = ''
     $walkSource=Get-Content -LiteralPath feather_walk.luau -Raw
     $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.283"
+local SCRIPT_VERSION = "1.8.284"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -336,7 +336,7 @@ local function invokeRequest(remote, receiptBefore, ...)
         if remote.Name=="ConstructHiveCellFromEgg" then
             request.X,request.Y,request.Item,request.Amount=args[1],args[2],args[3],args[4]
             if receiptBefore and receiptBefore.Kind=="roll" then request.RollBefore=receiptBefore
-            elseif receiptBefore and (receiptBefore.Kind=="ssa-feed" or receiptBefore.Kind=="vicious-feed" or receiptBefore.Kind=="hive-level-feed") then request.FeedBefore=receiptBefore
+            elseif receiptBefore and (receiptBefore.Kind=="ssa-feed" or receiptBefore.Kind=="vicious-feed" or receiptBefore.Kind=="hive-level-feed"or receiptBefore.Kind=="quest-feed") then request.FeedBefore=receiptBefore
             else request.HatchBefore=receiptBefore end -- Copied before the request can yield.
         elseif remote.Name=="ItemPackageEvent" and type(args[2])=="table" then
             request.Item,request.Amount=args[2].Type,args[2].Amount
@@ -2065,12 +2065,16 @@ local function initializeProgression()
             return legacyCrabSwitch(name,desired,apply)
             end)
         end
-        background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,LevelPolicy=HiveLevelPolicy,
+        background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,QuestFeed=createQuestFeed,LevelPolicy=HiveLevelPolicy,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
             assertAtlasPaused=assertAtlasPaused,scan=scan,hiveFloor=hiveFloor,
             honeyReserve=hiveHoneyReserve,crabSwitch=crabSwitch,
+            questFoodAvailable=function(s,item)
+                local d=progression and progression.inspect(s)
+                return math.max(0,(s.Eggs[item]or 0)-(d and(d.reservedItems or{})[item]or 0))
+            end,
             setAtlasFireflies=function(enabled)
                 return setAtlasNamedToggle("Farm Fireflies","farmfireflies",enabled)
             end,

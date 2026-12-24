@@ -61,6 +61,10 @@ return function(H)
         assert(env.FullHiveUncertain==receipt,"Background receipt changed; reconcile before retry")
         env.FullHiveReconciledReceipts=env.FullHiveReconciledReceipts or{}
         env.FullHiveReconciledReceipts[tostring(receipt.Started)..":"..receipt.Name]={At=os.time(),Kind=receipt.Kind,Item=receipt.Item,NoReplay=true}
+        if receipt.Kind=="quest-feed"and receipt.FeedBefore then
+            report.LastQuestFeed={Before=clone(receipt.FeedBefore),AfterStock=s.Eggs[receipt.Item],At=os.time()}
+            env.FullHiveReconciledReceipts[tostring(receipt.Started)..":"..receipt.Name].FeedBefore=clone(receipt.FeedBefore)
+        end
         env.FullHiveUncertain=nil;report.Actions+=1
         report.LastBackgroundAction={Kind=receipt.Kind,Item=receipt.Item,Quest=receipt.Quest,At=os.time()}
         H.jellyBatchSpent(s.Eggs.RoyalJelly or 0)
@@ -150,7 +154,11 @@ return function(H)
         end
         return list
     end
-    local function questActions(s)return Q.actions(questFacts(s))end
+    local function questActions(s)
+        local actions,res=Q.actions(questFacts(s))
+        for _,a in ipairs(Q.motherFeeds(questFacts(s,nil,true)))do actions[#actions+1]=a end
+        return actions,res
+    end
     local function sparklesObjective(s)
         local rows={}
         for _,active in ipairs((s.Quests or{}).Active or{})do
@@ -317,6 +325,16 @@ return function(H)
             function(after)return A.generated(before,(((after.Totals or{}).ToyUses or{})[name]or 0),expectedType,offers(after))end)
         H.release();return true
     end
+    local feedQuest=H.QuestFeed({
+        blocked=function()return pending()or env.FullHiveStop or report.PauseRequested or not H.Config.AutoQuestAssist or H.Config.DryRun end,
+        available=function(s,a)return a.mother and H.questFoodAvailable(s,a.item)or(s.Eggs[a.item]or 0)end,
+        move=H.move,near=H.near,hiveFloor=H.hiveFloor,refresh=H.refresh,match=matchingQuest,cells=H.scan,
+        position=function()return assert(player.Character and player.Character:FindFirstChild("HumanoidRootPart")).Position end,
+        hivePosition=function()return H.hiveFloor().Position end,
+        paused=H.assertAtlasPaused,invoke=H.invokeFeed,receipt=function()return env.FullHiveUncertain end,
+        proven=function(a,n,s)
+            return Q.feedProgressProven(a,n,questFacts(s,a.mother and nil or{[a.quest]=true},a.mother), (s.Quests or{}).Completed)
+        end,finish=finish,release=H.release})
     local activeNames={Stinger="Stinger",Enzymes="Enzymes",Oil="Oil",MagicBean="Magic Bean",FieldDice="Field Dice",CloudVial="Cloud Vial",Coconut="Coconut",RedExtract="Red Extract",BlueExtract="Blue Extract"}
     local function assistQuest(a,s)
         state.Quest=a.quest..": "..a.item.." ("..a.remaining.." remaining)"
@@ -366,18 +384,7 @@ return function(H)
             local fresh=H.refresh();assert(accepted and(fresh.Eggs.Gold or 0)==n+1,"Quest Gold Egg purchase uncertain; do not retry")
             finish(receipt,fresh);H.release();return true
         elseif a.mode=="feed"then
-            local count=math.min(a.remaining,s.Eggs.MoonCharm or 0);if count<1 then return false end
-            H.move(H.hiveFloor());H.near(H.hiveFloor());s=H.refresh();local now=matchingQuest(s,a)
-            if not now then H.release();return false end
-            count=math.min(now.remaining,s.Eggs.MoonCharm or 0);if count<1 then H.release();return false end
-            local cells=H.scan(s);local c=cells[1];if not c then H.release();return false end
-            local before=s.Eggs.MoonCharm or 0;local beforeType=c.bee.Type;local beforeGift=table.find(c.bee.Traits or{},"Gifted")~=nil
-            H.near(H.hiveFloor());H.assertAtlasPaused()
-            local remain,ok=H.invoke(H.Events.ConstructHiveCellFromEgg,c.x,c.y,"MoonCharm",count,false)
-            local receipt=env.FullHiveUncertain;local fresh=H.refresh();local b=(fresh.Honeycomb["x"..c.x]or{})["y"..c.y]
-            assert(ok and remain==before-count and(fresh.Eggs.MoonCharm or 0)==remain and b and b.Type==beforeType
-                and(not beforeGift or table.find(b.Traits or{},"Gifted")),"Quest feeding uncertain; no retry")
-            finish(receipt,fresh);H.release();return true
+            return feedQuest(a,s)
         end
         if(a.mode=="field"or a.mode=="coconut")and not onField()then return false end
         local name=activeNames[a.item];local active=name and Actives.Get(name)
@@ -656,6 +663,9 @@ return function(H)
         -- Item uses need no honey or movement. Saving must not starve an
         -- active objective while Atlas is already farming in a valid field.
         if R.consumables(s)then return true end
+        if H.Config.AutoQuestAssist then
+            for _,a in ipairs(quests)do if a.mother and assistQuest(a,s)then return true end end
+        end
         if H.Config.AutoAmulets then
             if target then
                 state.Amulet="Saving for "..target.name
@@ -667,7 +677,7 @@ return function(H)
                 end
             else
                 -- Reserve active Hive Minded Bias food before Moon generation.
-                for _,a in ipairs(quests)do if a.mode=="feed"and H.Config.AutoQuestAssist and assistQuest(a,s)then return true end end
+                for _,a in ipairs(quests)do if not a.mother and a.mode=="feed"and H.Config.AutoQuestAssist and assistQuest(a,s)then return true end end
             end
             if gearMoonReserve<=0 and not A.moonGood(A.read((s.Amulets or{}).Moon))and(s.Eggs.MoonCharm or 0)>=100+(res.MoonCharm or 0)then
                 if generate("Moon Amulet Generator",s,{category="Eggs",amount=100})then return true end
@@ -683,7 +693,7 @@ return function(H)
             -- Basic Egg acquisition is deliberately the final quest action:
             -- gear/amulet priorities above retain their Honey before it buys.
             for _,a in ipairs(quests)do
-                if(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end
+                if not a.mother and(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end
             end
         end
         return false

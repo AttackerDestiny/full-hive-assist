@@ -9,6 +9,19 @@ function P.insidePoint(x,y,z,halfX,halfZ)
     -- Native planter positions can lie a fraction of a stud over a zone edge.
     return math.abs(x)<=halfX+1 and math.abs(z)<=halfZ+1 and math.abs(y)<25
 end
+function P.nectarGrowthSeconds(planter,types)
+    local def=types and types[planter.type]
+    local duration=def and def.MaxGrowth;local growth=planter.growth
+    if type(duration)~="number"or duration~=duration or duration<=0 or duration>=math.huge
+        or type(growth)~="number"or growth~=growth or growth<0 or growth>1 then return nil end
+    -- Atlas Nectar mode: percent * base full-growth hours. This is not wall-clock age.
+    return growth*duration
+end
+function P.nectarHarvestReady(planter,types)
+    local progress=P.nectarGrowthSeconds(planter,types)
+    return progress~=nil and progress>=7200
+        or type(planter.age)=="number"and planter.age>=7200 and planter.age<math.huge
+end
 function P.receiptProof(receipt,inventory,active,owner,job)
     if type(receipt)~="table"or receipt.Owner~=owner or receipt.Job~=job or type(receipt.Actors)~="table"
         or type(receipt.Inventory)~="number"or receipt.Inventory<0 or receipt.Inventory%1~=0
@@ -76,7 +89,7 @@ function P.plan(f)
     base.purchase=nextId;base.material=goal
     local used,occupied,nectars={},{},{}
     local complete=P.baseFour(f.owned)
-    if complete and not goal then base.reason="Planters growing; nectar harvest at 2 hours or full growth"end
+    if complete and not goal then base.reason="Nectar harvest at 2 growth-hours or full growth"end
     for _,v in ipairs(f.active)do
         used[v.type]=true;occupied[v.field]=true
         local n=P.nectar(v.field);if n then nectars[n]=(nectars[n]or 0)+1 end
@@ -84,10 +97,10 @@ function P.plan(f)
         if v.growth>=1 and f.allowed[v.field]then
             base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;return base
         end
-        if complete and not goal and f.allowed[v.field]and v.growth>0 and type(v.age)=="number"and v.age>=7200
+        if complete and not goal and f.allowed[v.field]and v.growth>0 and P.nectarHarvestReady(v,f.types)
             and n and targets[n]and type(f.nectar[n])=="number"and f.nectar[n]<targets[n]then
             base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;base.nectarHarvest=true
-            base.reason="Two-hour nectar maintenance (material reward not assumed)";return base
+            base.reason="Nectar growth-time maintenance (material reward not assumed)";return base
         end
     end
     if #f.active>=3 then return base end

@@ -62,6 +62,32 @@ function P.duringSaving(a)
     return a and(a.mode=="field"or a.mode=="active"or a.mode=="coconut")or false
 end
 
+P.motherFoods={Treat=true,Strawberry=true,Blueberry=true,SunflowerSeed=true,Pineapple=true}
+function P.motherFeeds(quests)
+    local out={}
+    for _,q in ipairs(quests or{})do if q.active==true and q.npc=="Mother Bear"and type(q.name)=="string"and type(q.key)=="string"then
+        for _,t in ipairs(q.tasks or{})do
+            if t.type=="Use Items"and P.motherFoods[t.item]and type(t.index)=="number"and t.index>=1 and t.index%1==0
+                and type(t.current)=="number"and type(t.goal)=="number"
+                and t.current>=0 and t.current%1==0 and t.goal%1==0 and t.goal>t.current and t.goal<=1000000 then
+                out[#out+1]={quest=q.name,questKey=q.key,index=t.index,item=t.item,mode="feed",mother=true,
+                    current=t.current,goal=t.goal,remaining=t.goal-t.current}
+            end
+        end
+    end end
+    return out
+end
+function P.feedProgressProven(a,count,quests,completed)
+    if type(count)~="number"or count<1 or count%1~=0 or count>a.remaining then return false end
+    for _,q in ipairs(quests or{})do if q.name==a.quest and q.key==a.questKey and q.active==true then
+        for _,t in ipairs(q.tasks or{})do if t.index==a.index and t.type=="Use Items"and t.item==a.item then
+            return t.goal==a.goal and type(t.current)=="number"and t.current>=a.current+count
+        end end
+    end end
+    for _,q in ipairs(completed or{})do if q==a.quest or type(q)=="table"and q.Name==a.quest then return true end end
+    return false
+end
+
 function P.sparklesTokenObjective(quests)
     local best
     for _,q in ipairs(quests or{})do
