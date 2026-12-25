@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    # Enabled once the existing project's deployment credential has been connected.
+    # Repository variable permits an explicit deployment pause without changing the source.
     if: ${{ vars.SUPABASE_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     defaults:
@@ -29,8 +29,8 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'gjranweomntchgvxvsix' }}
       ALLOWED_ORIGINS: ${{ vars.SUPABASE_ALLOWED_ORIGINS }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # reviewed v1
         with:
           version: 3.8.0
       - name: Configure approved dashboard origins

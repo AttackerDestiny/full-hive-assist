@@ -6,9 +6,13 @@ Backend: existing Supabase project `gjranweomntchgvxvsix`, https://gjranweomntch
 
 ## Current state
 
-The backend already hosts the database, authentication and three Edge Functions. Both provider apps are installed; Supabase MCP access was verified. Vercel CLI sign-in succeeded as attackerdestiny, and project `feather-dashboard` was created under Ball (`ball-beba`, project ID `prj_8IWtQjY4TkFqaaBwBfWP796ClCHh`). Its root is `dashboard`, framework Vite, Node24, build/install/output configured; public Supabase browser variables are installed for Production and Preview. Native Vercel Git linking requires the user to authorize the Vercel GitHub app for this repository. Backend continuous deployment additionally needs its GitHub Actions deployment credential. A production URL and end-to-end verification will be recorded after deployment.
+Production dashboard: **https://feather-dashboard-olive.vercel.app** (also https://feather-dashboard-ball-beba.vercel.app).
 
-## One-time provider setup
+Vercel project `feather-dashboard` is under Ball (`ball-beba`, ID `prj_8IWtQjY4TkFqaaBwBfWP796ClCHh`) and is connected to `AttackerDestiny/full-hive-assist`, production branch `main`. Its root is `dashboard`, framework Vite, Node24, with public Supabase browser variables for Production and Preview. The existing Supabase project/database/account rows are reused. GitHub's Supabase deployment credential is configured and the backend workflow is enabled. Exact approved browser origins are versioned in `_shared/deployment.ts` and mirrored in the repository deployment variable; arbitrary Vercel preview origins are not allowed.
+
+Initial production deployment: `dpl_Bde4s8kS5ERLE4HFQouvza3tvMUA`, built successfully from the uploaded Git-synced source. Final Git-triggered deployment and end-to-end results are recorded below after they complete.
+
+## Recreate this setup in another environment
 
 1. Connect the user's Vercel and Supabase accounts. Reuse the existing Supabase project; do not create a second database/workspace or replace existing account data.
 2. Import `AttackerDestiny/full-hive-assist` into Vercel. Select `dashboard` as Root Directory, Vite, Node24, production branch `main`. The included `vercel.json` installs with `npm ci`, builds with `npm run build`, publishes `dist` and supports direct SPA links.
