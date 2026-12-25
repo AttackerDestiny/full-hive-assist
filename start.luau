@@ -8,7 +8,7 @@ env.FullHiveLoaderBusy=true
 local ok,chunk=pcall(function()
     local compile=loadstring or load
     assert(type(compile)=="function","Executor does not expose loadstring/load")
-    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/6ef7957/core.luau?reload="..tostring(os.time()),true)
+    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/e39e97f/core.luau?reload="..tostring(os.time()),true)
     local header="-- Full Hive Assist for Atlas / Arceus X Android / Potassium."
     assert(type(source)=="string" and source:sub(1,#header)==header,"Downloaded content is not the Feather bundle")
     if not env.FullHiveAtlasLoaderDispatched then
@@ -19,7 +19,7 @@ local ok,chunk=pcall(function()
         assert(player,"Local player unavailable for Atlas startup")
         startup.State="staggering"
         task.wait(player.UserId%13)
-        local atlasRevision="6ef7957"
+        local atlasRevision="e39e97f"
         startup.AtlasRevision=atlasRevision
         local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/"..atlasRevision.."/artifacts/atlas_headless.lua",true)
         -- Cooperative Atlas yields internally. Warm up without imposing an FPS minimum.
