@@ -319,3 +319,5 @@ Atlas base config (v1.8.291 / loader1.4.1): supplied Test.txt is stored in atlas
 
 
 Feather web dashboard (v1.8.292): see [dashboard/README.md](dashboard/README.md). It is linked to the full headless runtime through feather_dashboard.luau, not a replacement mini-assist. Latest human key-only login supersedes the supplied UI kit's OAuth requirement. Dashboard master and ingestion keys remain private in ignored local files and account-specific executor config; no keys ship in the bundle. Production Atlas no longer contains the destructive decorations callback that removed fences/barriers/hive supports, and the embedded Star walker no longer disables nearby fence collisions. Normal collision-aware walking and gates remain.
+
+Dashboard live release verification: [dashboard/VERIFICATION.md](dashboard/VERIFICATION.md). Final current sessions all verified v1.8.293 with connected telemetry; loader1.4.3. Private workspace key is stored locally only; use the key login at the local dashboard.
