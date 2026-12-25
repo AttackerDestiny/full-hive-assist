@@ -39,7 +39,10 @@ return function(make,N,atlas,runtime)
     check(atlas:find('local Settings=config.AddFolder("Settings",true)',1,true),"Removing motion controls preserves independent saved-settings folder")
     for _,class in ipairs({"ScreenGui","Frame","TextButton","ImageButton","TextLabel","ScrollingFrame"})do
         check(not atlas:find('Instance.new("'..class..'")',1,true),"Atlas allocates no custom UI "..class)
+        check(not runtime:find('Instance.new("'..class..'")',1,true),"Feather allocates no custom UI "..class)
     end
+    check(not runtime:find('TweenService',1,true),"Feather runtime contains no tween service")
+    check(not atlas:find('TeleportService',1,true),"Production Atlas has no automatic reconnect dispatch")
     check(runtime:find('Report.Headless=true',1,true)and not runtime:find('local gui,parent=makeStatusGui()',1,true),"Feather startup does not build its interface")
     return{passed=n}
 end
