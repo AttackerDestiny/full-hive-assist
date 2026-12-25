@@ -115,7 +115,7 @@ return function(H)
             Red={"Mushroom Field","Strawberry Field","Rose Field","Pepper Patch"},
             White={"Sunflower Field","Dandelion Field","Spider Field","Pineapple Patch","Coconut Field"}}
         for color,fields in pairs(fieldColors)do for _,field in ipairs(fields)do colors[field]={[color]=1}end end
-        return {owned=f.ownedGear,inventory=s.Eggs,catalog=c,active=rows,available=available,allowed=access,
+        return {capacity=f.capacity,owned=f.ownedGear,inventory=s.Eggs,catalog=c,active=rows,available=available,allowed=access,
             nectar=nectar,types=types,colors=colors,lastFields=state.LastFields,degradation=degradation,items=items,session=s.LoadTime,now=os.time()}
     end
     local function row(p,f)
@@ -144,6 +144,7 @@ return function(H)
                 and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields,f.now))
                 and(H.root().Position-v.position).Magnitude<=12 or false
         end
+        if p.type=="Ticket"and not H.policy.ticketAllowed(f.capacity)then return false end
         local active=actives.Get(display[p.type])
         local cost=active and active.Cost
         return active and cost and cost.Type==items[p.type]and cost.Category=="Eggs"and cost.Amount==1

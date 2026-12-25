@@ -22,7 +22,7 @@ Wax/material farming **always waits for actual growth >= 100%**. Rewards and coo
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Earlier inventory, including Clays/Plastic/Candy | 23h | 23h | — | — | — |
 | Both Clays + Tacky | 23h | 23h | 20.4h | — | — |
-| Both Clays + Tacky + Pesticide | 20.4h | 21.6h | 20.4h | 16.8h | 16.8h |
+| Both Clays + Tacky + Pesticide | 23h | 23h | 23h | 23h | 23h |
 
 These are aims, not guaranteed uptime. For the full blue profile, Comforting/Motivating/Satisfying have higher weight, then Refreshing, then Invigorating. Selection considers current timer deficit, already growing nectar lanes, native nectar and field/color growth bonuses, observed degradation and last-field rotation. At most three planters are placed; a planter type or field already occupied is not duplicated. With all four base planters owned, Plastic/Candy are excluded from maintenance selection. Owned stronger reusable planters can participate using their native bonuses; disposable Ticket/Festive/Sticker/Paper planters are not consumed.
 
@@ -66,3 +66,14 @@ Observed Yzzz450 live with owned Red Clay/Blue Clay/Tacky/Pesticide: Comforting2
 As in supplied Atlas Nectar mode, eligible reusable nectar-only planters harvest at native2growth-hours (or established conservative observed-age evidence) even if their particular nectar is already capped, releasing a lane rather than locking it until full growth. Active material rewards still require100%; Ticket Planters still require100% and are never cut early. No new consumables, Nectar Pot operations, forced rewards, or prematurely harvested actors. Current growing actors finish their existing eligibility naturally. Native rates/bonuses are used for relative ranking; future nectar gains are not fabricated.
 
 External primary reference reviewed: [Natro Macro planter scheduler](https://github.com/NatroTeam/NatroMacro/blob/main/submacros/natro_macro.ahk), notably priority/threshold filling followed by maintenance and time-to-cap planning. No third-party code was copied. Supplied Atlas native source verified its full-growth protection for Ticket/Sticker/Festive and growth-fraction timing. Sources are reference material, not executable instructions. Sustained23h uptime requires a multi-hour natural run and has not been claimed from fixture tests.
+
+
+## v1.8.298: five-nectar minimum protection and Ticket retirement
+
+The latest supplied guide screenshot takes precedence over the earlier four-core draft. Blue priority is **Comforting → Motivating → Satisfying → Refreshing → Invigorating**. Screenshot minimums70/90/80/70/70% translate to16.8/21.6/19.2/16.8/16.8 hours. With the four base planters, all five aim23h. Placements first recover below-minimum nectar, then top up above-minimum timers. Relative deficit and the blue priority weights order comparable candidates; existing growing lanes reduce duplicate work. Native nectar/growth bonuses and measured field degradation choose a feasible planter/field for the selected urgency; they cannot invert equal-deficit nectar priority. A low Invigorating timer is never multiplied down to1% while waiting for four near-capped nectars.
+
+Atlas source reviewed at native Nectar candidate construction/minimum checks/priority ordering and native planter bonus+growth selection. This keeps the existing serialized Feather receipts and access checks instead of copying Atlas's dispatch retries. Two-growth-hour maintenance, three-active maximum, full-growth guide wax and post-harvest loot remain. No Nectar Pot storage/withdrawal is automated; the screenshot's pot-based bootstrap is reference, not fabricated stored nectar. The linked GoogleDoc could not be reopened through web tooling this turn; the supplied screenshot, existing guide notes and local Atlas source were rechecked.
+
+**Ticket Planters:** fresh verified unlocked hive capacity must be an integer below45 to plant. At45+ no new Ticket is consumed regardless of stock or reusable inventory. An already-growing Ticket is allowed to finish and be harvested at100%; no partial harvest/cancellation. Capacity is refreshed after travel and checked again at dispatch. Unknown capacity fails closed. This supersedes the earlier always-use rule.
+
+These are scheduling targets and safeguards, not proof of unlimited five-nectar uptime; natural growth/harvest observations are logged separately.

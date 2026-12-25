@@ -50,7 +50,7 @@ return function(H)
         local f=H.facts(s,state)
         if not f then report.Planters={Status="Planter data unavailable; no actions sent"};return false end
         local p=H.policy.plan(f)
-        report.Planters={Status=p.reason,Profile=p.profile,Targets=p.targets,Nectar=f.nectar,Active=f.active,
+        report.Planters={Status=p.reason,Profile=p.profile,Targets=p.targets,Minimums=p.minimums,Priority=H.policy.nectarOrder,TicketAllowed=p.ticketAllowed,Nectar=f.nectar,Active=f.active,
             NextPurchase=p.purchase,Material=p.material,Action=p.kind,Field=p.field,Type=p.type,AtlasDisabled=not H.dryRun()}
         if p.kind=="wait"then return false end
         if H.dryRun()then report.Planters.Status="Dry run: "..p.kind.." "..p.type.." in "..p.field;return false end

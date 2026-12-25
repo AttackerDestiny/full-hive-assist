@@ -55,9 +55,14 @@ function P.baseFour(owned)
     return owned["Red Clay Planter"]==true and owned["Blue Clay Planter"]==true
         and owned.TackyPlanter==true and owned["Pesticide Planter"]==true
 end
+P.nectarOrder={"Comforting","Motivating","Satisfying","Refreshing","Invigorating"}
+P.minimums={Comforting=16.8,Motivating=21.6,Satisfying=19.2,Refreshing=16.8,Invigorating=16.8}
+function P.ticketAllowed(capacity)
+    return type(capacity)=="number"and capacity==capacity and capacity%1==0 and capacity>=1 and capacity<45
+end
 function P.targets(owned)
     if P.baseFour(owned)then
-        return {Comforting=23,Motivating=23,Satisfying=23,Refreshing=23,Invigorating=12},"Four core nectars + secondary Invigorating"
+        return {Comforting=23,Motivating=23,Satisfying=23,Refreshing=23,Invigorating=23},"Five nectars: priority + minimum protection"
     end
     if owned.TackyPlanter and owned["Red Clay Planter"]and owned["Blue Clay Planter"]then
         return {Comforting=23,Motivating=23,Satisfying=20.4},"Three nectars"
@@ -104,7 +109,7 @@ function P.materialGoal(owned,inventory,catalog,history,now)
 end
 function P.plan(f)
     local targets,profile=P.targets(f.owned)
-    local base={kind="wait",reason="Planters growing to 100%",targets=targets,profile=profile}
+    local base={kind="wait",reason="Planters growing to 100%",targets=targets,profile=profile,minimums=P.baseFour(f.owned)and P.minimums or nil,ticketAllowed=P.ticketAllowed(f.capacity)}
     local goal,nextId=P.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields,f.now)
     base.purchase=nextId;base.material=goal
     local used,occupied,nectars={},{},{}
@@ -127,9 +132,8 @@ function P.plan(f)
     if goal and not used[goal.planter]and not occupied[goal.field]and f.available[goal.planter]and f.allowed[goal.field]then
         base.kind="plant";base.type=goal.planter;base.field=goal.field;return base
     end
-    -- Consumable Ticket Planters always get the next available lane, even
-    -- with three or more reusable types. Never interrupt a growing actor.
-    if f.available.Ticket and not used.Ticket and f.types.Ticket and f.types.Ticket.Reusable==false then
+    -- Ticket farming ends at45 unlocked cells. Existing actors still finish at100%.
+    if P.ticketAllowed(f.capacity)and f.available.Ticket and not used.Ticket and f.types.Ticket and f.types.Ticket.Reusable==false then
         local best,score
         for nectar,target in pairs(targets)do
             local held=f.nectar[nectar]
@@ -143,23 +147,22 @@ function P.plan(f)
         if best then base.kind="plant";base.type="Ticket";base.field=best.field;base.nectar=best.nectar
             base.reason="Ticket Planter: nectar field, harvest only at 100% for tickets";return base end
     end
-    local best,bestScore
-    local coreMinimum=24
-    if complete then for _,key in ipairs({"Comforting","Motivating","Satisfying","Refreshing"})do
-        local held=f.nectar[key];if type(held)~="number"then base.reason="Nectar duration unavailable";return base end
-        coreMinimum=math.min(coreMinimum,held)
-    end end
-    for nectar,target in pairs(targets)do
+    local best,bestScore,bestTier,bestUrgency
+    for priority,nectar in ipairs(P.nectarOrder)do
+        local target=targets[nectar]
+        if target then
         local held=f.nectar[nectar]
         if type(held)~="number"or held~=held or held<0 then base.reason="Nectar duration unavailable";return base end
         local deficit=math.max(0,target-held)
-        -- Account for lanes already growing this nectar, without inventing future stock.
-        local weight=({Comforting=1.5,Motivating=1.5,Satisfying=1.5,Refreshing=1.15,Invigorating=1})[nectar]
-        local urgency=math.max(0.02,deficit/target)*weight/(1+(nectars[nectar]or 0)*2)
-        if complete and nectar=="Invigorating"then
-            urgency=urgency*(coreMinimum<18 and 0.01 or coreMinimum<20 and 0.2 or 0.8)
-        end
-        if deficit>0 or complete then for _,field in ipairs(P.fields[nectar])do
+        local minimum=complete and P.minimums[nectar]or target
+        local below=held<minimum
+        local tier=below and 2 or 1
+        -- Recover below-minimum nectars before ordinary top-ups. Blue priority
+        -- breaks comparable deficits; low Invigorating is never multiplied away.
+        local missing=below and(minimum-held)/minimum or deficit/target
+        local urgency=math.max(0.02,missing)*(1+(6-priority)*0.08)/(1+(nectars[nectar]or 0)*2)
+        local laneLimit=below and 2 or 1
+        if (deficit>0 or complete)and(nectars[nectar]or 0)<laneLimit then for _,field in ipairs(P.fields[nectar])do
             if f.allowed[field]and not occupied[field]then
                 for name,info in pairs(f.types)do
                     local baseFour=P.baseFour(f.owned)
@@ -174,15 +177,16 @@ function P.plan(f)
                         local degradation=math.clamp(f.degradation[field]or 0,0,1)
                         local score=urgency*bonus*growth*(1-degradation*0.8)
                         local key=name..":"..field
-                        if not best or score>bestScore or score==bestScore and key<best.key then
-                            best={type=name,field=field,nectar=nectar,key=key};bestScore=score
+                        if not best or tier>bestTier or tier==bestTier and(urgency>bestUrgency or urgency==bestUrgency and(score>bestScore or score==bestScore and key<best.key))then
+                            best={type=name,field=field,nectar=nectar,key=key};bestScore=score;bestTier=tier;bestUrgency=urgency
                         end
                     end
                 end
             end
         end end
     end
-    if best then base.kind="plant";base.type=best.type;base.field=best.field;base.nectar=best.nectar
+    end
+    if best then base.kind="plant";base.reason=bestTier==2 and "Recovering nectar below guide minimum"or"Topping up five nectars in blue priority";base.type=best.type;base.field=best.field;base.nectar=best.nectar
     else base.reason=goal and("Waiting for "..goal.planter.." to farm "..goal.item.." in "..goal.field.." at 100% growth")or"Nectar targets covered; waiting for growth or accessible fields"end
     return base
 end

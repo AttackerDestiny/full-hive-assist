@@ -127,29 +127,61 @@ return function(P,makeRuntime,Progression)
         check(h.env.FullHiveTask==task and h.env.FullHiveDiscoveryLease==lease and task.Admission==4000,"Planter job preserves exact hive task and discovery lease")
     end
     do
-        local f={owned={},inventory={TicketPlanter=2},catalog={gear={}},active={},available={Ticket=true},allowed={["Dandelion Field"]=true,["Sunflower Field"]=true},nectar={Comforting=0,Motivating=0},types={Ticket={Reusable=false,MaxGrowth=7200}},colors={},lastFields={},degradation={}}
+        local f={capacity=44,owned={},inventory={TicketPlanter=2},catalog={gear={}},active={},available={Ticket=true},allowed={["Dandelion Field"]=true,["Sunflower Field"]=true},nectar={Comforting=0,Motivating=0},types={Ticket={Reusable=false,MaxGrowth=7200}},colors={},lastFields={},degradation={}}
         local p=P.plan(f);check(p.kind=="plant"and p.type=="Ticket","Ticket used with fewer than three owned planters")
         f.owned={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true};f.nectar={Comforting=24,Motivating=24,Satisfying=24,Refreshing=24,Invigorating=24}
         p=P.plan(f);check(p.kind=="plant"and p.type=="Ticket","Ticket used even with all permanent planters and full nectar")
+        f.capacity=45;check(P.plan(f).type~="Ticket","Ticket farming stops exactly45 unlocked slots")
+        f.capacity=50;check(P.plan(f).type~="Ticket","Ticket farming remains off after45")
+        f.capacity=nil;check(P.plan(f).type~="Ticket","Unknown unlocked capacity never consumes Ticket")
+        f.capacity=44
         f.active={{actor=1,type="Ticket",field="Dandelion Field",growth=.99,age=999999}};f.nectar.Comforting=0
         check(P.plan(f).kind~="harvest","Ticket cannot be harvested early even after two hours")
-        f.active[1].growth=1;p=P.plan(f);check(p.kind=="harvest"and not p.nectarHarvest,"Ticket harvested at exactly100percent")
+        f.capacity=45;f.active[1].growth=1;p=P.plan(f);check(p.kind=="harvest"and not p.nectarHarvest,"Ticket harvested at exactly100percent")
         local receipt={Owner=1,Job="j",Kind="planter-harvest",Actor=1,Actors={[1]=true},Type="Ticket",Item="TicketPlanter",Inventory=2,Growth=1,Consumable=true}
         check(P.receiptProof(receipt,{TicketPlanter=2},{},1,"j"),"Consumable harvest removes exact actor without returning a planter")
         check(not P.receiptProof(receipt,{TicketPlanter=3},{},1,"j"),"Unexpected inventory delta remains unresolved")
         check(not P.receiptProof(receipt,{TicketPlanter=2},f.active,1,"j"),"Actor must actually disappear")
     end
     do
-        local f={owned={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true},inventory={},catalog={gear={}},active={},available={Pesticide=true},allowed={},nectar={Comforting=23,Motivating=5,Satisfying=23,Refreshing=23,Invigorating=0},types={Pesticide={Reusable=true,MaxGrowth=36000,NectarMultipliers={Motivating=1.3,Satisfying=1.3},GrowthMultipliers={Zones={["Spider Field"]=1.3}}}},colors={},lastFields={Pesticide="Spider Field"},degradation={["Spider Field"]=0}}
+        local f={owned={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true},inventory={},catalog={gear={}},active={},available={Pesticide=true},allowed={},nectar={Comforting=23,Motivating=5,Satisfying=23,Refreshing=23,Invigorating=8},types={Pesticide={Reusable=true,MaxGrowth=36000,NectarMultipliers={Motivating=1.3,Satisfying=1.3},GrowthMultipliers={Zones={["Spider Field"]=1.3}}}},colors={},lastFields={Pesticide="Spider Field"},degradation={["Spider Field"]=0}}
         for _,fields in pairs(P.fields)do for _,field in ipairs(fields)do f.allowed[field]=true end end
-        local targets=P.targets(f.owned);check(targets.Comforting==23 and targets.Motivating==23 and targets.Satisfying==23 and targets.Refreshing==23,"Base four maintain23h primary targets")
-        local p=P.plan(f);check(p.kind=="plant"and p.nectar=="Motivating"and p.field=="Spider Field","Native boosted Spider favored over old-field penalty and secondary Invigorating")
-        f.nectar.Motivating=23;p=P.plan(f);check(p.nectar=="Invigorating","Secondary nectar admitted once primary four are stable")
+        local targets=P.targets(f.owned);check(targets.Comforting==23 and targets.Motivating==23 and targets.Satisfying==23 and targets.Refreshing==23 and targets.Invigorating==23,"Base four maintain23h primary targets")
+        local p=P.plan(f);check(p.kind=="plant"and p.nectar=="Motivating"and p.field=="Spider Field","Comparable deficits honor Motivating priority and native boosted Spider")
+        f.nectar.Motivating=23;p=P.plan(f);check(p.nectar=="Invigorating","Invigorating recovers when other nectars reach their floors")
         f.active={{actor=1,type="Pesticide",field="Spider Field",growth=.2}};p=P.plan(f)
         check(p.kind=="harvest"and p.nectarHarvest,"Native two-growth-hour harvest releases capped lanes for rotation")
         f.active[1].growth=.1999;p=P.plan(f);check(p.kind~="harvest","Nectar-only harvesting never fabricates2h eligibility")
         f.available={Pesticide=false,["Blue Clay"]=true};f.active={};f.types["Blue Clay"]={Reusable=true,MaxGrowth=21600,NectarMultipliers={Refreshing=1.2,Comforting=1.2},GrowthMultipliers={Colors={Blue=1.25}}};f.colors["Blue Flower Field"]={Blue=1};f.nectar.Refreshing=4;p=P.plan(f)
         check(p.nectar=="Refreshing"and p.field=="Blue Flower Field","Low Refreshing uses Blue Clay native blue growth boost")
+    end
+    do
+        local owned={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true}
+        local f={capacity=45,owned=owned,inventory={},catalog={gear={}},active={},available={Tacky=true},allowed={},nectar={},types={Tacky={Reusable=true,MaxGrowth=28800}},colors={},lastFields={},degradation={}}
+        for _,fields in pairs(P.fields)do for _,field in ipairs(fields)do f.allowed[field]=true end end
+        for _,key in ipairs(P.nectarOrder)do f.nectar[key]=0 end
+        check(P.plan(f).nectar=="Comforting","Equal deficits retain first blue priority")
+        f.nectar.Comforting=23;check(P.plan(f).nectar=="Motivating","Second priority follows Comforting")
+        f.nectar.Motivating=23;check(P.plan(f).nectar=="Satisfying","Third priority follows Motivating")
+        f.nectar.Satisfying=23;check(P.plan(f).nectar=="Refreshing","Fourth priority follows Satisfying")
+        f.nectar.Refreshing=23;check(P.plan(f).nectar=="Invigorating","Fifth nectar never waits for24h or gets disabled")
+        f.nectar={Comforting=17,Motivating=22,Satisfying=20,Refreshing=17,Invigorating=1}
+        check(P.plan(f).nectar=="Invigorating","Depleted fifth nectar recovers before healthy higher-priority top-ups")
+        f.nectar.Invigorating=23;f.nectar.Comforting=0;f.nectar.Motivating=0
+        f.types.Tacky.NectarMultipliers={Motivating=100}
+        check(P.plan(f).nectar=="Comforting","Planter bonus cannot overturn equal-deficit nectar priority")
+        f.active={{actor=9,type="Red Clay",field="Dandelion Field",growth=.1}}
+        check(P.plan(f).nectar=="Motivating","Existing lane reduces duplicate work without claiming future nectar")
+        check(P.minimums.Comforting==16.8 and P.minimums.Motivating==21.6 and P.minimums.Satisfying==19.2 and P.minimums.Refreshing==16.8 and P.minimums.Invigorating==16.8,"Guide70/90/80/70/70percent minimums preserved")
+        check(not P.ticketAllowed(45)and P.ticketAllowed(44)and not P.ticketAllowed(44.5),"Ticket uses exact unlocked integer boundary")
+    end
+    do
+        local h,counts=fixture("plant")
+        local f={capacity=44,owned={},inventory={TicketPlanter=1},catalog={gear={}},active={},available={Ticket=true},allowed={["Dandelion Field"]=true},nectar={Comforting=0,Motivating=0},types={Ticket={Reusable=false,MaxGrowth=7200}},colors={},lastFields={},degradation={},items={Ticket="TicketPlanter"}}
+        h.policy=P;h.facts=function()return f end
+        h.move=function()f.capacity=45 end
+        local w=makeRuntime(h);w.step({})
+        check(select(1,counts())==0 and not h.env.FullHiveUncertain,"Slot45 unlocked during travel rejects Ticket before dispatch without receipt")
     end
     return {passed=passed}
 end
