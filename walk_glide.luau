@@ -3,7 +3,7 @@
 return function(H)
     local world=H.world
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Terrain','Leaderboards'})do
+    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Terrain','Leaderboards'})do
         local root=world:FindFirstChild(name);if root then roots[#roots+1]=root end
     end
     params.FilterDescendantsInstances=roots

@@ -5,7 +5,7 @@ return function(world,closed)
   local delta=to-from;local flat=Vector3.new(delta.X,0,delta.Z)
   if flat.Magnitude<.1 or flat.Magnitude>45 then return false end
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Terrain","Leaderboards"})do
+  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Platforms","Terrain","Leaderboards"})do
    local object=world:FindFirstChild(name);if object then roots[#roots+1]=object end
   end
   params.FilterDescendantsInstances=roots

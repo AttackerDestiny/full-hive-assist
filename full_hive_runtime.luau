@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.310"
+local SCRIPT_VERSION = "1.8.311"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -873,7 +873,7 @@ local function move(part,pickup)
                 glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
-                capabilities=function()local stats=Cache:Get();return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true}end,
+                capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,gravity=workspace.Gravity}end,
                 functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
                 nativeBinding=function()
                     local native=env.FullHiveAtlasHeadless

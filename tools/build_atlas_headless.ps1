@@ -12,9 +12,14 @@ $source=$source.Substring(0,$followStart)+"    local createWalkCorridor=(functio
 $pathStart=$source.IndexOf('local cannonLabels=')
 $pathEnd=$source.IndexOf("`nlocal function walkTo(target, timeout, range)",$pathStart)
 if($pathStart-lt0-or$pathEnd-lt0){throw 'Native graph boundaries missing'}
-$source=$source.Substring(0,$pathStart)+"local createAtlasGraph=(function()`n$pathFactory`nend)()`nlocal atlasGraph`nlocal function findPath(...)`nif not atlasGraph then`nassert(type(pathNodes)==""table""and type(pathLinks)==""table"",""Native walking graph is not ready"")`natlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()`nlocal s=gameApi:Cache();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category=""Parachute"",Type=""Glider"",Amount=1},s)==true}`nend)`nend`nreturn atlasGraph(...)`nend`n"+$source.Substring($pathEnd)
+$source=$source.Substring(0,$pathStart)+"local createAtlasGraph=(function()`n$pathFactory`nend)()`nlocal atlasGraph`nlocal function findPath(...)`nif not atlasGraph then`nassert(type(pathNodes)==""table""and type(pathLinks)==""table"",""Native walking graph is not ready"")`natlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()`nlocal s=gameApi:Cache();local h=getHumanoid();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category=""Parachute"",Type=""Glider"",Amount=1},s)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,gravity=workspace.Gravity}`nend)`nend`nreturn atlasGraph(...)`nend`n"+$source.Substring($pathEnd)
 $source=$source.Replace("local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then", "local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then`n            if why==""Walk superseded""then error(""return"",0)end")
 $source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
+# Night hops are handled by the normal walker, with real landing proof.
+$nightHandler='(?s)\thandlers\.Night = function\(waypoint\).*?\n\tend(?=\n\n\thandlers\.BluePortal)'
+if(([regex]::Matches($source,$nightHandler)).Count-ne1){throw 'Night jump handler boundary changed'}
+$source=[regex]::Replace($source,$nightHandler,'-- Night platform jumps use the verified walking controller.')
+$source=$source.Replace('if name == "Night Memory Match" or name == "Free Royal Jelly Dispenser" then',"if name == ""Night Memory Match"" then`n                        goTo(position2,name)`n                    elseif name == ""Free Royal Jelly Dispenser"" then")
 # One native availability gate for every toy, before travel and at activation.
 $toyFactory=[IO.File]::ReadAllText((Join-Path $project 'atlas_toy_admission.luau'))
 $toyCode=@'

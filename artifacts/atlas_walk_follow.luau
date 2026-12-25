@@ -41,7 +41,7 @@ return function(H)
             H.gate(H.root().Position,w.Position,w.Label)
             report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
             local label=w.Label or ""
-            if label~=""and label~="Jump"and label~="Jump1"then
+            if label~=""and label~="Jump"and label~="Jump1"and label~="Night"then
                 -- Keep native Gummy entry single-dispatch; never retry its item handler.
                 assert(type(b.handlers[label])=="function","Atlas shortcut handler unavailable: "..label)
                 if label=="Glue Dispenser"then
@@ -62,7 +62,7 @@ return function(H)
             local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
             local best=(H.root().Position-w.Position).Magnitude
             local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
-            if label=="Jump"or label=="Jump1"then
+            if label=="Jump"or label=="Jump1"or label=="Night"then
                 local landed=H.clock()
                 while H.clock()-landed<4 do
                     check()
@@ -94,6 +94,10 @@ return function(H)
             local function reached()
                 local now=H.root().Position
                 local radius=w.Steps and 2 or 4
+                if label=="Night"then
+                    return flatDistance(w.Position)<=2.5 and math.abs(now.Y-w.Position.Y)<=3
+                        and h.FloorMaterial~=Enum.Material.Air
+                end
                 if flatDistance(w.Position)<=radius and math.abs(now.Y-w.Position.Y)<=6 then return true end
                 -- At low FPS, test the actual travelled segment, not just its final sample.
                 -- Stairs and labelled jumps still require the exact ordinary arrival check.

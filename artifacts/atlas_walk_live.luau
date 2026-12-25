@@ -41,7 +41,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
-    for _,name in ipairs({"Toys","Shops","HivePlatforms","Terrain","Leaderboards"})do
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Terrain","Leaderboards"})do
         local object=workspace:FindFirstChild(name)
         if object then roots[#roots+1]=object end
     end
@@ -76,6 +76,22 @@ return function(from, to, useCannon, nodes, links, rejected)
             ancestor=ancestor.Parent
         end
         return false
+    end
+    local function nightEdge(first,last)
+        local height,speed,gravity=capability.jumpHeight,capability.walkSpeed,capability.gravity
+        if type(height)~="number"or type(speed)~="number"or type(gravity)~="number"
+            or height<=0 or speed<=0 or gravity<=0 then return false end
+        local function support(point)
+            return workspace:Raycast(point+Vector3.new(0,6,0),Vector3.new(0,-12,0),raycastParams)
+        end
+        local a,b=support(first),support(last)
+        if not a or not b or not a.Normal or not b.Normal or a.Normal.Y<.5 or b.Normal.Y<.5 then return false end
+        local rise=b.Position.Y-a.Position.Y
+        if rise>height-.5 then return false end
+        local power=math.sqrt(2*gravity*height)
+        local flight=(power+math.sqrt(math.max(0,power*power-2*gravity*rise)))/gravity
+        local delta=last-first;local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
+        return horizontal<=speed*flight+2
     end
     local function groundEdge(a,b,label)
         if label~=""then return true end
@@ -198,6 +214,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                         and (math.abs(neighborPosition.Y-currentPosition.Y)>5
                             or (neighborPosition-currentPosition).Magnitude>18))))
                 and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams)
+                and (link.label~="Night"or nightEdge(currentPosition,neighborPosition))
                 and groundEdge(currentNode,k,link.label) then
 				local baseCost = currentG
 				local newCost
@@ -291,7 +308,7 @@ return function(H)
             H.gate(H.root().Position,w.Position,w.Label)
             report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
             local label=w.Label or ""
-            if label~=""and label~="Jump"and label~="Jump1"then
+            if label~=""and label~="Jump"and label~="Jump1"and label~="Night"then
                 -- Keep native Gummy entry single-dispatch; never retry its item handler.
                 assert(type(b.handlers[label])=="function","Atlas shortcut handler unavailable: "..label)
                 if label=="Glue Dispenser"then
@@ -312,7 +329,7 @@ return function(H)
             local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
             local best=(H.root().Position-w.Position).Magnitude
             local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
-            if label=="Jump"or label=="Jump1"then
+            if label=="Jump"or label=="Jump1"or label=="Night"then
                 local landed=H.clock()
                 while H.clock()-landed<4 do
                     check()
@@ -344,6 +361,10 @@ return function(H)
             local function reached()
                 local now=H.root().Position
                 local radius=w.Steps and 2 or 4
+                if label=="Night"then
+                    return flatDistance(w.Position)<=2.5 and math.abs(now.Y-w.Position.Y)<=3
+                        and h.FloorMaterial~=Enum.Material.Air
+                end
                 if flatDistance(w.Position)<=radius and math.abs(now.Y-w.Position.Y)<=6 then return true end
                 -- At low FPS, test the actual travelled segment, not just its final sample.
                 -- Stairs and labelled jumps still require the exact ordinary arrival check.
