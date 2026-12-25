@@ -45,7 +45,7 @@ end
 function M.new(H)
     local R={}
     local function status(phase,why,need)
-        H.report.CoconutSupply={phase=phase,reason=why,need=need,field="Coconut Field",walkSpeed=90,
+        H.report.CoconutSupply={phase=phase,reason=why,need=need,field="Coconut Field",walkSpeed="Game",
             priority="Tropical Drink > Coconut",at=H.clock()}
         if phase=="breaking"or phase=="collecting"then
             H.report.Phase="coconut-supplies";H.report.Activity=why
@@ -78,7 +78,7 @@ function M.new(H)
             H.acquire();H.move();H.land()
             need,why=fresh()
             if not need then status("waiting",why);return end
-            restoreSpeed=H.speed(90)
+            restoreSpeed=H.speed()
             local started=H.clock()
             local lootIdleSince
             local nextFresh=0
@@ -135,7 +135,7 @@ function M.new(H)
                     if not sprout then status("waiting","Bean consumed; sprout not visible");break end
                     hadSprout=true
                 end
-                H.walk(90)
+                H.walk()
                 local token=readyToken
                 if token then H.collect(token)elseif sprout then H.farm()end
                 H.wait(0.1)

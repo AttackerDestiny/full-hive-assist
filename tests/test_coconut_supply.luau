@@ -41,7 +41,7 @@ return function(M,runtime)
             prepare=function()return not options.noBridge,"Tracker unavailable"end,
             acquire=function()calls.acquire+=1 end,release=function()calls.release+=1 end,
             move=function()moved=true end,land=function()end,
-            speed=function(speed)check(speed==90,"Requested Atlas fixed90 speed");calls.speed+=1;return function()calls.restore+=1 end end,
+            speed=function(speed)check(speed==nil,"No WalkSpeed override requested");calls.speed+=1;return function()calls.restore+=1 end end,
             walk=function()end,canPlant=function()plantChecked=true;return not options.cannotPlant end,
             plant=function()calls.plant+=1;if options.fireError then error("dispatch failure")end;if not options.uncertain then inv.MagicBean-=1;present=true end end,
             token=function()return options.token and {}end,

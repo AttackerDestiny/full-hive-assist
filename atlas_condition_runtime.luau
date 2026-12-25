@@ -2,6 +2,10 @@
 return function(H)
     local cached,nextAt={},0
     local function numberRow(d)
+        if H.number then
+            local row,why,detected=H.number(d.label,d.key)
+            if detected then assert(row,why);return row end
+        end
         local found
         for _,root in ipairs(H.roots())do for _,label in ipairs(root:QueryDescendants("TextLabel"))do
             if label.Text:match("^%s*(.-)%s*$")==d.label then
@@ -51,7 +55,8 @@ return function(H)
                 local row=binding(d);local before=rawget(row.Cell,row.Key)
                 assert(type(before)==type(d.value),"Native setting type changed")
                 if before~=d.value then
-                    if row.Slider then
+                    if row.Headless then row.Set(d.value)
+                    elseif row.Slider then
                         local max=d.key=="windymax"and 25 or d.key=="mondochicktime"and 15 or 12
                         local frame=row.Frame
                         assert(frame.AbsoluteSize.X>0,"Slider is not laid out")
@@ -61,7 +66,8 @@ return function(H)
                 end
                 local after=rawget(row.Cell,row.Key)
                 assert(after==d.value,"Native control did not confirm: "..d.label)
-                if row.Slider then assert(tonumber(row.Value.Text)==after,"Native slider UI disagrees")
+                if row.Headless then assert(row.Read()==after,"Headless native setting disagrees")
+                elseif row.Slider then assert(tonumber(row.Value.Text)==after,"Native slider UI disagrees")
                 else assert(row.Button.Text==(after and utf8.char(10003)or""),"Native checkbox UI disagrees")end
                 report.Controls[d.key]={Desired=d.value,Observed=after,Changed=before~=after}
             end)

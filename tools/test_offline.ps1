@@ -26,6 +26,7 @@ try {
     $code+='local bundle='+$bundle+"`n"
     $code+='local starSource=assert(bundle:match("local StarEggSource = %[%=%=%=%=%[(.-)%]%=%=%=%=%]")); compile(bundle); compile(starSource)'+"`n"
     $code+='local total=0'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_headless.luau')+')()(compile('+(Literal 'atlas_headless_controls.luau')+')(),compile('+(Literal 'atlas_v12_control.luau')+')(),'+(Literal 'artifacts/atlas_headless.lua')+',runtime);total+=r.passed;print("headless",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_hive_level_runtime.luau')+')();local r=t('+(Literal 'background_runtime.luau')+',compile('+(Literal 'hive_level_policy.luau')+')());total+=r.passed;print("hiveLevelRuntime",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_hive_level_policy.luau')+')();local r=t(compile('+(Literal 'hive_level_policy.luau')+')());total+=r.passed;print("hiveLevel15",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_rebuild_priority.luau')+')();local r=t(P,T,runtime,compile('+(Literal 'star_progress.luau')+')());total+=r.passed;print("rebuildPriority",r.passed)end'+"`n"

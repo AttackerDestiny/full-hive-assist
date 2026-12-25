@@ -18,7 +18,7 @@ return function(S)
     check(S.new(host(11)).loadRebuild()==nil,'Rebuild milestone never crosses accounts')
     writes-=1 -- Separate milestone persistence is not a preference rewrite.
     local restored=S.new(host(10)).load()
-    check(restored.Speed==80 and restored.SuperMaterialFarm and restored.UseBlenderTickets==false and restored.AssistEnabled==false,"Restart restores settings and pause")
+    check(restored.Speed==nil and restored.SuperMaterialFarm and restored.UseBlenderTickets==false and restored.AssistEnabled==false,"Restart restores settings and pause")
     s.save({Speed=80,SuperMaterialFarm=true,UseBlenderTickets=false},false)
     check(writes==1,"Unchanged state is not rewritten")
     s.save({Speed=120,SuperMaterialFarm=false,UseBlenderTickets=true},true)
@@ -28,7 +28,7 @@ return function(S)
     check(next(S.new(host(10)).load())==nil,"Wrong-account data rejected")
     disk[s.path]={schema=1,userId=10,values={Speed=900,SuperMaterialFarm="yes",AssistEnabled="no"}}
     restored=S.new(host(10)).load()
-    check(restored.Speed==400 and restored.SuperMaterialFarm==nil and restored.AssistEnabled==nil,"Invalid types rejected and speed clamped")
+    check(restored.Speed==nil and restored.SuperMaterialFarm==nil and restored.AssistEnabled==nil,"Invalid types rejected and removed speed ignored")
     local h=host(10);h.decode=function()error("corrupt")end
     check(next(S.new(h).load())==nil,"Corrupt file retains defaults")
     h=host(10);h.write=function()error("disk failure")end;s=S.new(h)

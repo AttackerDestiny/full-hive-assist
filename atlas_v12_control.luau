@@ -64,6 +64,8 @@ return function(H)
         return result
     end
     function N.named(name,key)
+        local headless=H.headless and H.headless()
+        if headless then return headless.named(name,key)end
         local r=registry();if not r then return nil,nil,false end
         if name=="Stop Everything"and key==nil then
             local meta=r.home.stop_everything
@@ -80,6 +82,8 @@ return function(H)
         return row(found),nil,true
     end
     function N.rows(disabled)
+        local headless=H.headless and H.headless()
+        if headless then return headless.rows(disabled)end
         local r=registry();if not r then return nil,nil,false end
         local rows,progression={},0
         for _,v in ipairs(all(r))do
@@ -93,6 +97,12 @@ return function(H)
         return rows,nil,true
     end
     function N.set(bound,desired)
+        if bound.Headless then
+            assert(bound.Alive(),"Atlas headless control unloaded")
+            local before=bound.Read();bound.Set(desired)
+            assert(bound.Read()==desired,"Atlas headless setter did not confirm: "..bound.Name)
+            return before,desired
+        end
         assert(type(desired)=="boolean","Invalid Atlas 1.2 switch value")
         local before=state(bound.Cell)
         if before~=desired then if H.call then H.call(bound.Callback)else bound.Callback()end end
@@ -102,6 +112,8 @@ return function(H)
         return before,desired
     end
     function N.field(desired)
+        local headless=H.headless and H.headless()
+        if headless then return headless.field(desired)end
         local r=registry();if not r then return nil,nil,false end
         local d=r.farming and r.farming.field1
         assert(type(d)=="table"and d.Value2=="field1"and type(d.Value1)=="table"and H.instance(d.Button,"TextButton"),
@@ -119,6 +131,13 @@ return function(H)
             assert(d.Value1.field1==desired and d.Button.Text:find(desired,1,true),"Atlas 1.2 main field did not synchronize")
         end
         return d.Value1.field1,nil,true
+    end
+    function N.number(name,key)
+        local headless=H.headless and H.headless()
+        if not headless then return nil,nil,false end
+        local row,why=headless.named(name,key)
+        if row then assert(row.Kind=="slider","Headless control is not a slider")end
+        return row,why,true
     end
     return N
 end

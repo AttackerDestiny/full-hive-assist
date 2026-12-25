@@ -10,14 +10,7 @@ return function(H)
     local function alive()
         return character==H.player.Character and humanoid.Parent==character and humanoid.Health>0
     end
-    local function walk(speed)
-        if not alive()then H.characterLost()end
-        -- Atlas Enable Walk Speed with Dynamic Walk Speed off: raise every0.1s.
-        if not lastWalk or H.clock()-lastWalk>=0.1 then
-            lastWalk=H.clock()
-            if humanoid.WalkSpeed<speed then humanoid.WalkSpeed=speed end
-        end
-    end
+    local function walk()if not alive()then H.characterLost()end end
     local function sprout()
         local folder=workspace:FindFirstChild("Sprouts")
         if not field then field=workspace.FlowerZones:FindFirstChild("Coconut Field")end
@@ -53,7 +46,7 @@ return function(H)
         local start=H.clock()
         local deadline=start+1+distance/humanoid.WalkSpeed
         repeat
-            H.wait();H.check();walk(90)
+            H.wait();H.check();walk()
             if H.disabled()or H.allowed(H.cached())~=true then return end
             if not(type(item)=="table"and item.Name==true or item.Parent)then return end
             delta=H.root().Position-item.Position
@@ -101,14 +94,14 @@ return function(H)
         speed=function()
             character=H.player.Character;humanoid=character and character:FindFirstChildOfClass("Humanoid")
             assert(humanoid and humanoid.Health>0,"Coconut farming humanoid unavailable")
-            originalSpeed=humanoid.WalkSpeed;lastWalk=nil;nextDig=nil;nextMove=nil
-            walk(90)
+            nextDig=nil;nextMove=nil
+            walk()
             return function()
                 if humanoid.Parent==character then
                     local root=character:FindFirstChild("HumanoidRootPart")
                     if root then humanoid:MoveTo(root.Position)end
                     -- Restore only our fixed90 override; retain changes made by another owner.
-                    if humanoid.WalkSpeed==90 then humanoid.WalkSpeed=originalSpeed end
+                    
                 end
             end
         end,

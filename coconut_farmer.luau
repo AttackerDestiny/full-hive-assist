@@ -9,7 +9,6 @@ local A={Version="1.0.3",Running=false,Plant=false,Status="Stopped",Pending=nil,
 env.CoconutFarmer=A
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
-local Tween=game:GetService("TweenService")
 local RunService=game:GetService("RunService")
 local Input=game:GetService("UserInputService")
 local player=Players.LocalPlayer
@@ -153,47 +152,10 @@ local function near(part)
     assert((p-q).Magnitude<=6,"Too far from Blender; no command sent")
 end
 local function move(part)
-    check();status("Moving to "..(part==field()and "Coconut Field"or "Blender"))
-    local r=root();local c=player.Character;local h=c:FindFirstChildOfClass("Humanoid")
-    local ray=RaycastParams.new();ray.FilterType=Enum.RaycastFilterType.Exclude;ray.FilterDescendantsInstances={c};ray.RespectCanCollide=true
-    local hit=workspace:Raycast(part.Position+Vector3.new(0,12,0),Vector3.new(0,-100,0),ray)
-    assert(hit,"Collidable landing floor unavailable")
-    local target=Vector3.new(part.Position.X,hit.Position.Y+math.max(3.5,h.HipHeight+r.Size.Y/2),part.Position.Z)
-    local oldStand,oldRotate=h.PlatformStand,h.AutoRotate;local collisions={}
-    local attachment=Instance.new("Attachment");attachment.Name="CoconutFarmerAttachment";attachment.Parent=r
-    local align=Instance.new("AlignPosition");align.Name="CoconutFarmerAlign";align.Mode=Enum.PositionAlignmentMode.OneAttachment
-    align.Attachment0=attachment;align.MaxForce=math.huge;align.MaxVelocity=math.huge;align.Responsiveness=200;align.RigidityEnabled=true;align.Position=r.Position;align.Parent=r
-    local orient=Instance.new("AlignOrientation");orient.Mode=Enum.OrientationAlignmentMode.OneAttachment;orient.Attachment0=attachment
-    orient.CFrame=r.CFrame.Rotation;orient.MaxTorque=math.huge;orient.Responsiveness=200;orient.Parent=r
-    h:Move(Vector3.zero);h.PlatformStand=true;h.AutoRotate=false
-    local currentTween
-    local step=RunService.Stepped:Connect(function()
-        for _,p in ipairs(c:QueryDescendants("BasePart"))do
-            if p:IsA("BasePart")then if collisions[p]==nil then collisions[p]=p.CanCollide end;p.CanCollide=false end
-        end
-        r.AssemblyLinearVelocity=Vector3.zero;r.AssemblyAngularVelocity=Vector3.zero
-    end)
-    local cleaned=false
-    movementCleanup=function()
-        if cleaned then return end;cleaned=true
-        if currentTween then currentTween:Cancel()end
-        step:Disconnect()
-        for p,value in pairs(collisions)do if p.Parent then p.CanCollide=value end end
-        if h.Parent then h.PlatformStand=oldStand;h.AutoRotate=oldRotate;h:ChangeState(Enum.HumanoidStateType.GettingUp)end
-        r.AssemblyLinearVelocity=Vector3.zero;r.AssemblyAngularVelocity=Vector3.zero
-        task.wait(0.15);orient:Destroy();align:Destroy();attachment:Destroy()
-    end
-    local high=math.max(r.Position.Y,target.Y)+15
-    for _,point in ipairs({Vector3.new(r.Position.X,high,r.Position.Z),Vector3.new(target.X,high,target.Z),target})do
-        local duration=math.max(0.05,(align.Position-point).Magnitude/40)
-        currentTween=Tween:Create(align,TweenInfo.new(duration,Enum.EasingStyle.Linear),{Position=point});currentTween:Play()
-        local deadline=os.clock()+duration+4
-        repeat task.wait(0.05);check();assert(r.Parent==c,"Character changed during travel")
-        until(r.Position-point).Magnitude<0.75 or os.clock()>deadline
-        assert((r.Position-point).Magnitude<0.75,"Movement did not reach its destination")
-        currentTween:Cancel();align.Position=point
-    end
-    movementCleanup();movementCleanup=nil
+    check();status("Walking to "..part.Name)
+    local h=assert(env.FullHiveAtlasHeadless,"Headless Atlas required")
+    assert(h.Ready and h.Alive and type(h.Travel)=="function","Atlas walking route unavailable")
+    return h.Travel(part.Position,part.Name)
 end
 local function getTracker()
     local hook=env.FullHiveTokenVisualHook;local owner=hook and hook.Owner
@@ -338,7 +300,7 @@ local function token(s)
         if type(serverNow)=="number"then
             local expiry,inactive=tokenExpiry(row,serverNow)
             row.ExpiresAt=expiry;row.Remaining=expiry and expiry-serverNow or nil
-            if inactive or row.Remaining and row.Remaining<=row.Distance/90+0.3 then row.Valid=false end
+            if inactive or row.Remaining and row.Remaining<=row.Distance/math.max(1,root().Parent:FindFirstChildOfClass("Humanoid").WalkSpeed)+0.3 then row.Valid=false end
         end
     end
     local chosen=chooseToken(tokenRows,collectionTarget)
@@ -352,7 +314,7 @@ local function token(s)
         collectionTarget={Key=chosen.Key,Item=chosen.Item,Aliases=chosen.Aliases,Position=chosen.Position,
             Distance=chosen.Distance,Priority=chosen.Priority,Started=now,ProgressAt=now,BestDistance=chosen.Distance,
             ExpiresAt=chosen.ExpiresAt,Remaining=chosen.Remaining,
-            Deadline=now+math.max(2,math.min(6,chosen.Distance/90+1.5))}
+            Deadline=now+math.max(2,math.min(6,chosen.Distance/math.max(1,root().Parent:FindFirstChildOfClass("Humanoid").WalkSpeed)+1.5))}
     end
     A.Collection.Candidates=#tokenRows
     A.Collection.Target={Key=collectionTarget.Key,Priority=collectionTarget.Priority,Distance=collectionTarget.Distance,Remaining=collectionTarget.Remaining}
@@ -516,7 +478,7 @@ local function worker()
     acquire();check();identity(getTracker);identity(connectTokenTiming)
     collectionTarget=nil;tokenRows={};nextTokenScan=0;move(field())
     local h=player.Character:FindFirstChildOfClass("Humanoid");local original=h.WalkSpeed
-    restoreSpeed=function()if h.Parent then h:MoveTo(root().Position);if h.WalkSpeed==90 then h.WalkSpeed=original end end end
+    restoreSpeed=function()if h.Parent then h:MoveTo(root().Position); end end
     local nextMove,nextDig,nextGate=0,0,0;local lootClear=os.clock()
     local collectionEnabled,hasTokens,collectionError=true,false,nil
     local function inventory()
@@ -557,7 +519,7 @@ local function worker()
         local didCraft=craft(s)
         if didCraft then check();s=refresh(true);local ok,reason=allowed(s);assert(ok,reason);collectionTarget=nil;nextTokenScan=0;move(field())end
         collectionEnabled=true
-        if h.WalkSpeed~=90 then h.WalkSpeed=90 end
+        
         local sp=sprout()
         if hasTokens then
             lootClear=os.clock()
@@ -631,7 +593,7 @@ statusLabel=ui("TextLabel",{Size=UDim2.new(1,-32,0,60),Position=UDim2.fromOffset
 runButton=ui("TextButton",{Size=UDim2.new(1,-32,0,40),Position=UDim2.fromOffset(16,110),BackgroundColor3=Color3.fromRGB(43,105,170),TextColor3=Color3.new(1,1,1),TextSize=15,Font=Enum.Font.GothamBold},frame)
 plantButton=ui("TextButton",{Size=UDim2.new(1,-32,0,38),Position=UDim2.fromOffset(16,158),TextColor3=Color3.new(1,1,1),TextSize=15,Font=Enum.Font.Gotham},frame)
 for _,b in ipairs({runButton,plantButton})do ui("UICorner",{CornerRadius=UDim.new(0,8)},b)end
-ui("TextLabel",{Size=UDim2.new(1,-32,0,28),Position=UDim2.fromOffset(16,202),BackgroundTransparency=1,Text="Drink → Ticket → Coconut  |  90 / 40",TextSize=12,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(140,151,168)},frame)
+ui("TextLabel",{Size=UDim2.new(1,-32,0,28),Position=UDim2.fromOffset(16,202),BackgroundTransparency=1,Text="Drink → Ticket → Coconut  |  Game movement speed",TextSize=12,Font=Enum.Font.Gotham,TextColor3=Color3.fromRGB(140,151,168)},frame)
 connections[#connections+1]=runButton.Activated:Connect(function()A.SetRunning(not A.Running)end)
 connections[#connections+1]=plantButton.Activated:Connect(function()A.Plant=not A.Plant;redraw()end)
 connections[#connections+1]=close.Activated:Connect(function()if A.Running then A.SetRunning(false);status("Stopping; close again after cleanup")else local ok,e=pcall(A.Unload);if not ok then status(tostring(e))end end end)
