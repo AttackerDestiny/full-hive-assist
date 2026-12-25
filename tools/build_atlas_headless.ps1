@@ -2,6 +2,30 @@ $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
 $source=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_startup_yield.lua')).Replace("`r`n","`n")
 $factory=[IO.File]::ReadAllText((Join-Path $project 'atlas_headless_controls.luau')).Replace("`r`n","`n")
+$baseJson=[IO.File]::ReadAllText((Join-Path $project 'atlas_base_config.json'))
+$base=$baseJson|ConvertFrom-Json -AsHashtable
+if($base.vars.movement-ne'Walk'-or$base.misc.autorejoin2-ne$false){throw 'Base configuration must preserve Walk/no-auto-rejoin'}
+foreach($key in @('walkspeedenabled','walkspeed','walkspeed2','walkdynamic','tweenspeed')){
+    if($base.vars.ContainsKey($key)){throw "Removed movement preference in base: $key"}
+}
+if($baseJson.Contains(']=====]')){throw 'Base config delimiter collision'}
+$baseCode=@'
+local atlasBaseConfig=HttpService:JSONDecode([=====[
+__BASE_JSON__
+]=====])
+local function atlasApplyBase(destination,values)
+    for key,value in pairs(values)do
+        if type(value)=="table"then
+            if type(destination[key])~="table"then destination[key]={}end
+            atlasApplyBase(destination[key],value)
+        else destination[key]=value end
+    end
+end
+atlasApplyBase(cfg,atlasBaseConfig)
+local cache = {}
+'@
+if(([regex]::Matches($source,[regex]::Escape('local cache = {}'))).Count-ne1){throw 'Native configuration boundary missing'}
+$source=$source.Replace('local cache = {}',$baseCode.Replace('__BASE_JSON__',$baseJson))
 $start=$source.IndexOf('local ScreenGui = Instance.new("ScreenGui")')
 $body=$source.IndexOf("`n`tcontrols = {",$start)
 if($start-lt0-or$body-lt0){throw 'Atlas UI boundary missing'}
@@ -24,7 +48,7 @@ do
 $replacement=$replacement.Replace('__FACTORY__',$factory).Replace('__DECL__',$decl)
 $source=$source.Substring(0,$start)+$replacement+$source.Substring($body)
 $needle='atlasStartupCheckpoint("ui-ready", true)'
-$export='headlessAtlas.Native={Config=cfg,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;'+$needle
+$export='headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;'+$needle
 if(-not $source.Contains($needle)){throw 'Atlas ready boundary missing'}
 $source=$source.Replace($needle,$export)
 # Rendering remains a native engine setting; no overlay Frame is needed.

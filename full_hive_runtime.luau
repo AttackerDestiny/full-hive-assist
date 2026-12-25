@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.290"
+local SCRIPT_VERSION = "1.8.291"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -180,7 +180,6 @@ end
 -- Retain the old option for config compatibility; ordinary keeps must still
 -- follow the user's failsafe/force lists even if an old override was true.
 Config.PreserveUniqueGifted=false
--- Speed remains actual studs/second for compatibility with saved configurations.
 Config.MovementMode="Walk" -- Legacy saved movement preferences cannot enable removed motion.
 if AmuletReconcile and env.FullHiveUncertain and env.FullHiveUncertain.Kind=="keep-amulet"then
     local events=game.ReplicatedStorage:FindFirstChild("Events")
@@ -3037,6 +3036,7 @@ local function makeUI()
     local h=assert(env.FullHiveAtlasHeadless,"Headless Atlas must be loaded first")
     assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
     Report.Headless=true
+    Report.AtlasBaseConfig=h.Native and h.Native.BaseConfig~=nil
     env.FullHiveHeadlessControls={Owner=player.UserId,Job=game.JobId,
         Stop=function()env.FullHiveStop=true end,
         Pause=function(value)Report.PauseRequested=value==true;saveSettings()end}

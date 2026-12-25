@@ -45,6 +45,17 @@ s=s.replace('pcall(tweenTo, stickerPart.Position)','pcall(travelTo, stickerPart.
 s=s.replace('local TweenService = getService("TweenService")\n','')
 s=s.replace('cfg.vars.movement ~= "Tween"','true').replace('cfg.vars.movement == "Tween"','false')
 s=s.replace('cfg.detected.fastshowertween','false').replace('cfg.detected.fastcoconuttween','false')
+# Keep only the native walking combat implementation, not a disabled second method.
+for signature in ('if cfg.combat.commandomethod ~= "Tween" then','if cfg.combat.crabmethod ~= "Tween" then'):
+    start=s.index(signature)
+    line=s.rfind('\n',0,start)+1;indent=s[line:start]
+    other=s.index('\n'+indent+'else\n',start)
+    end=s.index('\n'+indent+'end\n',other)
+    body=start+len(signature)
+    s=s[:start]+'do'+s[body:other]+s[end:]
+replace_region('\t\t\t\tlocal crabMethodDropdown = nil', '\n\t\t\t\tcrabFolder.AddSwitch("Auto Oil"', '\t\t\t\tcfg.combat.crabmethod="Walk"\n')
+s=re.sub(r'^.*commandoFolder.AddDropdown\("Kill Method".*\n','',s,flags=re.M)
+s=re.sub(r'^.*stickBugFolder.AddSwitch\("Tween In Circle".*\n','',s,flags=re.M)
 s=re.sub(r'\n\t\tif cfg.misc.autorejoin2 then.*?\n\t\tend', '',s,count=1,flags=re.S)
 s=re.sub(r'\n\tconnections:Add\("reconnect", TeleportService.TeleportInitFailed:Connect\(function\(\).*?\n\tend\)\)', '',s,count=1,flags=re.S)
 s=s.replace('local TeleportService = getService("TeleportService")\n','')

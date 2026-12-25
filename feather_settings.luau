@@ -4,7 +4,7 @@ local booleans={UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end
-    if values.MovementMode=="Tween"or values.MovementMode=="Walk"then out.MovementMode="Walk"end
+    if values.MovementMode=="Walk"then out.MovementMode="Walk"end
     for key in pairs(booleans) do if type(values[key])=="boolean" then out[key]=values[key] end end
     return out
 end

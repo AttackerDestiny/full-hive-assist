@@ -697,6 +697,690 @@ local cfg = {
 	},
 }
 
+local atlasBaseConfig=HttpService:JSONDecode([=====[
+{
+  "hive": {
+    "beetypes": false,
+    "bee": false,
+    "mutas3": false,
+    "stoprjgifted": false,
+    "amount": 50,
+    "rjbeetypes": false,
+    "rjrarity": false,
+    "neonberry": false,
+    "feedtype": "Bitterberry"
+  },
+  "misc": {
+    "mobiletoggle": false,
+    "console": true,
+    "bqbuyconf": false,
+    "followfieldblacklist": false,
+    "anonymous": true,
+    "follow": false,
+    "rolldouble": false,
+    "realpot": false,
+    "bqdelconf": false,
+    "bqdel2": false,
+    "custompatterns": {
+      "altpinsift": [
+        -30,
+        -44,
+        0,
+        0,
+        "7.7W",
+        "1.3S",
+        "9E",
+        "11.8N",
+        "1.3W",
+        "7.9S",
+        "5W",
+        "1.3S",
+        "5E",
+        "1.3S"
+      ]
+    },
+    "farmmultiplefields": false,
+    "dapperslots": 5,
+    "bqbuy": false,
+    "autorejoin2": false
+  },
+  "combat": {
+    "mondochicktime": 15,
+    "killmondochick": false,
+    "crabmethod": "Walk",
+    "killkingbeetle": false,
+    "killcrab": false,
+    "babylove": false,
+    "donatevials": false,
+    "wlstingers": false,
+    "killScorpion": true,
+    "killtunnelbear": false,
+    "craboil": false,
+    "giftedvicious": false,
+    "killWerewolf": false,
+    "snail": false,
+    "windymax": 7,
+    "viciousmin": 1,
+    "killMantis": true,
+    "demonmask": false,
+    "lootmondo": false,
+    "killRhinoBeetle": false,
+    "killSpider": true,
+    "windymin": 1,
+    "killcommando": false,
+    "viciousmax": 7,
+    "stingers": false,
+    "starsaw": false,
+    "killwindy": false,
+    "wlstarsaw": false,
+    "avoidmobs": true,
+    "killLadybug": false,
+    "killvicious": true,
+    "killAphid": true,
+    "mondoprep": false,
+    "dmwhitelist": false,
+    "mondopreptime": 20,
+    "commandohelp": false,
+    "commandoshell": true,
+    "commandomethod": "Walk"
+  },
+  "dispensers": {
+    "coconut": false,
+    "blueberry": false,
+    "royaljelly": false,
+    "treat": false,
+    "strawberry": false,
+    "robopass": false,
+    "glue": true,
+    "honey": false,
+    "antpass": true
+  },
+  "autoquest": {
+    "planters": true,
+    "feedbees": true,
+    "windshrine": true,
+    "rileybee": false,
+    "ragetokens": true,
+    "gummybear": false,
+    "buckobee": false,
+    "treats": true,
+    "enabled": true,
+    "memorymatch": true,
+    "onett": false,
+    "beebear": false,
+    "blackbear2": false,
+    "pollen": true,
+    "sciencebear": true,
+    "puffshrooms": true,
+    "oldtool": false,
+    "goomethod": "Gumdrops",
+    "levelbees": true,
+    "sharebeans": true,
+    "pandabear": true,
+    "bestwhitefield": "Sunflower Field",
+    "bestredfield": "Mushroom Field",
+    "toys": true,
+    "polarbear": false,
+    "tools": true,
+    "brownbear": true,
+    "ants": true,
+    "blackbear": true,
+    "dapperbear": false,
+    "spiritbear": true,
+    "mobs": true,
+    "blooms": true,
+    "rj": true,
+    "honeybee": false,
+    "motherbear": true,
+    "craft": false,
+    "stickbug": false,
+    "bestbluefield": "Blue Flower Field",
+    "xmas": false,
+    "goo": false,
+    "allowedplanters": false,
+    "dupedtokens": true,
+    "rjbl": false,
+    "claim2": {
+      "Science Bear": true,
+      "Honey Bee": true,
+      "Riley Bee": true,
+      "Black Bear": true,
+      "Onett": true,
+      "Dapper Bear": true,
+      "Brown Bear": true,
+      "Bucko Bee": true,
+      "Mother Bear": true,
+      "Spirit Bear": true,
+      "Panda Bear": true,
+      "Polar Bear": true
+    }
+  },
+  "face": {
+    "balloons": false,
+    "blooms": false,
+    "bubbles": false,
+    "refresh": false,
+    "shiftlock": false,
+    "gballoons": false,
+    "method": "BodyGyro",
+    "center": true,
+    "sldirection": "South",
+    "fires": false,
+    "gbubbles": false
+  },
+  "convert": {
+    "standInPreciseAt": 75,
+    "convertHiveBalloon": true,
+    "instantType": {
+      "Whirligig": true,
+      "Micro Converter": true
+    },
+    "convertHoneyAt": 100,
+    "coconutAt": 85,
+    "convertHoney": true,
+    "resetWhenConverting": false,
+    "convert6xBubbleBloat": false,
+    "festivegift": true,
+    "autoHoneyMask": false,
+    "alwaysConvertBalloon": false,
+    "timeToWait": 15,
+    "coconut": false,
+    "defaultMask": "Diamond Mask",
+    "standInPrecise": true,
+    "useEnzymesBalloon": false,
+    "convertField": false,
+    "convertHiveBalloonAt": 45,
+    "waitBeforeConverting": false,
+    "instantToggle": true
+  },
+  "boosters": {
+    "min": 1,
+    "wanted": 1,
+    "required": false,
+    "enabled2": true,
+    "allowed": {
+      "Blue Field Booster": true,
+      "Field Booster": true,
+      "Red Field Booster": true
+    },
+    "fieldsblacklist": {
+      "Bamboo Field": true,
+      "Pumpkin Patch": true,
+      "Sunflower Field": true,
+      "Mushroom Field": true,
+      "Dandelion Field": true,
+      "Blue Flower Field": true,
+      "Pineapple Patch": true,
+      "Spider Field": true,
+      "Cactus Field": true,
+      "Strawberry Field": true,
+      "Rose Field": true,
+      "Stump Field": true,
+      "Mountain Top Field": true,
+      "Clover Field": true,
+      "Pine Tree Forest": true,
+      "Coconut Field": true,
+      "Pepper Patch": true
+    }
+  },
+  "vars": {
+    "cannon": false,
+    "movement": "Walk",
+    "jumpshortcuts": false
+  },
+  "sprouts": {
+    "enabled": true,
+    "plant": false,
+    "plantday": false,
+    "collect": true,
+    "amount": false,
+    "left": 0,
+    "plantnight": false,
+    "rarity3": false,
+    "fieldsblacklist": {
+      "Stump Field": true
+    }
+  },
+  "stickbug": {
+    "enabled": false,
+    "loot": false,
+    "totem": true,
+    "maintain": false,
+    "circle": true,
+    "tickets": false,
+    "spawn": false
+  },
+  "amulet": {
+    "ant": false,
+    "rbc3": false,
+    "kb3": false,
+    "rbc4": false,
+    "ant4": false,
+    "sb3": false,
+    "kb2": false,
+    "star3": false,
+    "star4": false,
+    "snail4": false,
+    "kb": false,
+    "rbc": false,
+    "snail3": false,
+    "snail2": false,
+    "kb4": false,
+    "snail": false,
+    "ant2": false,
+    "ant3": false,
+    "rbc2": false,
+    "moon4": false,
+    "sb2": false,
+    "sb": false,
+    "sb4": false
+  },
+  "memorymatch": {
+    "night": false,
+    "basic": false,
+    "mega": false,
+    "extreme": false,
+    "blacklist": false
+  },
+  "rbc": {
+    "passcooldown": 0,
+    "rerollmin": 10,
+    "upgrades": false,
+    "mask": false,
+    "rerollquests": false,
+    "redtool": "Dark Scythe",
+    "bluemask": "Diamond Mask",
+    "cogconvert": false,
+    "cogupgrades": true,
+    "rerollupgrades": false,
+    "materialsenabled": false,
+    "buypass": false,
+    "whitemask": "Gummy Mask",
+    "trackmobs": false,
+    "preset": "Blue",
+    "disableroundend": false,
+    "maskround": 5,
+    "homepage": false,
+    "stoproundend": false,
+    "whitetool": "Gummyballer",
+    "highestcogmax": 9,
+    "maxround": 15,
+    "highestcog": false,
+    "precise": false,
+    "rerollbees": false,
+    "bestwhitefield": "Sunflower Field",
+    "bestredfield": "Mushroom Field",
+    "bestbluefield": "Blue Flower Field",
+    "buydrives": {
+      "Glitched": true,
+      "Red": true,
+      "Blue": true,
+      "White": true
+    },
+    "rerollbeesmax": 2,
+    "tool": false,
+    "goldcogmowers": true,
+    "homepagemin": 1,
+    "bluetool": "Tide Popper",
+    "toolround": 4,
+    "usedrives": {
+      "Glitched": true,
+      "Red": true,
+      "Blue": true,
+      "White": true
+    },
+    "redmask": "Demon Mask",
+    "materials": false,
+    "goomethod": "Gumdrops",
+    "rerollupgmax": 2,
+    "upgradesenabled": false,
+    "enabled": false,
+    "precisemin": 5
+  },
+  "beesmas": [],
+  "detected": {
+    "rares": false,
+    "background": false
+  },
+  "webhook": {
+    "console": false,
+    "natro": false,
+    "disconnectid": "",
+    "key": "",
+    "interval": 5,
+    "url": "",
+    "graphurl": "",
+    "stickers": false,
+    "enabled": false,
+    "graph": false,
+    "beequips": false,
+    "drives": false,
+    "questdone2": false,
+    "items": false,
+    "disconnect": false,
+    "dappershop": false,
+    "planters": true,
+    "nectars": true,
+    "balloon": false,
+    "dashboard": false
+  },
+  "toys": {
+    "windshrine": false,
+    "conversions": 2,
+    "stickerprinter": false,
+    "stackselect": false,
+    "honeystorm": false,
+    "sproutsummoner": true,
+    "meteor": false,
+    "wealthclock": false,
+    "farmwinds": false,
+    "discardselect": false,
+    "stickerstacker": false,
+    "intwhitelist": false,
+    "enabled": true,
+    "discardstickers": false,
+    "route": false,
+    "hiddenstickers": false,
+    "interrupt": true,
+    "materials2": false,
+    "shrineamount": 1,
+    "printereggs": false,
+    "stackmethod": "Tickets",
+    "windsblacklist": false,
+    "materials": false,
+    "nectarcondenser": false,
+    "prog": false,
+    "nectars": false,
+    "progblender": true,
+    "shrineitem": ""
+  },
+  "puffshrooms": {
+    "enabled": false,
+    "rarity": "Common",
+    "max": 15,
+    "maintain": false,
+    "highlvlpriority": false,
+    "mintime": 30,
+    "min": 1,
+    "blacklistedfields": false,
+    "priorityfields": false
+  },
+  "planters": {
+    "manual": {
+      "farmfield": false,
+      "planter3": {
+        "harvestatpercentage": true,
+        "plant": false,
+        "ignoresmoking": false,
+        "lastfield": false,
+        "field2": "None",
+        "field1": "Dandelion Field",
+        "field4": "None",
+        "harvestat": 100,
+        "planter": "Plastic Planter",
+        "timetoharvest": 4,
+        "field3": "None",
+        "harvestaftertime": false,
+        "harvest": false
+      },
+      "planter2": {
+        "harvestatpercentage": true,
+        "plant": false,
+        "ignoresmoking": false,
+        "lastfield": false,
+        "field2": "None",
+        "field1": "Dandelion Field",
+        "field4": "None",
+        "harvestat": 100,
+        "planter": "Plastic Planter",
+        "timetoharvest": 4,
+        "field3": "None",
+        "harvestaftertime": false,
+        "harvest": false
+      },
+      "planter1": {
+        "harvestatpercentage": true,
+        "plant": false,
+        "ignoresmoking": false,
+        "lastfield": false,
+        "field2": "None",
+        "field1": "Dandelion Field",
+        "field4": "None",
+        "harvestat": 100,
+        "planter": "Plastic Planter",
+        "timetoharvest": 4,
+        "field3": "None",
+        "harvestaftertime": false,
+        "harvest": false
+      }
+    },
+    "method": "Manual",
+    "cycles": {
+      "cycle2": {
+        "planter2": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "timetoharvest": 2,
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "harvestaftertime": false,
+        "planter1": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        }
+      },
+      "cycle4": {
+        "planter2": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "timetoharvest": 2,
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "harvestaftertime": false,
+        "planter1": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        }
+      },
+      "cycle1": {
+        "planter2": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "timetoharvest": 2,
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "harvestaftertime": false,
+        "planter1": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        }
+      },
+      "started": false,
+      "lastcycle": false,
+      "cycle5": {
+        "planter2": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "timetoharvest": 2,
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "harvestaftertime": false,
+        "planter1": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        }
+      },
+      "cycle3": {
+        "planter2": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "timetoharvest": 2,
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        },
+        "harvestaftertime": false,
+        "planter1": {
+          "field": "Dandelion Field",
+          "planter": "None"
+        }
+      }
+    },
+    "rewards": {
+      "enabled": false,
+      "swirledwax": false,
+      "causticwaxp": false,
+      "smoothie": false,
+      "causticwax": false,
+      "swirledwaxp": false
+    },
+    "enabled": false,
+    "nectar": {
+      "satisfying": false,
+      "ignoresmoking": false,
+      "invigoratinglastfield": "",
+      "motivatingp": 2,
+      "motivating": false,
+      "satisfyinglastfield": "",
+      "invigorating": false,
+      "comforting": false,
+      "harvestat": 100,
+      "invigoratingmin2": 16,
+      "refreshingp": 4,
+      "comfortinglastfield": "",
+      "harvestaftertime": true,
+      "timetoharvest": 2,
+      "farmfield": false,
+      "motivatinglastfield": "",
+      "blacklistedfields": false,
+      "refreshingmin2": 16,
+      "satisfyingmin2": 16,
+      "preset": "Custom",
+      "motivatingmin2": 16,
+      "refreshing": false,
+      "invigoratingp": 5,
+      "refreshinglastfield": "",
+      "satisfyingp": 3,
+      "ignorefielddeg": true,
+      "harvestatpercentage": false,
+      "comfortingp": 1,
+      "comfortingmin2": 16,
+      "allowedplanters": false
+    }
+  },
+  "ant": {
+    "enabled": false,
+    "antpass": false
+  },
+  "autofarm": {
+    "patternblacklist": false,
+    "smileytime": 4,
+    "farmshowers": false,
+    "badgebl": false,
+    "farmfires": false,
+    "farmbadges": false,
+    "guidingfieldblacklist": false,
+    "enabled": true,
+    "autosprinkler": true,
+    "farmcoconuts": false,
+    "farmprecisemark": true,
+    "farmblooms": true,
+    "patternstart": "Center",
+    "scorchingscore": 0,
+    "farmfireflies": true,
+    "badgep": "Lowest Pollen Needed",
+    "autopopstar": true,
+    "badgesclaim": true,
+    "farmprecise": true,
+    "farmtriangulate": false,
+    "autoscorchingstar": true,
+    "farmdupedtokens": false,
+    "pattern": "CornerXSnake",
+    "dupedtokens": false,
+    "prioritytokens": false,
+    "farmpetals": true,
+    "farmfuzzbombs": false,
+    "farmcombococonuts": true,
+    "farmposition": false,
+    "farmbubbles": false,
+    "autogummystar": true,
+    "combofield": false,
+    "ignorehoneytokens": true,
+    "field3": "None",
+    "farmposenabled": false,
+    "farmballoons2": false,
+    "autoguidingstar": false,
+    "farmmarks": false,
+    "farmpuppyball": false,
+    "farmclouds": false,
+    "fieldinterval": 10,
+    "trackprecise": true,
+    "farmmeteorshowers": true,
+    "field2": "None",
+    "field1": "Pine Tree Forest",
+    "autoxflame": false,
+    "sprinklerpos": "Center",
+    "comboamount": 0,
+    "farmleaves": false,
+    "patternenabled": false,
+    "autodig": true,
+    "precisemin": 30
+  },
+  "antilag": {
+    "stations": true,
+    "precise": true,
+    "main": true,
+    "flowers": false,
+    "players": false,
+    "bssui": false,
+    "norender": false,
+    "decorations": true,
+    "tokens": true,
+    "textures": true,
+    "bees": true,
+    "dupedtokens": true,
+    "particles": true,
+    "balloons": true
+  }
+}
+]=====])
+local function atlasApplyBase(destination,values)
+    for key,value in pairs(values)do
+        if type(value)=="table"then
+            if type(destination[key])~="table"then destination[key]={}end
+            atlasApplyBase(destination[key],value)
+        else destination[key]=value end
+    end
+end
+atlasApplyBase(cfg,atlasBaseConfig)
 local cache = {}
 
 local state = {
@@ -53891,7 +54575,7 @@ do
 		vector = Vector3.new(75, 0, 75)
 		currentFieldName = nil
 
-		if cfg.combat.commandomethod ~= "Tween" then
+		do
 			goTo(position)
 			local now = os.clock()
 
@@ -53975,136 +54659,6 @@ do
 			end
 
 			if getHumanoid().Health == 0 then
-				toyUse.time.commando = os.clock()
-				return
-			end
-		else
-			local vector2 = Vector3.new(530, 68, 160)
-			local platform = state.platform
-
-			if not platform then
-				platform = Instance.new("Part")
-				state.platform = platform
-				platform.Anchored = true
-				platform.CanCollide = true
-				platform.Transparency = 1
-				platform.Size = vector + Vector3.new(125, 1, 10)
-				platform.Position = vector2
-				platform.Parent = workspace
-			else
-				platform.Orientation = Vector3.new(0, 0, 0)
-				platform.Size = vector + Vector3.new(125, 1, 10)
-				platform.Position = vector2
-			end
-
-			if distanceTo(vector2) > 50 then
-				goTo(Vector3.new(345, 87, 191))
-				task.wait(8)
-			end
-
-			goTo(vector2 + Vector3.new(0, 5, 0))
-			local now = os.clock()
-
-			while not commando and os.clock() - now < 2 do
-				if not RunService.Heartbeat:Wait() then
-					break
-				end
-
-				for k in pairs(tracked.commando) do
-					local Target = k:FindFirstChild("Target")
-					local HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
-
-					if not (not HumanoidRootPart or not Target or not Target.Value or Target.Value.Name ~= localPlayer.Name) then
-						commando = k
-						commandoRoot = HumanoidRootPart
-						break
-					end
-				end
-			end
-
-			if not commando then
-				toyUse.time.commando = os.clock()
-				return
-			end
-
-			while not (not commando.Parent or getHumanoid().Health == 0) do
-				if not RunService.Heartbeat:Wait() then
-					break
-				end
-
-				if cfg.combat.commandoshell then
-					local Emote = commando:FindFirstChild("Emote")
-
-					if not (not Emote or Emote.Value ~= "Hide") then
-						goTo(Vector3.new(455, 73, 160))
-						local now2 = os.clock()
-
-						while not (not commando.Parent or not (os.clock() - now2 < 4)) do
-							RunService.Heartbeat:Wait()
-						end
-
-						goTo(vector2 + Vector3.new(0, 5, 0))
-						local now3 = os.clock()
-						commando = nil
-
-						while not commando and os.clock() - now3 < 4 do
-							if not RunService.Heartbeat:Wait() then
-								break
-							end
-
-							for k in pairs(tracked.commando) do
-								local Target = k:FindFirstChild("Target")
-								local HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
-
-								if not (not HumanoidRootPart or not Target or not Target.Value or Target.Value.Name ~= localPlayer.Name) then
-									commando = k
-									commandoRoot = HumanoidRootPart
-									break
-								end
-							end
-						end
-
-						commando = commando or {}
-					end
-				end
-
-				local y = vector2.Y
-
-				if math.abs(getRootPart().Position.Y - y) > 10 then
-					goTo(vector2 + Vector3.new(0, 5, 0))
-				end
-
-				local avoidList = {}
-
-				for k in pairs(tracked.grenades) do
-					avoidList[k] = 15
-				end
-
-				local commandoChick = cfg.combat.stingers and cfg.combat.wlstingers and cfg.combat.wlstingers["Commando Chick"]
-				local commandoChick2 = cfg.combat.starsaw and cfg.combat.wlstarsaw and cfg.combat.wlstarsaw["Commando Chick"]
-
-				if not (not commandoChick and not commandoChick2) then
-					useItems({ Skip = true, Stingers = commandoChick, Starsaw = commandoChick2 })
-				end
-
-				farmStep({
-					origin = commandoRoot.Position,
-					loot = true,
-					range = 30,
-					avoid = avoidList,
-					ignorefield = true,
-					checkheight = true,
-				})
-			end
-
-			platform:Destroy()
-			local ok = nil
-
-			for i = 1, 4 do
-				ok = ok or pcall(goTo, position)
-			end
-
-			if not ok then
 				toyUse.time.commando = os.clock()
 				return
 			end
@@ -54716,7 +55270,7 @@ do
 					logger.log("Killing Coconut Crab")
 					setField("Coconut Field")
 
-					if cfg.combat.crabmethod ~= "Tween" then
+					do
 						goToField()
 						local now, v131, v132 = os.clock()
 						state.coconuts = 0
@@ -54812,104 +55366,6 @@ do
 						end
 
 						if getHumanoid().Health == 0 then
-							toyUse.time.crab = os.clock()
-							state.stopcollectionBusy = nil
-							v127()
-							return
-						end
-					else
-						local vector2 = Vector3.new(-258, 106, 483)
-						local platform = state.platform
-
-						if not platform then
-							platform = Instance.new("Part")
-							state.platform = platform
-							platform.Anchored = true
-							platform.CanCollide = true
-							platform.Transparency = 1
-							platform.Size = vector + Vector3.new(10, 1, 10)
-							platform.Position = vector2
-							platform.Parent = workspace
-						else
-							platform.Orientation = Vector3.new(0, 0, 0)
-							platform.Size = vector + Vector3.new(10, 1, 10)
-							platform.Position = vector2
-						end
-
-						if distanceTo(vector2) > 50 then
-							goTo(Vector3.new(-450, 123, 483), "Crab Wait")
-							task.wait(8)
-						end
-
-						goTo(vector2 + Vector3.new(0, 10, 0), "Crab Platform")
-						local now, v131 = os.clock()
-
-						while not v131 and os.clock() - now < 6 do
-							if not RunService.Heartbeat:Wait() then
-								break
-							end
-
-							for k in pairs(tracked.cococrab) do
-								local Target = k:FindFirstChild("Target")
-								if not (not Target or not Target.Value or Target.Value.Name ~= localPlayer.Name) then
-									v131 = k
-									break
-								end
-							end
-						end
-
-						if not v131 then
-							toyUse.time.crab = os.clock()
-							v127()
-							return
-						end
-
-						state.stopcollectionBusy = true
-						reportStatus(3)
-
-						while not (not v131.Parent or getHumanoid().Health == 0) do
-							if not RunService.Heartbeat:Wait() then
-								break
-							end
-
-							local ok2, result = pcall(function()
-								local y = vector2.Y
-
-								if math.abs(getRootPart().Position.Y - y) > 10 then
-									goTo(vector2 + Vector3.new(0, 5, 0), "Crab Platform")
-								end
-
-								local coconutCrab = cfg.combat.stingers and cfg.combat.wlstingers and cfg.combat.wlstingers["Coconut Crab"]
-								local coconutCrab2 = cfg.combat.starsaw and cfg.combat.wlstarsaw and cfg.combat.wlstarsaw["Coconut Crab"]
-
-								if not (not coconutCrab and not coconutCrab2 and not cfg.combat.craboil) then
-									useItems({ Skip = true, Stingers = coconutCrab, Starsaw = coconutCrab2, Oil = cfg.combat.craboil })
-								end
-
-								farmStep({
-									origin = vector2,
-									loot = true,
-									range = 30,
-									ignorefield = true,
-									ignoreflower = true,
-									checkheight = true,
-								})
-							end)
-
-							if not ok2 and result ~= "return" then
-								task.wait()
-								logger.warn(result)
-							end
-						end
-
-						platform:Destroy()
-						local ok2 = nil
-
-						for i = 1, 4 do
-							ok2 = ok2 or pcall(goToField)
-						end
-
-						if not ok2 then
 							toyUse.time.crab = os.clock()
 							state.stopcollectionBusy = nil
 							v127()
@@ -61584,19 +62040,8 @@ which bees and get all 3 targets if
 				windyFolder.AddSlider("Min Level", nil, 1, 25, "combat", "windymin", { Left = true })
 				windyFolder.AddSlider("Max Level", nil, 1, 25, "combat", "windymax", { Left = true })
 				controls["Auto Coconut Crab"] = crabFolder.AddSwitch("Auto Kill Coconut Crab", nil, "combat", "killcrab")
-				local crabMethodDropdown = nil
+				cfg.combat.crabmethod="Walk"
 
-				crabMethodDropdown = crabFolder.AddDropdown("Kill Method", { "Walk", "Tween" }, nil, function(n)
-					if n == "Tween" and cfg.vars.movement == "Walk" then
-						ui.Notify("Coconut Crab", "Tween kill method requires\ntween movement")
-						crabMethodDropdown.Set("Walk")
-					else
-						combat2.crabmethod = n
-						saveConfig()
-					end
-				end)
-
-				crabMethodDropdown.Set(combat2.crabmethod)
 				crabFolder.AddSwitch("Auto Oil", nil, "combat", "craboil")
 				mondoFolder.AddSwitch("Auto Kill Mondo Chick", nil, "combat", "killmondochick")
 				mondoFolder.AddSwitch("Collect Mondo Chick Loot", nil, "combat", "lootmondo")
@@ -61610,7 +62055,6 @@ which bees and get all 3 targets if
 				antFolder.AddSwitch("Auto Keep Old", nil, "amulet", "ant2")
 				antFolder.AddAmuletModal("Ant Amulet", "ant")
 				commandoFolder.AddSwitch("Auto Kill Commando Chick", nil, "combat", "killcommando", { WalkUnavailable = true })
-				commandoFolder.AddDropdown("Kill Method", { "Walk", "Tween" }, nil, nil, "combat", "commandomethod")
 				commandoFolder.AddSwitch("Respawn When Shell", nil, "combat", "commandoshell")
 				commandoFolder.AddSwitch("Help Alt", nil, "combat", "commandohelp")
 				snailFolder.AddSwitch("Train Stump Snail", nil, "combat", "snail")
@@ -61619,7 +62063,6 @@ which bees and get all 3 targets if
 				snailFolder.AddAmuletModal("Shell Amulet", "snail")
 				local stickBugFolder = combat.AddFolder("Stick Bug Challenge", true)
 				controls["Auto Stick Bug"] = stickBugFolder.AddSwitch("Auto Stick Bug", nil, "stickbug", "enabled", { WalkUnavailable = true })
-				stickBugFolder.AddSwitch("Tween In Circle", nil, "stickbug", "circle", { Tooltip = "This is to avoid sticknymphs launching\nup and killing you" })
 				stickBugFolder.AddSwitch("Destroy Totems", nil, "stickbug", "totem")
 				stickBugFolder.AddSwitch("Collect Loot", nil, "stickbug", "loot")
 				stickBugFolder.AddSwitch("Auto Spawn", nil, "stickbug", "spawn")
@@ -64239,7 +64682,7 @@ Are you sure you want to enable it?]])
 				end, "detected", "rares", { Multiple = true })
 
 				detectedFolder.Toggle(true, true)
-                headlessAtlas.Native={Config=cfg,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;atlasStartupCheckpoint("ui-ready", true)
+                headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;atlasStartupCheckpoint("ui-ready", true)
 			end
 
 			return
