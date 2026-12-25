@@ -2,6 +2,12 @@
 return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
+-- These native cannon exits explicitly open a glider. A discovery threshold
+-- enabling the cannon does not provide the missing equipment.
+local gliderExits={}
+for _,name in ipairs({"Pineapple Patch","Stump Field","Treat Dispenser","Badge Guild","Cactus Field","Honey Bee",
+    "Mythic Meteor Shower","Pine Tree Forest","Polar Bear","Pumpkin Patch","Rose Field","20BeeGate",
+    "Bamboo Field","Blue Flower Field","Blue HQ","Brown Bear","Clover Field","Spider Field","Star Hall","Strawberry Field"})do gliderExits[name]=true end
 return function(from, to, useCannon, nodes, links, rejected)
 	local capability=capabilities and capabilities()or{}
 	local nodePositions = nodes or pathNodes
@@ -180,6 +186,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
                 and not(link.label=="DiamondGlider"and capability.glider~=true)
+                and not(gliderExits[link.label]and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])

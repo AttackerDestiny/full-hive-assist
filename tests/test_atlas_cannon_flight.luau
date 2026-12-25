@@ -1,14 +1,14 @@
 return function(create)
     local passed=0
     local function check(v,m)assert(v,m);passed+=1 end
-    local function trial(neverLaunch)
+    local function trial(neverLaunch,noGlider)
         local now,fires,jumps,firstJump=0,0,0,nil
         local pos=Vector3.zero;local glider,landed,moved=false,false,false
         local character={};local h={WalkSpeed=20}
         function h:Move(v)if v.Magnitude>0 then moved=true end end
         function h:MoveTo()end
         local fly=create({character=function()return character end,root=function()return {Position=pos}end,
-            humanoid=function()return h end,fire=function()fires+=1 end,check=function()end,
+            humanoid=function()return h end,canGlide=function()return not noGlider end,fire=function()fires+=1 end,check=function()end,
             clock=function()return now end,airborne=function()return not neverLaunch and now>=3 and not landed end,
             gliding=function()return glider end,jump=function()
                 jumps+=1;firstJump=firstJump or now;check(moved,"Forward movement is set before opening the glider")
@@ -28,5 +28,7 @@ return function(create)
     check(jumps==2,"An open glider is not toggled closed by a blind second opening input")
     local failed,count=trial(true)
     check(not failed and count==1,"An unobserved cannon launch fails without another activation")
+    local missing,sent=trial(false,true)
+    check(not missing and sent==0,"Missing equipped Glider prevents the cannon dispatch")
     return {passed=passed}
 end

@@ -38,7 +38,11 @@ return function(factory)
         p=assert(factory(n,links,cfg,nil,function()return{glider=true}end)(n[1],n[3],false))
         local glide=false;for _,w in ipairs(p)do glide=glide or w.Label=="DiamondGlider"end
         assert(glide,"Verified equipped glider admits its native handler")
-        return {passed=10}
+        local launchNodes={Vector3.new(0,0,0),Vector3.new(0,50,0)}
+        local launchLinks={{[2]={label="Mythic Meteor Shower"}},{}}
+        assert(factory(launchNodes,launchLinks,cfg,nil,function()return{glider=false}end)(launchNodes[1],launchNodes[2],true)==nil,"Meteor cannon exit cannot be admitted without an equipped Glider")
+        assert(factory(launchNodes,launchLinks,cfg,nil,function()return{glider=true}end)(launchNodes[1],launchNodes[2],true)~=nil,"An equipped Glider admits the existing Meteor cannon exit")
+        return {passed=12}
     end)
     env.workspace=saved
     assert(ok,result);return result

@@ -10,9 +10,9 @@ return function(H)
         end
         if color=="Red"then state[name]={State="blocked",Reason=text};return false end
         if travel and H.route then
-            local routed,yes=pcall(H.route,name,toy)
+            local routed,yes,reason=pcall(H.route,name,toy)
             if not routed or yes~=true then
-                state[name]={State="no-route",Reason="No accessible walking approach"};return false
+                state[name]={State="no-route",Reason=type(reason)=="string"and reason or"No accessible walking approach"};return false
             end
         end
         state[name]={State="ready"};return true

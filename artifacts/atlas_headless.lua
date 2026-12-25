@@ -4069,6 +4069,12 @@ local createAtlasGraph=(function()
 return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
+-- These native cannon exits explicitly open a glider. A discovery threshold
+-- enabling the cannon does not provide the missing equipment.
+local gliderExits={}
+for _,name in ipairs({"Pineapple Patch","Stump Field","Treat Dispenser","Badge Guild","Cactus Field","Honey Bee",
+    "Mythic Meteor Shower","Pine Tree Forest","Polar Bear","Pumpkin Patch","Rose Field","20BeeGate",
+    "Bamboo Field","Blue Flower Field","Blue HQ","Brown Bear","Clover Field","Spider Field","Star Hall","Strawberry Field"})do gliderExits[name]=true end
 return function(from, to, useCannon, nodes, links, rejected)
 	local capability=capabilities and capabilities()or{}
 	local nodePositions = nodes or pathNodes
@@ -4247,6 +4253,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
                 and not(link.label=="DiamondGlider"and capability.glider~=true)
+                and not(gliderExits[link.label]and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
@@ -4860,6 +4867,7 @@ end
 -- A single native cannon launch and legitimate glider control, with landing proof.
 return function(H)
     return function(target)
+        assert(H.canGlide()==true,"An equipped Glider is required for this cannon route")
         local character=H.character()
         local start=H.root().Position
         H.fire()
@@ -4902,6 +4910,7 @@ end)()
     handlers["Mythic Meteor Shower"] = createCannonFlight({
         character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,
         fire=function()useToyAt("Red Cannon","Fire the Red Cannon")end,
+        canGlide=function()return secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},gameApi:Cache())==true end,
         check=function()assert(not state.break1 and getHumanoid().Health>0,"return")end,
         clock=os.clock,wait=function()RunService.PreSimulation:Wait()end,
         airborne=function()return getHumanoid().FloorMaterial==Enum.Material.Air end,
@@ -51650,9 +51659,9 @@ return function(H)
         end
         if color=="Red"then state[name]={State="blocked",Reason=text};return false end
         if travel and H.route then
-            local routed,yes=pcall(H.route,name,toy)
+            local routed,yes,reason=pcall(H.route,name,toy)
             if not routed or yes~=true then
-                state[name]={State="no-route",Reason="No accessible walking approach"};return false
+                state[name]={State="no-route",Reason=type(reason)=="string"and reason or"No accessible walking approach"};return false
             end
         end
         state[name]={State="ready"};return true
@@ -51670,6 +51679,9 @@ end)()
                 local platform=toy:FindFirstChild("Platform")
                 if not platform then return false end
                 if distanceTo(platform.Position)<=12 then return true end
+                if name=="Mythic Meteor Shower"and secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},gameApi:Cache())~=true then
+                    return false,"Requires an equipped Glider for the Meteor cannon approach"
+                end
                 local route=findPath(getRootPart().Position,platform.Position,cfg.vars.cannon==true)
                 return type(route)=="table"and #route>0
             end})

@@ -29,6 +29,9 @@ end)()
                 local platform=toy:FindFirstChild("Platform")
                 if not platform then return false end
                 if distanceTo(platform.Position)<=12 then return true end
+                if name=="Mythic Meteor Shower"and secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},gameApi:Cache())~=true then
+                    return false,"Requires an equipped Glider for the Meteor cannon approach"
+                end
                 local route=findPath(getRootPart().Position,platform.Position,cfg.vars.cannon==true)
                 return type(route)=="table"and #route>0
             end})
@@ -49,6 +52,7 @@ end)()
     handlers["Mythic Meteor Shower"] = createCannonFlight({
         character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,
         fire=function()useToyAt("Red Cannon","Fire the Red Cannon")end,
+        canGlide=function()return secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},gameApi:Cache())==true end,
         check=function()assert(not state.break1 and getHumanoid().Health>0,"return")end,
         clock=os.clock,wait=function()RunService.PreSimulation:Wait()end,
         airborne=function()return getHumanoid().FloorMaterial==Enum.Material.Air end,

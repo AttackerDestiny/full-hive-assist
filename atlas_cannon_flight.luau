@@ -1,6 +1,7 @@
 -- A single native cannon launch and legitimate glider control, with landing proof.
 return function(H)
     return function(target)
+        assert(H.canGlide()==true,"An equipped Glider is required for this cannon route")
         local character=H.character()
         local start=H.root().Position
         H.fire()
