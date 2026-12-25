@@ -126,5 +126,18 @@ return function(P,makeRuntime,Progression)
         local w=makeRuntime(h);w.step({})
         check(h.env.FullHiveTask==task and h.env.FullHiveDiscoveryLease==lease and task.Admission==4000,"Planter job preserves exact hive task and discovery lease")
     end
+    do
+        local f={owned={},inventory={TicketPlanter=2},catalog={gear={}},active={},available={Ticket=true},allowed={["Dandelion Field"]=true,["Sunflower Field"]=true},nectar={Comforting=0,Motivating=0},types={Ticket={Reusable=false,MaxGrowth=7200}},colors={},lastFields={},degradation={}}
+        local p=P.plan(f);check(p.kind=="plant"and p.type=="Ticket","Ticket used with fewer than three owned planters")
+        f.owned={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true};f.nectar={Comforting=24,Motivating=24,Satisfying=24,Refreshing=24,Invigorating=24}
+        p=P.plan(f);check(p.kind=="plant"and p.type=="Ticket","Ticket used even with all permanent planters and full nectar")
+        f.active={{actor=1,type="Ticket",field="Dandelion Field",growth=.99,age=999999}};f.nectar.Comforting=0
+        check(P.plan(f).kind~="harvest","Ticket cannot be harvested early even after two hours")
+        f.active[1].growth=1;p=P.plan(f);check(p.kind=="harvest"and not p.nectarHarvest,"Ticket harvested at exactly100percent")
+        local receipt={Owner=1,Job="j",Kind="planter-harvest",Actor=1,Actors={[1]=true},Type="Ticket",Item="TicketPlanter",Inventory=2,Growth=1,Consumable=true}
+        check(P.receiptProof(receipt,{TicketPlanter=2},{},1,"j"),"Consumable harvest removes exact actor without returning a planter")
+        check(not P.receiptProof(receipt,{TicketPlanter=3},{},1,"j"),"Unexpected inventory delta remains unresolved")
+        check(not P.receiptProof(receipt,{TicketPlanter=2},f.active,1,"j"),"Actor must actually disappear")
+    end
     return {passed=passed}
 end

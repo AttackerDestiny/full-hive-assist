@@ -1597,6 +1597,26 @@ return function(P,workerSource,BlenderReceipt)
         check(not r.ssaFundedPriority and r.reservedItems.RoyalJelly==15,"Unfunded account keeps normal gear reservations")
         P.stages=stages
     end
+    do
+        local stages=P.stages;P.stages={{gate=0,gear={"Porcelain Dipper"}}}
+        local f=facts();f.slotPricePriority=true;f.gearQueues=true;f.inventory.Basic=1;f.honey=200000000
+        local c=catalog("Porcelain Dipper",150000000,{});c.hiveSlot={cost={Honey=3000000}};c.basicEgg={cost={Honey=1000000}}
+        local r=P.plan(f,c)
+        check(r.action.kind=="buy-hive-slot"and r.reserveHoney==0,"Queued gear yields to cheaper slots even when gear affordable")
+        f.honey=2000000;r=P.plan(f,c)
+        check(r.action.kind=="wait"and r.reserveHoney==0 and r.eggBeforeGear,"Save for next slot rather than reserve150M")
+        f.capacity=33;f.occupied=33;f.honey=160000000;c.hiveSlot.cost.Honey=152902986
+        check(P.plan(f,c).action.kind=="buy-hive-slot","Service1 buys slot34 within10percent of150M gear")
+        f.capacity=34;f.occupied=34;c.hiveSlot.cost.Honey=216902986
+        check(P.plan(f,c).action.kind=="buy-gear","At34 slots the next quote exceeds comparable budget; buy Dipper")
+        f.honey=100000000
+        check(P.plan(f,c).savingGearHoney,"After comparable slot threshold reserve gear honey")
+        f.capacity=25;f.occupied=25;f.honey=10000000;c.hiveSlot.cost.Honey=3000000;c.hiveSlot.conditions={"slot-open"};f.conditions["slot-open"]=false
+        check(P.plan(f,c).action.kind=="wait","Slot prerequisites never bypassed")
+        f.pending=true
+        check(not P.plan(f,c).eggBeforeGear,"Pending receipt prevents priority redirection")
+        P.stages=stages
+    end
     return {passed=passed}
 end
 

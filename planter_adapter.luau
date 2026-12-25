@@ -9,6 +9,7 @@ return function(H)
     local records=getupvalues(native.CheckForNearbyHarvestablePlanters)[1]
     assert(type(records)=="table","Native planter record table unavailable")
     local items,display={},{ }
+    items.Ticket="TicketPlanter"
     local importedRewards=false
     local observeAges=H.ages({state=H.env.FullHivePlanterState,job=game.JobId,clock=H.clock,
         load=H.loadAges,save=function(entries)
@@ -99,7 +100,7 @@ return function(H)
                 local cost=active and active.Cost
                 if cost and cost.Category=="Eggs"and cost.Amount==1 then item=cost.Type;items[name]=item end
             end
-            if item and info.Reusable==true then available[name]=type(s.Eggs[item])=="number"and s.Eggs[item]>=1 end
+            if item and(info.Reusable==true or name=="Ticket")then available[name]=type(s.Eggs[item])=="number"and s.Eggs[item]>=1 end
         end
         for name,fields in pairs(H.policy.fields)do
             local seconds=H.nectarSeconds(name)
@@ -139,7 +140,7 @@ return function(H)
         if fieldAt(H.root().Position)~=p.field then return false end
         if p.kind=="harvest"then
             local v=row(p,f)
-            return v and(v.growth>=1 or p.nectarHarvest==true and v.growth>0 and H.policy.nectarHarvestReady(v,types)
+            return v and(v.growth>=1 or p.nectarHarvest==true and v.type~="Ticket"and v.growth>0 and H.policy.nectarHarvestReady(v,types)
                 and H.policy.baseFour(f.owned)and not H.policy.materialGoal(f.owned,f.inventory,f.catalog,f.lastFields,f.now))
                 and(H.root().Position-v.position).Magnitude<=12 or false
         end

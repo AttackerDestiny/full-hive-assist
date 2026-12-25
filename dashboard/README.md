@@ -100,3 +100,5 @@ Browser scripts expect the dev server on 127.0.0.1:5173. The live script require
 - Feature signatures sort keys canonically, so equivalent objects group consistently. Nectar averages exclude unknown reports. Stale heartbeats become offline after two minutes.
 - The original prompt's full-source delivery is available as `SOURCE_DELIVERY.md` generated from the repository, rather than thousands of lines in chat.
 - Future work: calculators, public hive sharing, trading, admin pages, quest lists, owner-key rotation/recovery and optional CAPTCHA for public workspace creation.
+
+The Hive panel uses stored x/y coordinates in a staggered honeycomb, with gifted borders, per-bee levels and a composition list showing total and gifted copies. Legacy demo top-only snapshots are labelled incomplete.

@@ -29,7 +29,8 @@ function P.receiptProof(receipt,inventory,active,owner,job)
     local stock=inventory[receipt.Item]or 0
     if type(stock)~="number"or stock<0 or stock%1~=0 then return false end
     if receipt.Kind=="planter-harvest"then
-        if not receipt.Actor or receipt.Actors[receipt.Actor]~=true or stock~=receipt.Inventory+1
+        local consumable=receipt.Consumable==true and receipt.Type=="Ticket"and receipt.Item=="TicketPlanter"and receipt.Growth==1
+        if not receipt.Actor or receipt.Actors[receipt.Actor]~=true or stock~=receipt.Inventory+(consumable and 0 or 1)
             or not(receipt.Growth==1 or receipt.NectarHarvest==true)then return false end
         for _,v in ipairs(active)do if v.actor==receipt.Actor then return false end end
         return true,{Stock=stock,RemovedActor=receipt.Actor}
@@ -116,7 +117,7 @@ function P.plan(f)
         if v.growth>=1 and f.allowed[v.field]then
             base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;return base
         end
-        if complete and not goal and f.allowed[v.field]and v.growth>0 and P.nectarHarvestReady(v,f.types)
+        if complete and not goal and v.type~="Ticket"and f.allowed[v.field]and v.growth>0 and P.nectarHarvestReady(v,f.types)
             and n and targets[n]and type(f.nectar[n])=="number"and f.nectar[n]<targets[n]then
             base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;base.nectarHarvest=true
             base.reason="Nectar growth-time maintenance (material reward not assumed)";return base
@@ -125,6 +126,22 @@ function P.plan(f)
     if #f.active>=3 then return base end
     if goal and not used[goal.planter]and not occupied[goal.field]and f.available[goal.planter]and f.allowed[goal.field]then
         base.kind="plant";base.type=goal.planter;base.field=goal.field;return base
+    end
+    -- Consumable Ticket Planters always get the next available lane, even
+    -- with three or more reusable types. Never interrupt a growing actor.
+    if f.available.Ticket and not used.Ticket and f.types.Ticket and f.types.Ticket.Reusable==false then
+        local best,score
+        for nectar,target in pairs(targets)do
+            local held=f.nectar[nectar]
+            if type(held)=="number"and held>=0 then for _,field in ipairs(P.fields[nectar])do
+                if f.allowed[field]and not occupied[field]then
+                    local n=(1-held/target)/(1+(nectars[nectar]or 0)*2)-(f.degradation[field]or 0)*.2
+                    if not best or n>score or n==score and field<best.field then best={field=field,nectar=nectar};score=n end
+                end
+            end end
+        end
+        if best then base.kind="plant";base.type="Ticket";base.field=best.field;base.nectar=best.nectar
+            base.reason="Ticket Planter: nectar field, harvest only at 100% for tickets";return base end
     end
     local best,bestScore
     for nectar,target in pairs(targets)do

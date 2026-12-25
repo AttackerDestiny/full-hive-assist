@@ -77,7 +77,7 @@ return function(H)
             local actors={};for _,v in ipairs(fresh.active)do actors[v.actor]=true end
             local receipt={Name=p.kind=="plant"and"PlayerActivesCommand"or"PlanterModelCollect",Kind="planter-"..p.kind,
                 Owner=H.owner,Job=H.job,Type=p.type,Field=p.field,Actor=p.actor,Item=item,Inventory=count,
-                Actors=actors,Growth=old and old.growth,NectarHarvest=p.nectarHarvest==true,Started=H.clock()}
+                Actors=actors,Growth=old and old.growth,NectarHarvest=p.nectarHarvest==true,Consumable=p.type=="Ticket"and fresh.types.Ticket and fresh.types.Ticket.Reusable==false,Started=H.clock()}
             assert(not blocked(),"Planter work changed before dispatch")
             env.FullHiveUncertain=receipt;env.FullHivePending=receipt
             local ok,err=pcall(H.dispatch,p,fresh)

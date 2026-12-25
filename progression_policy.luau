@@ -1176,6 +1176,22 @@ function P.plan(facts,catalog)
         and next(result.materialDemand) and (next(result.missingItems) or next(result.queuedItems or {})) then
         result=laterGear(facts,catalog,result) or result
     end
+    -- Price-matched capacity comes before gear honey saving. Crafting, material
+    -- collection, locked gear, pending receipts and funded SSA keep their priority.
+    local gear=result.gear and(catalog.gear or{})[result.gear]
+    if facts.slotPricePriority==true and gear and integer(gear.honey)and gear.honey>0
+        and not facts.pending and not facts.uncertain
+        and (result.action.kind=="buy-gear"or result.savingGearHoney==true)
+        and not result.saveCraftingJelly and facts.capacity<50 then
+        local growth=P.growthHoneyCost(facts,catalog,result.reservedItems)
+        if growth~=nil and growth<=gear.honey*1.10 then
+            result.reserveHoney=facts.honeyReserve or 0
+            result.savingGearHoney=false;result.optionalHiveAllowed=false
+            result.eggBeforeGear=true;result.growthHoney=growth
+            result.reason="cheaper-hive-slot-before-gear"
+            result.action=P.growth(facts,catalog,math.min(50,facts.capacity+(facts.occupied==facts.capacity and 1 or 0)),result.reserveHoney,result.reservedItems)
+        end
+    end
     result.discoveryPreparation=facts.discoveryPreparation==true
     result.discoveryLionException=facts.discoveryLionException==true
     if facts.ssaFundedPriority==true and (result.discoveryPreparation or facts.ssaRestorePriority==true)

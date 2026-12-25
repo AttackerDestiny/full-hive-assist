@@ -178,6 +178,7 @@ return function(deps)
         -- Starter saves omit Codes until their first redemption. Only accept
         -- that omission from a complete player snapshot, never partial data.
         facts.gearQueues=true
+        facts.slotPricePriority=true
         local codes=s.Codes
         if codes==nil and facts.honey~=nil and facts.inventoryKnown and type(s.Honeycomb)=="table" then
             codes={}
