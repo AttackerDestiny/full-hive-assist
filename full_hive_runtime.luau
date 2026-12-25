@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.299"
+local SCRIPT_VERSION = "1.8.300"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -161,7 +161,7 @@ local Config = {DryRun=false, PollSeconds=3, NearDistance=16,MovementMode="Walk"
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=true}
+    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=true}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
@@ -170,6 +170,7 @@ local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readf
 local savedPreferences=settingsStore.load()
 env.FullHiveRebuildMilestone=env.FullHiveRebuildMilestone or settingsStore.loadRebuild()
 local hideTokensVisuals
+local fpsVisuals
 for k,v in pairs(savedPreferences) do if k~="AssistEnabled" then Config[k]=v end end
 for k,v in pairs(env.FullHiveConfig or {}) do
     if k~="StartupDelaySeconds"and k~="Speed"then
@@ -3055,6 +3056,12 @@ local function startMaterialFarmBackground()
         if type(setIdentity)=="function" then pcall(setIdentity,8) end
         while env.FullHiveRunning and not env.FullHiveStop do
             syncHideTokens()
+            if not fpsVisuals then
+                local rendering;pcall(function()rendering=settings().Rendering end)
+                fpsVisuals=createFeatherFPS({world=workspace,lighting=game:GetService("Lighting"),rendering=rendering,lowQuality=Enum.QualityLevel.Level01})
+            end
+            fpsVisuals.set(Config.UltraFPS and not Config.DryRun)
+            Report.FPS=Config.UltraFPS and not Config.DryRun and fpsVisuals.step()or{Enabled=false}
             if atlasConditions then
                 local configured,why=pcall(atlasConditions,Cache:Get())
                 if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
@@ -3115,6 +3122,7 @@ if dashboardThread then pcall(task.cancel,dashboardThread)end
 release()
 if planterWorker and not env.FullHiveReloadBusy then pcall(planterWorker.restore)end
 if hideTokensVisuals then pcall(hideTokensVisuals.destroy)end
+if fpsVisuals then pcall(fpsVisuals.destroy)end
 if materialFarmThread then pcall(task.cancel,materialFarmThread);materialFarmBusy=false end
 if materialFarm then pcall(materialFarm.restore) end
 if not ok then
