@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.291"
+local SCRIPT_VERSION = "1.8.292"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3063,6 +3063,35 @@ local function startMaterialFarmBackground()
         end
     end)
 end
+local dashboardPublisher,dashboardThread
+local function startDashboardPublisher()
+    local requestFn=request or http_request or (type(syn)=="table"and syn.request)
+    local http=game:GetService("HttpService")
+    if env.FullHiveDashboard==nil and type(readfile)=="function"then
+        local ok,cfg=pcall(function()return http:JSONDecode(readfile("Feather-dashboard-"..player.UserId..".json"))end)
+        if ok and type(cfg)=="table"then env.FullHiveDashboard=cfg end
+    end
+    dashboardPublisher=FeatherDashboard.publisher({now=os.clock,wallTime=os.time,spawn=task.spawn,request=requestFn,
+        encode=function(v)return FeatherDashboard.encode(function(x)return http:JSONEncode(x)end,v)end,config=function()return env.FullHiveDashboard end,
+        snapshot=function()
+            local core=player:FindFirstChild("CoreStats");local pollen=core and core:FindFirstChild("Pollen")
+            local native=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Native
+            local state=native and native.State
+            local elapsed=state and type(state.start)=="number"and os.clock()-state.start
+            local rate=elapsed and elapsed>0 and type(state.honeyatstart)=="number"and (Cache:Get().Honey-state.honeyatstart)*3600/elapsed or nil
+            return FeatherDashboard.snapshot({stats=Cache:Get(),types=Types,report=Report,name=player.Name,userId=player.UserId,
+                paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
+                features={assist=Config.AssistEnabled~=false,material_farm=Config.SuperMaterialFarm,planters=Config.AutoPlanters,hide_tokens=Config.HideTokens,movement="Walk"}})
+        end})
+    Report.Dashboard=dashboardPublisher
+    env.FullHiveDashboardExport=function()
+        local s=Cache:Get()
+        return FeatherDashboard.snapshot({stats=s,types=Types,report=Report,name=player.Name,userId=player.UserId})
+    end
+    dashboardThread=task.spawn(function()
+        while env.FullHiveRunning and not env.FullHiveStop do dashboardPublisher.step();task.wait(5)end
+    end)
+end
 local ok,err=xpcall(function()
     initializePlayer()
     makeUI()
@@ -3070,8 +3099,11 @@ local ok,err=xpcall(function()
     initializeProgression()
     initializeAtlasConditions()
     startMaterialFarmBackground()
+    startDashboardPublisher()
     runWithCharacterRecovery()
 end,function(e) return tostring(e) end)
+if dashboardPublisher then dashboardPublisher.stop()end
+if dashboardThread then pcall(task.cancel,dashboardThread)end
 release()
 if planterWorker and not env.FullHiveReloadBusy then pcall(planterWorker.restore)end
 if hideTokensVisuals then pcall(hideTokensVisuals.destroy)end

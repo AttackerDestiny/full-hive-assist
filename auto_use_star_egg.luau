@@ -66,25 +66,6 @@ local function loadModule(module)
     end
     error("Cannot load game module " .. module.Name .. ": " .. tostring(value), 0)
 end
-local function fencePartsUnder(root)
-    if not root then return {} end
-    local ok, result = pcall(function() return root:QueryDescendants("BasePart") end)
-    if ok then return result end
-    -- Compatibility fallback for runtimes without QueryDescendants. The root
-    -- is only Map.Fences, never the whole game or workspace.
-    local parts, queue = {}, {root}
-    local index = 1
-    while index <= #queue do
-        local node = queue[index]
-        index = index + 1
-        for _, child in ipairs(node:GetChildren()) do
-            if child:IsA("BasePart") then parts[#parts + 1] = child end
-            queue[#queue + 1] = child
-        end
-    end
-    return parts
-end
-
 local function autoClaimHive()
 -- Walk to an empty hive, then claim. No teleport, tween, or firetouch.
 local Players = game:GetService("Players")
@@ -663,25 +644,6 @@ local function walkToPart(part, directJump, allowBridge)
     local binding = "GiftedStarShopWalk_" .. game:GetService("HttpService"):GenerateGUID(false)
     local direction = Vector3.zero
     local jumpRequested = false
-    local bypassed = {}
-    local fences = workspace.Map:FindFirstChild("Fences")
-    local fenceParts = fencePartsUnder(fences)
-    local function bypassNearbyFence()
-        for _, obstacle in ipairs(fenceParts) do
-            if obstacle.CanCollide then
-                local p = obstacle.CFrame:PointToObjectSpace(root.Position)
-                local half = obstacle.Size / 2
-                local closest = Vector3.new(
-                    math.clamp(p.X, -half.X, half.X),
-                    math.clamp(p.Y, -half.Y, half.Y),
-                    math.clamp(p.Z, -half.Z, half.Z))
-                if (p - closest).Magnitude <= 6 then
-                    bypassed[obstacle] = true
-                    obstacle.CanCollide = false
-                end
-            end
-        end
-    end
     runService:BindToRenderStep(binding, Enum.RenderPriority.Last.Value + 1, function()
         if humanoid.Parent then
             humanoid:Move(direction, false)
@@ -767,7 +729,6 @@ local function walkToPart(part, directJump, allowBridge)
                     jumpRequested = true
                     lastRecoveryJump = os.clock()
                 end
-                if os.clock() - lastProgress > 0.35 then bypassNearbyFence() end
                 -- Some mesh points sit inside the field fences. Once close,
                 -- continue to the next point instead of pushing against that point.
                 if os.clock() - lastProgress > 1 and index < #points
@@ -783,9 +744,6 @@ local function walkToPart(part, directJump, allowBridge)
     end)
     runService:UnbindFromRenderStep(binding)
     humanoid:Move(Vector3.zero, false)
-    for obstacle in pairs(bypassed) do
-        if obstacle.Parent then obstacle.CanCollide = true end
-    end
     assert(ok, err)
 end
 

@@ -1,0 +1,221 @@
+{
+  "generated_at": "2026-12-25T04:00:00Z",
+  "accounts": [
+    {
+      "id": "demo-account-1",
+      "name": "Honeycomb",
+      "status": "online",
+      "last_seen_at": "2026-12-25T03:57:00Z",
+      "honey": 130800124107683,
+      "honey_per_hour": 1773709863425,
+      "features": {
+        "pollen_farm": true,
+        "quests": true,
+        "stickers": true,
+        "planters": true,
+        "memory_match": true,
+        "dispensers": true,
+        "shrine": true,
+        "blender": false
+      },
+      "feather_status": {
+        "hive": {
+          "bees_owned": 50,
+          "bees_max": 50,
+          "gifted": 31,
+          "mythic": 6,
+          "avg_level": 17.4,
+          "hive_power": 1432500,
+          "top_bees": [
+            { "name": "Tadpole Bee", "level": 22, "gifted": true },
+            { "name": "Tabby Bee", "level": 21, "gifted": true },
+            { "name": "Digital Bee", "level": 20, "gifted": false }
+          ]
+        },
+        "amulets": [
+          { "id": "moon", "name": "Moon Amulet", "equipped": true, "rarity": "Supreme", "stars": 5 },
+          { "id": "ant", "name": "Ant Amulet", "equipped": true, "rarity": "Diamond", "stars": 4 },
+          { "id": "star", "name": "Star Amulet", "equipped": true, "rarity": "Gold", "stars": 5 },
+          { "id": "shell", "name": "Shell Amulet", "equipped": false, "rarity": "Supreme", "stars": 3 },
+          { "id": "stick_bug", "name": "Stick Bug Amulet", "equipped": true, "rarity": "Diamond", "stars": 4 },
+          { "id": "cog", "name": "Cog Amulet", "equipped": false, "rarity": "Silver", "stars": 2 }
+        ],
+        "gear": {
+          "equipped": [
+            { "bee": "Tadpole Bee", "item": "Diamond Mask", "level": 5 }
+          ],
+          "inventory_count": 42,
+          "collector": "Petal Wand",
+          "backpack": "Red Backpack",
+          "sprinkler": "The Supreme Saturator",
+          "guards": { "red": "Crimson Guard", "blue": "Cobalt Guard" }
+        },
+        "progress": {
+          "pollen": 0,
+          "pollen_capacity": 9000000000,
+          "quests_completed": 812,
+          "badges": 47,
+          "stickers_total": 29,
+          "stickers_unique": 112,
+          "playtime_seconds": 1284200,
+          "nectar": {
+            "comforting": 0.62,
+            "motivating": 0.55,
+            "satisfying": 0.58,
+            "refreshing": 0.34,
+            "invigorating": 0.29
+          },
+          "planter_states": [
+            { "name": "Pesticide Planter", "field": "Strawberry Field", "time_left_seconds": 0, "percent_complete": 100 },
+            { "name": "Blue Clay Planter", "field": "Blue Flower Field", "time_left_seconds": 7863, "percent_complete": 41 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "demo-account-2",
+      "name": "Blueberry",
+      "status": "online",
+      "last_seen_at": "2026-12-25T03:50:00Z",
+      "honey": 36210000000,
+      "honey_per_hour": 2540000000,
+      "features": {
+        "pollen_farm": true,
+        "quests": true,
+        "stickers": true,
+        "planters": true,
+        "memory_match": true,
+        "dispensers": true,
+        "shrine": true,
+        "blender": false
+      },
+      "feather_status": {
+        "hive": {
+          "bees_owned": 42,
+          "bees_max": 50,
+          "gifted": 12,
+          "mythic": 2,
+          "avg_level": 11.2,
+          "hive_power": 640000,
+          "top_bees": [
+            { "name": "Bear Bee", "level": 14, "gifted": true },
+            { "name": "Photon Bee", "level": 13, "gifted": false }
+          ]
+        },
+        "amulets": [
+          { "id": "moon", "name": "Moon Amulet", "equipped": true, "rarity": "Gold", "stars": 4 },
+          { "id": "ant", "name": "Ant Amulet", "equipped": true, "rarity": "Gold", "stars": 3 },
+          { "id": "star", "name": "Star Amulet", "equipped": false, "rarity": "Silver", "stars": 2 }
+        ],
+        "gear": {
+          "equipped": [],
+          "inventory_count": 11,
+          "collector": "Spark Staff",
+          "backpack": "Blue Backpack",
+          "sprinkler": "The Drencher",
+          "guards": { "red": "Crimson Guard", "blue": "Cobalt Guard" }
+        },
+        "progress": {
+          "pollen": 1200000,
+          "pollen_capacity": 250000000,
+          "quests_completed": 301,
+          "badges": 22,
+          "stickers_total": 14,
+          "stickers_unique": 61,
+          "playtime_seconds": 410000,
+          "nectar": {
+            "comforting": 0.3,
+            "motivating": 0.2,
+            "satisfying": 0.25,
+            "refreshing": 0.1,
+            "invigorating": 0.08
+          },
+          "planter_states": [
+            { "name": "Plastic Planter", "field": "Dandelion Field", "time_left_seconds": 391, "percent_complete": 82 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "demo-account-3",
+      "name": "PollenPal",
+      "status": "offline",
+      "last_seen_at": "2026-12-25T03:40:00Z",
+      "honey": 3658000000,
+      "honey_per_hour": 51670000,
+      "features": {
+        "pollen_farm": true,
+        "quests": true,
+        "stickers": true,
+        "planters": true,
+        "memory_match": true,
+        "dispensers": true,
+        "shrine": true,
+        "blender": false
+      },
+      "feather_status": null
+    },
+    {
+      "id": "demo-account-4",
+      "name": "GoldRush",
+      "status": "idle",
+      "last_seen_at": "2026-12-25T03:55:00Z",
+      "honey": 890000000000,
+      "honey_per_hour": 410000000000,
+      "features": {
+        "pollen_farm": true,
+        "quests": false,
+        "stickers": true,
+        "planters": false,
+        "memory_match": false,
+        "dispensers": false,
+        "shrine": true,
+        "blender": true
+      },
+      "feather_status": {
+        "hive": {
+          "bees_owned": 47,
+          "bees_max": 50,
+          "gifted": 24,
+          "mythic": 4,
+          "avg_level": 15.8,
+          "hive_power": 1015000,
+          "top_bees": [
+            { "name": "Tadpole Bee", "level": 19, "gifted": true },
+            { "name": "Tabby Bee", "level": 18, "gifted": true }
+          ]
+        },
+        "amulets": [
+          { "id": "moon", "name": "Moon Amulet", "equipped": true, "rarity": "Diamond", "stars": 5 }
+        ],
+        "gear": {
+          "equipped": [
+            { "bee": "Tabby Bee", "item": "Diamond Mask", "level": 4 }
+          ],
+          "inventory_count": 27,
+          "collector": "Petal Wand",
+          "backpack": "Red Backpack",
+          "sprinkler": "The Supreme Saturator",
+          "guards": { "red": "Crimson Guard", "blue": "Cobalt Guard" }
+        },
+        "progress": {
+          "pollen": 550000000,
+          "pollen_capacity": 4000000000,
+          "quests_completed": 520,
+          "badges": 38,
+          "stickers_total": 20,
+          "stickers_unique": 84,
+          "playtime_seconds": 750000,
+          "nectar": {
+            "comforting": 0.45,
+            "motivating": 0.4,
+            "satisfying": 0.42,
+            "refreshing": 0.22,
+            "invigorating": 0.2
+          },
+          "planter_states": []
+        }
+      }
+    }
+  ]
+}

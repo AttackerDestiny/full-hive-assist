@@ -1,3 +1,17 @@
 # Obsolete generated archives and one-off embedded validation fixtures.
 /releases/
 /validate_full_hive_bundle.luau
+
+# Web app build, dependencies, local credentials and supplied reference archive.
+/dashboard-kit/
+/dashboard/node_modules/
+/dashboard/dist/
+/dashboard/.env*
+!/dashboard/.env.example
+/dashboard/*.tsbuildinfo
+/dashboard/test-results/
+/dashboard/playwright-report/
+/dashboard/.*-private.json
+/test-results/
+/dashboard/.env.functions
+/dashboard/SOURCE_DELIVERY.md

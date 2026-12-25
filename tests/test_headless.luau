@@ -44,5 +44,9 @@ return function(make,N,atlas,runtime)
     check(not runtime:find('TweenService',1,true),"Feather runtime contains no tween service")
     check(not atlas:find('TeleportService',1,true),"Production Atlas has no automatic reconnect dispatch")
     check(runtime:find('Report.Headless=true',1,true)and not runtime:find('local gui,parent=makeStatusGui()',1,true),"Feather startup does not build its interface")
+    check(not atlas:lower():find("noclip",1,true),"No production noclip hooks")
+    check(not atlas:find("CanCollide%s*=%s*false"),"Atlas never disables collisions")
+    check(not atlas:find('Fences:Destroy()',1,true),"Atlas preserves fences")
+    check(not atlas:find('FindFirstChild("Invisible Walls")',1,true),"Atlas preserves map barriers")
     return{passed=n}
 end

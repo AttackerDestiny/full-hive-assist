@@ -59,11 +59,14 @@ s=re.sub(r'^.*stickBugFolder.AddSwitch\("Tween In Circle".*\n','',s,flags=re.M)
 s=re.sub(r'\n\t\tif cfg.misc.autorejoin2 then.*?\n\t\tend', '',s,count=1,flags=re.S)
 s=re.sub(r'\n\tconnections:Add\("reconnect", TeleportService.TeleportInitFailed:Connect\(function\(\).*?\n\tend\)\)', '',s,count=1,flags=re.S)
 s=s.replace('local TeleportService = getService("TeleportService")\n','')
+# This option deleted fences, invisible walls, hive supports and navigation links.
+# Remove the entire destructive map callback; it must never bypass collisions.
+replace_region('\t\t\t\tantiLagFolder.AddSwitch("Destroy Decorations",', '\n\t\t\t\tdestroyTexturesSwitch.Set', '\t\t\t\tcfg.antilag.decorations=false\n')
 # Legacy saved speed/movement fields are discarded, never applied.
 s=re.sub(r'^\s*(?:walkspeedenabled|walkspeed|walkdynamic|walkspeed2|tweenspeed|fastraretween|fastshowertween|fastcoconuttween)\s*=.*\n','',s,flags=re.M)
 s=s.replace('gentleTween','unusedArrivalOption').replace('fasttween','collectionBusy').replace('stopfasttween','collectionHold')
 s=s.replace('Tween = true','WalkUnavailable = true')
 s=s.replace('tweenTo','travelTo')
-if re.search(r'TweenService|WalkSpeed\s*=|Instance.new\("AlignPosition"\)',s):
+if re.search(r'TweenService|WalkSpeed\s*=|Instance.new\("AlignPosition"\)|noclip|CanCollide\s*=\s*false',s):
     raise RuntimeError('Production Atlas still contains a movement exploit')
 p.write_text(s,encoding='utf-8')

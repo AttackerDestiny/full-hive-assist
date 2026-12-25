@@ -51,6 +51,7 @@ try {
     $atlasSwitchControl = Get-Content -LiteralPath atlas_switch_control.luau -Raw
     $coconutSupply = Get-Content -LiteralPath coconut_supply.luau -Raw
     $coconutRuntime = Get-Content -LiteralPath coconut_supply_runtime.luau -Raw
+    $dashboardSource = Get-Content -LiteralPath feather_dashboard.luau -Raw
     $versionMatch = [regex]::Match($runtime, 'local SCRIPT_VERSION = "(\d+\.\d+\.\d+)"')
     if (-not $versionMatch.Success) { throw 'Runtime SCRIPT_VERSION must use major.minor.patch' }
     $version = $versionMatch.Groups[1].Value
@@ -107,6 +108,7 @@ try {
     $progressionSources="local AmuletPopup = (function()`n$amuletPopup`nend)()`n"+$progressionSources
     $progressionSources="local AmuletReconcile = (function()`n$amuletReconcile`nend)()`n"+$progressionSources
     $progressionSources="local CoconutSupply = (function()`n$coconutSupply`nend)()`nlocal createCoconutSupply = (function()`n$coconutRuntime`nend)()`n"+$progressionSources
+    $progressionSources="local FeatherDashboard = (function()`n$dashboardSource`nend)()`n"+$progressionSources
     $visualSources="local FeatherTheme = (function()`n$theme`nend)()`nlocal createHiveView = (function()`n$hiveView`nend)()`n"
     if ([version]$version -ge [version]'1.8.290') {
         $descriptions=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'feather_wind_ui.luau'))
