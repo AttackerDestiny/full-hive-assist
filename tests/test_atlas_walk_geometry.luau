@@ -1,9 +1,12 @@
 return function(factory)
     local env=getfenv(factory);local old=env.workspace
-    local map,gates={},{};local wall=false;local floor=false;local cliff=true
-    env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function()end,
+    local map,gates,toys={},{},{};local toyWall=false;local wall=false;local floor=false;local cliff=true
+    env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function(_,name)if name=="Toys"then return toys end end,
         Raycast=function(_,p,d,params)
             if params.FilterDescendantsInstances[1]~=map then return end
+            if toyWall and table.find(params.FilterDescendantsInstances,toys)and p.X==0 and d.X==0 and d.Z>0 then
+                return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}
+            end
             if cliff and d.Y>10 and math.abs(d.Z)<10 then return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}end
             if floor and p.Y+d.Y<=0 then return {Normal={Y=1},Instance={Parent=true,CanCollide=true}}end
             if wall and p.X==0 and p.Z==0 and d.X==0 and d.Z>0 then
@@ -25,7 +28,10 @@ return function(factory)
         wall=false;floor=true
         p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
         assert(p[1].StartId==1,"Start visibility ends at standing height rather than below the floor")
-        return {passed=3}
+        floor=false;toyWall=true
+        p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
+        for _,w in ipairs(p)do assert(w.ToId~=2,"Collidable Toy dispenser cannot be omitted from graph geometry")end
+        return {passed=4}
     end)
     env.workspace=old;assert(ok,result);return result
 end

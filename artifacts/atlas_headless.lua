@@ -4096,8 +4096,11 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local huge2 = math.huge
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
-	local boards = workspace:FindFirstChild("Leaderboards")
-	if boards then roots[#roots + 1] = boards end
+    -- Dispensers, shops and hive frames are collidable route geometry too.
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Terrain","Leaderboards"})do
+        local object=workspace:FindFirstChild(name)
+        if object then roots[#roots+1]=object end
+    end
 	raycastParams.FilterDescendantsInstances = roots
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 	raycastParams.RespectCanCollide = true
@@ -4151,18 +4154,28 @@ return function(from, to, useCannon, nodes, links, rejected)
         return clear
     end
 
+    local function attachmentClear(first,last)
+        local delta=last-first
+        local flat=Vector3.new(delta.X,0,delta.Z)
+        local side=flat.Magnitude>.1 and Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)or Vector3.zero
+        for _,offset in ipairs({Vector3.zero,side,side*-1})do
+            if workspace:Raycast(first+offset,delta,raycastParams)then return false end
+        end
+        return true
+    end
+
 	for k, nodePosition in pairs(nodePositions) do
 		local magnitude = (from - nodePosition).Magnitude
 		local magnitude2 = (to - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
-            or workspace:Raycast(from, nodePosition+Vector3.new(0,3,0)-from, raycastParams)
+            or not attachmentClear(from,nodePosition+Vector3.new(0,3,0))
             or workspace:Raycast(from,nodePosition+Vector3.new(0,3,0)-from,gateParams)) then
 			huge = magnitude
 			startNode = k
 		end
 
-		if magnitude2 < huge2 and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,raycastParams)
+		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),to+Vector3.new(0,3,0))
             and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,gateParams)then
 			huge2 = magnitude2
 			goalNode = k
@@ -4426,7 +4439,7 @@ return function(world,closed)
   local delta=to-from;local flat=Vector3.new(delta.X,0,delta.Z)
   if flat.Magnitude<.1 or flat.Magnitude>45 then return false end
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Shops","HivePlatforms","Terrain","Leaderboards"})do
+  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Terrain","Leaderboards"})do
    local object=world:FindFirstChild(name);if object then roots[#roots+1]=object end
   end
   params.FilterDescendantsInstances=roots
