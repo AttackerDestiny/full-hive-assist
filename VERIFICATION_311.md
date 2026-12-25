@@ -8,3 +8,4 @@ Focused live native source inspection confirmed LocalPartTools.UpdateNightPlatfo
 
 Seven new offline checks cover solid platform admission, daytime/non-solid rejection, actual jump height and horizontal reach, unknown physics, use of the normal jump flow and delayed landing confirmation. Full regression and generated production compile results are recorded below after completion.
 `nValidation: 11,589 offline checks passed; generated Atlas and Feather sources compile successfully.
+`nPublished source936c402; loader pinfed8e34. Read-back verified1.8.311 with healthy native Atlas on all14 connected clients. The production native graph on Yzzz450 also returned no Night route under the current non-solid platform state; no travel, activation, rejoin or item spending was used for that verification.
