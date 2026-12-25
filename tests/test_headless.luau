@@ -48,5 +48,7 @@ return function(make,N,atlas,runtime)
     check(not atlas:find("CanCollide%s*=%s*false"),"Atlas never disables collisions")
     check(not atlas:find('Fences:Destroy()',1,true),"Atlas preserves fences")
     check(not atlas:find('FindFirstChild("Invisible Walls")',1,true),"Atlas preserves map barriers")
+    check(atlas:find('if not atlasGraph then',1,true)and atlas:find('atlasGraph=createAtlasGraph(pathNodes,pathLinks',1,true),"Atlas binds populated graph on first route rather than capturing nil startup tables")
+    check(atlas:find('WalkBinding={cfg=cfg,find=findPath',1,true),"Feather uses native planner without whole-GC discovery")
     return{passed=n}
 end

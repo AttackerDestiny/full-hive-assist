@@ -4268,9 +4268,16 @@ end
 end
 
 end)()
-local findPath=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()
+local atlasGraph
+local function findPath(...)
+if not atlasGraph then
+assert(type(pathNodes)=="table"and type(pathLinks)=="table","Native walking graph is not ready")
+atlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()
 local s=gameApi:Cache();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},s)==true}
 end)
+end
+return atlasGraph(...)
+end
 
 local function walkTo(target, timeout, range)
 	if getHumanoid().Health == 0 then
