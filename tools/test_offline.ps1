@@ -27,6 +27,7 @@ try {
     $code+='local starSource=assert(bundle:match("local StarEggSource = %[%=%=%=%=%[(.-)%]%=%=%=%=%]")); compile(bundle); compile(starSource)'+"`n"
     $code+='local total=0'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_toy_admission.luau')+')()(compile('+(Literal 'atlas_toy_admission.luau')+')());total+=r.passed;print("toyAdmission",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_walk_glide.luau')+')()(compile('+(Literal 'walk_glide.luau')+')());total+=r.passed;print("walkGlide",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_cannon_flight.luau')+')()(compile('+(Literal 'atlas_cannon_flight.luau')+')());total+=r.passed;print("cannonFlight",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_native_fps.luau')+')()(compile('+(Literal 'feather_native_fps.luau')+')());total+=r.passed;print("nativeFPS",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_fps.luau')+')()(compile('+(Literal 'feather_fps.luau')+')());total+=r.passed;print("fpsVisuals",r.passed)end'+"`n"

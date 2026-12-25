@@ -258,7 +258,7 @@ return function(H)
         local report=H.report(target,label)
         local routeStarted=H.clock()
         local b={find=H.find,cfg=H.cfg,handlers=H.handlers,jump=H.jump}
-        local rejected={Edges={},Starts={}};local current
+        local rejected={Edges={},Starts={}};local current;local glide
         local function follow()
         local path=b.find(H.root().Position,target,b.cfg.vars.cannon==true,nil,nil,rejected)
         if (type(path)~="table"or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
@@ -339,6 +339,7 @@ return function(H)
             local commanded=H.clock()
             local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
+            if H.glide and label=="" and not w.Steps then glide=H.glide(w.Position,report)end
             local sampled=H.root().Position
             local function reached()
                 local now=H.root().Position
@@ -368,8 +369,10 @@ return function(H)
                 assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
                 check()
+                if glide then glide.tick()end
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
+            if glide then glide.finish();glide=nil end
         end
         local arrival=path.Destination or target
         assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
@@ -377,6 +380,7 @@ return function(H)
         for attempt=1,3 do
             report.RouteAttempt=attempt
             local ok,why=pcall(follow)
+            if glide then if owner==generation then glide.finish()end;glide=nil end
             if ok then report.Arrived=true;report.State="arrived";return end
             local blocked=tostring(why):find("Walking waypoint blocked",1,true)
                 or tostring(why):find("Walking waypoint timed out",1,true)

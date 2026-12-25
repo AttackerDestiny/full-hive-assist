@@ -49,6 +49,8 @@ function P.nectar(field)
     for name,fields in pairs(P.fields)do if table.find(fields,field)then return name end end
 end
 function P.nextPurchase(owned)
+    -- The four guide planters finish this route even if Plastic is no longer owned.
+    if P.baseFour(owned)then return nil end
     for _,id in ipairs(P.order)do if owned[id]~=true then return id end end
 end
 function P.baseFour(owned)
@@ -79,6 +81,7 @@ function P.causticReady(name,history,now)
 end
 function P.materialGoal(owned,inventory,catalog,history,now)
     local nextId=P.nextPurchase(owned)
+    if P.baseFour(owned)then return nil,nextId end
     -- The guide's first Plastic/Rose reward is preparation, not purchase eligibility.
     -- Once actual wax has been observed, do not chase the cooldown reward again.
     if owned["Plastic Planter"] and not owned["Red Clay Planter"] then

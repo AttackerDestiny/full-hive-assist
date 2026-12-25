@@ -88,6 +88,8 @@ try {
     $windSources = ''
     $corridorSource=Get-Content -LiteralPath walk_corridor.luau -Raw
     $progressionSources="local createWalkCorridor=(function()`n$corridorSource`nend)()`n"+$progressionSources
+    $glideSource=Get-Content -LiteralPath walk_glide.luau -Raw
+    $progressionSources="local createWalkGlide=(function()`n$glideSource`nend)()`n"+$progressionSources
     $walkSource=Get-Content -LiteralPath feather_walk.luau -Raw
     $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw
     $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources

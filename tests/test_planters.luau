@@ -73,6 +73,12 @@ return function(P,makeRuntime,Progression)
     guideOwned["Pesticide Planter"]=true
     check(not P.materialGoal(guideOwned,{},guideCatalog,{},100),"Finished four-planter guide never chases other planter rewards")
     check(not P.causticRoutes.Tacky and not P.causticRoutes.Pesticide,"Reward extension is confined to Plastic and clay guide routes")
+    do
+        local done={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true}
+        check(not P.nextPurchase(done),"Owned four guide planters never purchase Plastic or additional planters")
+        check(not P.materialGoal(done,{}, {gear={["Plastic Planter"]={items={SoftWax=99}},PetalPlanter={items={CausticWax=99}}}}, {},100),"Completed guide ignores all further reward deficits")
+        check(not P.materialGoal({["Plastic Planter"]=true},{},{gear={}},{FirstCaustic="verified"},100),"After first actual Caustic, wait for Red Clay purchase while nectar remains eligible")
+    end
     local function fixture(kind,fail)
         local now=0;local sent=0;local released=0;local enabled=true;local atlas=true;local before=true
         local env={};local report={Actions=0};local stock=kind=="plant"and 1 or 0

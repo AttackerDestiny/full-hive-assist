@@ -43,7 +43,7 @@ return function(H,createPath)
     end
     return function(target,report)
         local b=binding()
-        local rejected={Edges={},Starts={}};local current
+        local rejected={Edges={},Starts={}};local current;local glide
         local function follow()
         local path=b.find(H.root().Position,target,false,nil,nil,rejected)
         assert(type(path)=="table"and #path>0,"No accessible Atlas walking route")
@@ -122,6 +122,7 @@ return function(H,createPath)
             local commanded=H.clock()
             local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
+            if H.glide and label=="" and not w.Steps then glide=H.glide(w.Position,report)end
             local sampled=H.root().Position
             local function reached()
                 local now=H.root().Position
@@ -151,14 +152,17 @@ return function(H,createPath)
                 assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
                 H.check()
+                if glide then glide.tick()end
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
+            if glide then glide.finish();glide=nil end
         end
         assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
         end
         for attempt=1,3 do
             report.RouteAttempt=attempt
             local ok,why=pcall(follow)
+            if glide then glide.finish();glide=nil end
             if ok then return end
             local blocked=tostring(why):find("Walking waypoint blocked",1,true)
                 or tostring(why):find("Walking waypoint timed out",1,true)

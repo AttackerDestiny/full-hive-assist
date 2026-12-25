@@ -1,19 +1,20 @@
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
 $source=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_startup_yield.lua')).Replace("`r`n","`n")
+$glideFactory=[IO.File]::ReadAllText((Join-Path $project 'walk_glide.luau'))
 $walkFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_follow.luau'))
 $pathFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_path.luau'))
 $corridorFactory=[IO.File]::ReadAllText((Join-Path $project 'walk_corridor.luau'))
 $followStart=$source.IndexOf('    local createNativeAtlasWalker=(function()')
 $followEnd=$source.IndexOf('    local createAtlasNavmesh=(function()',$followStart)
 if($followStart-lt0-or$followEnd-lt0){throw 'Native walker boundaries missing'}
-$source=$source.Substring(0,$followStart)+"    local createWalkCorridor=(function()`n$corridorFactory`nend)()`n    local nativeClearCorridor=createWalkCorridor(workspace,atlasClosedWalkingGates)`n    local createNativeAtlasWalker=(function()`n$walkFactory`nend)()`n"+$source.Substring($followEnd)
+$source=$source.Substring(0,$followStart)+"    local createWalkCorridor=(function()`n$corridorFactory`nend)()`n    local nativeClearCorridor=createWalkCorridor(workspace,atlasClosedWalkingGates)`n    local createWalkGlide=(function()`n$glideFactory`nend)()`n    local nativeWalkGlide=createWalkGlide({world=workspace,player=localPlayer,character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,clock=os.clock,clear=nativeClearCorridor,canGlide=function()return gameApi:Cache().EquippedParachute==""Glider""end})`n    local createNativeAtlasWalker=(function()`n$walkFactory`nend)()`n"+$source.Substring($followEnd)
 $pathStart=$source.IndexOf('local cannonLabels=')
 $pathEnd=$source.IndexOf("`nlocal function walkTo(target, timeout, range)",$pathStart)
 if($pathStart-lt0-or$pathEnd-lt0){throw 'Native graph boundaries missing'}
 $source=$source.Substring(0,$pathStart)+"local createAtlasGraph=(function()`n$pathFactory`nend)()`nlocal atlasGraph`nlocal function findPath(...)`nif not atlasGraph then`nassert(type(pathNodes)==""table""and type(pathLinks)==""table"",""Native walking graph is not ready"")`natlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()`nlocal s=gameApi:Cache();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category=""Parachute"",Type=""Glider"",Amount=1},s)==true}`nend)`nend`nreturn atlasGraph(...)`nend`n"+$source.Substring($pathEnd)
 $source=$source.Replace("local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then", "local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then`n            if why==""Walk superseded""then error(""return"",0)end")
-$source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
+$source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
 # One native availability gate for every toy, before travel and at activation.
 $toyFactory=[IO.File]::ReadAllText((Join-Path $project 'atlas_toy_admission.luau'))
 $toyCode=@'

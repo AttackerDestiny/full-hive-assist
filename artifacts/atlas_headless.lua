@@ -4488,6 +4488,90 @@ end
 
 end)()
     local nativeClearCorridor=createWalkCorridor(workspace,atlasClosedWalkingGates)
+    local createWalkGlide=(function()
+-- Jump/glide only along an already admitted, clear ordinary walking segment.
+-- Uses the game's existing jump controller; never creates forces or changes movement stats.
+return function(H)
+    local world=H.world
+    local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
+    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Terrain','Leaderboards'})do
+        local root=world:FindFirstChild(name);if root then roots[#roots+1]=root end
+    end
+    params.FilterDescendantsInstances=roots
+    local boundScript,boundCharacter,input
+    local function request(character)
+        if H.request then return H.request end
+        local script=H.player.PlayerScripts:FindFirstChild('Controls')
+        if script~=boundScript or character~=boundCharacter then
+            boundScript,boundCharacter,input=script,character,nil
+            local ok,value=pcall(function()return getsenv(script).onJumpRequest end)
+            if ok and type(value)=='function'then input=value end
+        end
+        return input
+    end
+    return function(target,report)
+        if H.canGlide()~=true then return nil end
+        local character,h,root=H.character(),H.humanoid(),H.root()
+        if h.FloorMaterial==Enum.Material.Air or not h.AutoRotate or character:FindFirstChild('Glider')then return nil end
+        local from=root.Position;local to=target+Vector3.new(0,3,0);local delta=to-from
+        local flat=Vector3.new(delta.X,0,delta.Z)
+        if flat.Magnitude<24 or flat.Magnitude>45 or math.abs(delta.Y)>3 then return nil end
+        if not H.clear(from,to)then return nil end
+        local height=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*world.Gravity)
+        if height<4 or height>30 then return nil end
+        -- Reserve head/body clearance for the real jump arc and the full glider approach.
+        local lift=Vector3.new(0,height+5,0)
+        for _,point in ipairs({from,from+delta*.5,to})do
+            if world:Raycast(point,lift,params)then return nil end
+        end
+        local side=Vector3.new(-flat.Z,0,flat.X)*(2/flat.Magnitude)
+        for _,offset in ipairs({Vector3.zero,side,side*-1})do
+            if world:Raycast(from+lift+offset,delta,params)then return nil end
+        end
+        local press=request(character);if not press then return nil end
+        local started=H.clock();local lastInput=started;local freefallSince;local sent,closed,observed=false,false,false
+        local function gliding()return character:FindFirstChild('Glider')~=nil end
+        local function close()
+            if sent and not closed and gliding()and H.character()==character and H.clock()-lastInput>=.16 then
+                closed=true;press();report.GliderState='closing';report.GlideClosings=(report.GlideClosings or 0)+1
+            end
+        end
+        -- Set forward direction first. The ground request primes the native double-jump counter.
+        h:Move(flat*(1/flat.Magnitude),false);h:MoveTo(target)
+        local accepted,why=pcall(press)
+        if not accepted then report.GliderUnavailable=tostring(why);return nil end
+        h.Jump=true;report.InputMethod='Native jump controller'
+        report.GliderState='jumping';report.GlideJumps=(report.GlideJumps or 0)+1
+        return {
+            finish=function()
+                if sent and not closed and gliding()then
+                    local remaining=.16-(H.clock()-lastInput)
+                    if remaining>0 then task.wait(remaining)end
+                    close()
+                end
+            end,
+            tick=function()
+                if H.character()~=character then return end
+                local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
+                if sent and not closed and gliding()then
+                    if not observed then observed=true;report.GlideOpenings=(report.GlideOpenings or 0)+1 end
+                    report.Method='Walk + Glider';report.GliderState='gliding'
+                    -- Native Glider speed is 70; close before a turn/interaction to avoid overshoot.
+                    if d.Magnitude<=15 then close()end
+                end
+                if h:GetState()==Enum.HumanoidStateType.Freefall then freefallSince=freefallSince or H.clock()else freefallSince=nil end
+                if not sent and freefallSince and H.clock()-freefallSince>=.22 and H.clock()-started<2
+                    and H.root().AssemblyLinearVelocity.Y<=0
+                    and d.Magnitude>15 then
+                    sent=true;lastInput=H.clock();press();report.GliderState='opening'
+                end
+            end,
+        }
+    end
+end
+
+end)()
+    local nativeWalkGlide=createWalkGlide({world=workspace,player=localPlayer,character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,clock=os.clock,clear=nativeClearCorridor,canGlide=function()return gameApi:Cache().EquippedParachute=="Glider"end})
     local createNativeAtlasWalker=(function()
 -- Native Atlas transport. Does not acquire Feather leases or dispatch item/shop actions.
 return function(H)
@@ -4499,7 +4583,7 @@ return function(H)
         local report=H.report(target,label)
         local routeStarted=H.clock()
         local b={find=H.find,cfg=H.cfg,handlers=H.handlers,jump=H.jump}
-        local rejected={Edges={},Starts={}};local current
+        local rejected={Edges={},Starts={}};local current;local glide
         local function follow()
         local path=b.find(H.root().Position,target,b.cfg.vars.cannon==true,nil,nil,rejected)
         if (type(path)~="table"or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
@@ -4580,6 +4664,7 @@ return function(H)
             local commanded=H.clock()
             local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
+            if H.glide and label=="" and not w.Steps then glide=H.glide(w.Position,report)end
             local sampled=H.root().Position
             local function reached()
                 local now=H.root().Position
@@ -4609,8 +4694,10 @@ return function(H)
                 assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
                 check()
+                if glide then glide.tick()end
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
+            if glide then glide.finish();glide=nil end
         end
         local arrival=path.Destination or target
         assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
@@ -4618,6 +4705,7 @@ return function(H)
         for attempt=1,3 do
             report.RouteAttempt=attempt
             local ok,why=pcall(follow)
+            if glide then if owner==generation then glide.finish()end;glide=nil end
             if ok then report.Arrived=true;report.State="arrived";return end
             local blocked=tostring(why):find("Walking waypoint blocked",1,true)
                 or tostring(why):find("Walking waypoint timed out",1,true)
@@ -4690,7 +4778,7 @@ end
         end
         if not nativeAtlasWalker then
             nativeAtlasWalker=createNativeAtlasWalker({
-                clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
+                glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
                 begin=function()
                     if getHumanoid().Health<=0 then error("return",0)end
                     waitForLanding();state.break1=nil
