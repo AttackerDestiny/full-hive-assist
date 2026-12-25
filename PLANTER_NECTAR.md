@@ -1,3 +1,7 @@
+# Current background scheduling (1.8.309)
+
+Nectar observation runs from cached native facts in the existing background worker during hive work, SSA funding and progression waits. Planting and harvesting remain serialized with movement and pending-request ownership. Funding priority no longer disables the manager. Full-growth guide/Ticket rules, access checks and receipts still apply.
+
 # Feather planter and nectar manager — v1.8.284
 
 Enable **Controls → Planter & Nectar Manager**. It is enabled by default for this release and saved per account. **Progression → Planters and nectar** shows the selected profile, actual/target hours, planter fields/growth, next purchase and current wax task.

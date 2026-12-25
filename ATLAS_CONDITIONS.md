@@ -1,3 +1,7 @@
+# Toy readiness and travel (1.8.309)
+
+Every toy reads native ButtonText before travel and again before activation. Native requirement/cooldown failures reject the task before movement. Route admission uses actual gates and equipment; enabling Red Cannon from discovery does not supply a Glider. Cannon exits that open a glider require an actually equipped Glider. Shop interaction targets project downward from inside their volume, avoiding roofs. Native cooldowns are never fabricated from failed travel.
+
 # Conditional Atlas controls
 
 Feather evaluates native ClientStatCache facts every10 seconds and changes settings through the exact native UI callbacks. Bindings are cached. It skips uncertain/item requests, human pause and Feather movement ownership. A readonly stats request does not block passive settings. Discovered species are unique; occupied bees and bee levels come from actual hive cells. Equipment is not changed.
