@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.303"
+local SCRIPT_VERSION = "1.8.304"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -182,6 +182,7 @@ end
 -- follow the user's failsafe/force lists even if an old override was true.
 Config.PreserveUniqueGifted=false
 Config.MovementMode="Walk" -- Legacy saved movement preferences cannot enable removed motion.
+Config.StarEggHoney=math.max(100000000000,tonumber(Config.StarEggHoney)or 100000000000) -- Human entry minimum cannot be lowered by session overrides.
 if AmuletReconcile and env.FullHiveUncertain and env.FullHiveUncertain.Kind=="keep-amulet"then
     local events=game.ReplicatedStorage:FindFirstChild("Events")
     local amulets=loadModule(game.ReplicatedStorage:FindFirstChild("Amulets"))
