@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.302"
+local SCRIPT_VERSION = "1.8.303"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1517,12 +1517,16 @@ local function initializeProgression()
         move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
     local enterGummy=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
+        jump=function(part)
+            checkStop();assertAtlasPaused()
+            local r=root();local h=r.Parent:FindFirstChildOfClass("Humanoid")
+            assert(h and h.Health>0,"Character unavailable at Gummy portal")
+            h:MoveTo(r.Position);h.Jump=true
+        end,
         ready=function(part)
             checkStop();assertAtlasPaused()
             local r=root();local h=r.Parent:FindFirstChildOfClass("Humanoid")
-            if not h or h.FloorMaterial==Enum.Material.Air or math.abs(r.AssemblyLinearVelocity.Y)>1 then return false end
-            local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={part}
-            if not workspace:Raycast(r.Position,Vector3.new(0,-8,0),params)then return false end
+            if not h or h.Health<=0 or (r.Position-part.Position).Magnitude>part.Size.Magnitude/2+8 then return false end
             local gui=loadModule(RS.ScreenInfo):GetScreenGui();local alerts=gui and gui:FindFirstChild("Alerts")
             local expected=loadModule(RS.Translate)("The Gummy Bee wants Gumdrops")
             for _,label in ipairs(alerts and alerts:GetChildren()or{})do
@@ -3045,6 +3049,10 @@ local function makeUI()
     local h=assert(env.FullHiveAtlasHeadless,"Headless Atlas must be loaded first")
     assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
     Report.Headless=true
+    if not Config.DryRun then
+        createQuietHUD({env=env,player=player,job=game.JobId,heartbeat=game:GetService("RunService").Heartbeat,
+            format=loadModule(game.ReplicatedStorage.NumberCommas)})
+    end
     Report.AtlasBaseConfig=h.Native and h.Native.BaseConfig~=nil
     env.FullHiveHeadlessControls={Owner=player.UserId,Job=game.JobId,
         Stop=function()env.FullHiveStop=true end,

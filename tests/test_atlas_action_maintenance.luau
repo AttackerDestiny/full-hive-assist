@@ -5,11 +5,11 @@ return function(install)
     local root={Position=Vector3.zero};local calls=0;local clock=0;local hooks={}
     local names,values={},{}
     local bindings={}
-    for _,name in ipairs({"distanceTo","waitForLanding","walkTo","getRootPart","getHumanoid"})do
+    for _,name in ipairs({"distanceTo","waitForLanding","walkTo","getRootPart","getHumanoid","disableJumpRequests"})do
         local fn=function()end;names[fn]=name;bindings[name]=fn
     end
     local travel=function()end;names[travel]="";bindings.travel=travel
-    values[gummy]={bindings.distanceTo,bindings.waitForLanding,bindings.walkTo,travel,{Use=function()end}}
+    values[gummy]={bindings.distanceTo,bindings.waitForLanding,bindings.walkTo,bindings.disableJumpRequests,travel,{Use=function()end}}
     local metadata=function()end;values[metadata]={bindings.getRootPart,bindings.getHumanoid}
     values[claim]={api}
     local patch={State="installed",Owner=1,Job="job",Metadata=metadata,FeatherBinding={handlers={["Glue Dispenser"]=gummy}}}
@@ -21,7 +21,7 @@ return function(install)
             if target==claim then return function()calls+=1 end end
             return function()end
         end}
-    local factory=function()return function()end end
+    local factory=function(...)local args={...};assert(args[14]==bindings.disableJumpRequests,"Native jump helper must reach the copied Gummy handler");return function()end end
     local r=install(H,factory)
     check(r.State=="installed"and hooks[toy]and hooks[gummy],"Exact native functions install without invoking an action")
     check(not hooks[claim],"Action maintenance adds no NPC retry wrapper")

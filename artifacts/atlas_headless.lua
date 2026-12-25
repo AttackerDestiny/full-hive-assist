@@ -4113,6 +4113,13 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
     gateParams.RespectCanCollide=closedGates==nil
+	-- Interaction volumes can be non-collidable and float above their actual floor.
+	-- Resolve the destination to the first collidable support surface before graph admission.
+	local destination=to
+	local floorHit=workspace:Raycast(to+Vector3.new(0,20,0),Vector3.new(0,-60,0),raycastParams)
+	if floorHit and floorHit.Position and floorHit.Normal and floorHit.Normal.Y>.65 then
+		destination=floorHit.Position+Vector3.new(0,3,0)
+	end
     local function ladder(part)
         if not part or type(part.IsA)~="function"then return false end
         if part:IsA("TrussPart")then return true end
@@ -4166,7 +4173,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 	for k, nodePosition in pairs(nodePositions) do
 		local magnitude = (from - nodePosition).Magnitude
-		local magnitude2 = (to - nodePosition).Magnitude
+		local magnitude2 = (destination - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
             or not attachmentClear(from,nodePosition+Vector3.new(0,3,0))
@@ -4175,8 +4182,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),to+Vector3.new(0,3,0))
-            and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,gateParams)then
+		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
+		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
 			huge2 = magnitude2
 			goalNode = k
 		end
@@ -4283,7 +4290,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
-	table.insert(pathPoints, { Position = to, Label = "" })
+	table.insert(pathPoints, { Position = destination, Label = "" })
 	return pathPoints
 end
 
@@ -4540,25 +4547,45 @@ return function(H)
                         and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
                     H.wait()
                 end
-                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then b.jump()end
+                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then
+                    -- Commit the forward destination before takeoff; never jump toward the previous waypoint.
+                    local delta=w.Position-H.root().Position
+                    local forward=Vector3.new(delta.X,0,delta.Z)
+                    if forward.Magnitude>.1 then h:Move(forward*(1/forward.Magnitude),false)end
+                    h:MoveTo(w.Position)
+                    b.jump()
+                end
                 begin=H.clock();progress=begin
             end
-            local commanded=H.clock();local stepJumps=0;local lastJump=commanded-1
+            local commanded=H.clock()
             local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
-            while flatDistance(w.Position)>(w.Steps and 2 or 4)or math.abs(H.root().Position.Y-w.Position.Y)>6 do
+            local sampled=H.root().Position
+            local function reached()
+                local now=H.root().Position
+                local radius=w.Steps and 2 or 4
+                if flatDistance(w.Position)<=radius and math.abs(now.Y-w.Position.Y)<=6 then return true end
+                -- At low FPS, test the actual travelled segment, not just its final sample.
+                -- Stairs and labelled jumps still require the exact ordinary arrival check.
+                local travel=now-sampled
+                local length2=travel.X*travel.X+travel.Z*travel.Z
+                local crossed=false
+                if label==""and not w.Steps and length2>0 and math.abs(now.Y-sampled.Y)<=3 then
+                    local offset=w.Position-sampled
+                    local alpha=math.clamp((offset.X*travel.X+offset.Z*travel.Z)/length2,0,1)
+                    local closest=sampled+travel*alpha
+                    local dx,dz=closest.X-w.Position.X,closest.Z-w.Position.Z
+                    crossed=dx*dx+dz*dz<=radius*radius and math.abs(closest.Y-w.Position.Y)<=6
+                end
+                sampled=now
+                return crossed
+            end
+            while not reached() do
                 check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
                 local remaining=(now-w.Position).Magnitude
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
-                -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
-                local rise=w.Position.Y-now.Y
-                if H.clock()-progress>0.45 and H.clock()-lastJump>1 and stepJumps<3
-                    and flatDistance(w.Position)<18 and rise>0.5 and (rise<=5 or w.Steps)
-                    and h.FloorMaterial~=Enum.Material.Air then
-                    b.jump();stepJumps+=1;lastJump=H.clock()
-                end
                 assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
                 check()
@@ -5020,14 +5047,22 @@ end
             local env=(getgenv and getgenv())or _G
             assert(not env.AtlasGummyEntryReceipt or env.AtlasGummyEntryReceipt.State=="verified","Earlier Gumdrop entry is unresolved")
             local model=workspace.Toys["Gummy Bee Claimer"].GummyModel
-            goTo(model.Position+Vector3.new(0,model.Size.Y/2+3,0),"Gummy Bee portal")
+            local portalFloorParams=RaycastParams.new()
+            portalFloorParams.FilterType=Enum.RaycastFilterType.Include
+            portalFloorParams.RespectCanCollide=true
+            portalFloorParams.FilterDescendantsInstances={workspace.Map,workspace.Decorations,workspace.Terrain}
+            local portalFloor=workspace:Raycast(model.Position-Vector3.new(0,model.Size.Y/2+.1,0),Vector3.new(0,-30,0),portalFloorParams)
+            assert(portalFloor and portalFloor.Normal.Y>.65,"Gummy portal supporting floor unavailable")
+            goTo(portalFloor.Position+Vector3.new(0,3,0),"Gummy Bee portal")
             waitForLanding()
+            getHumanoid():MoveTo(getRootPart().Position)
+            disableJumpRequests() -- One jump to expose the native portal prompt.
             local translated=require(ReplicatedStorage.Translate)("The Gummy Bee wants Gumdrops")
             local ready=false;local now=os.clock()
             while os.clock()-now<10 do
                 local root=getRootPart();local h=getHumanoid()
                 local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
-                if h.FloorMaterial~=Enum.Material.Air and workspace:Raycast(root.Position,Vector3.new(0,-8,0),params)then
+                if h.Health>0 and (root.Position-model.Position).Magnitude<model.Size.Magnitude/2+8 then
                     local alerts=gameGui:FindFirstChild("Alerts")
                     for _,v in ipairs(alerts and alerts:GetChildren()or{})do
                         if v:IsA("TextLabel")and v.Visible and v.Text==translated and v.TextTransparency<1 then ready=true end
@@ -51526,6 +51561,14 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		}
 
 		toyUse.Do = function(toySelf, name, v141)
+            local isFieldBooster=name=="Field Booster"or name=="Blue Field Booster"or name=="Red Field Booster"
+            if isFieldBooster then
+                local toy=workspace.Toys:FindFirstChild(name)
+                if not toy then return end
+                local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toy)
+                if not ok or not label or color=="Red"then return end
+            end
+
             local accessGate=({["Red Field Booster"]="Red HQ Gate",["Strawberry Dispenser"]="Red HQ Gate",
                 ["Blue Field Booster"]="Blue HQ Gate",["Blueberry Dispenser"]="Blue HQ Gate",
                 ["Field Booster"]="25 Bee Gate"})[name]
@@ -51699,7 +51742,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					toySelf.time[name] = os.clock()
 					return
 				end
-				logger.log("Activating", name)
+				if isFieldBooster then
+                        local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toyObject)
+                        if not ok or not label or color=="Red"then return end
+                    end
+                    logger.log("Activating", name)
 				if not input:pressActivateButton() then
 					logger.warn("Failed to activate", name)
 					toySelf.time[name] = os.clock()
@@ -52135,6 +52182,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
                         logger.warn("Not at destination; activation skipped", name)
                         toySelf.time[name] = os.clock()
                         return
+                    end
+                    if isFieldBooster then
+                        local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toyObject)
+                        if not ok or not label or color=="Red"then return end
                     end
                     logger.log("Activating", name)
                     if not input:pressActivateButton() then

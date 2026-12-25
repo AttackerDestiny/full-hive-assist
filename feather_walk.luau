@@ -104,25 +104,45 @@ return function(H,createPath)
                         and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
                     H.wait()
                 end
-                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then b.jump()end
+                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then
+                    -- Commit the forward destination before takeoff; never jump toward the previous waypoint.
+                    local delta=w.Position-H.root().Position
+                    local forward=Vector3.new(delta.X,0,delta.Z)
+                    if forward.Magnitude>.1 then h:Move(forward*(1/forward.Magnitude),false)end
+                    h:MoveTo(w.Position)
+                    b.jump()
+                end
                 begin=H.clock();progress=begin
             end
-            local commanded=H.clock();local stepJumps=0;local lastJump=commanded-1
+            local commanded=H.clock()
             local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
-            while flatDistance(w.Position)>(w.Steps and 2 or 4)or math.abs(H.root().Position.Y-w.Position.Y)>6 do
+            local sampled=H.root().Position
+            local function reached()
+                local now=H.root().Position
+                local radius=w.Steps and 2 or 4
+                if flatDistance(w.Position)<=radius and math.abs(now.Y-w.Position.Y)<=6 then return true end
+                -- At low FPS, test the actual travelled segment, not just its final sample.
+                -- Stairs and labelled jumps still require the exact ordinary arrival check.
+                local travel=now-sampled
+                local length2=travel.X*travel.X+travel.Z*travel.Z
+                local crossed=false
+                if label==""and not w.Steps and length2>0 and math.abs(now.Y-sampled.Y)<=3 then
+                    local offset=w.Position-sampled
+                    local alpha=math.clamp((offset.X*travel.X+offset.Z*travel.Z)/length2,0,1)
+                    local closest=sampled+travel*alpha
+                    local dx,dz=closest.X-w.Position.X,closest.Z-w.Position.Z
+                    crossed=dx*dx+dz*dz<=radius*radius and math.abs(closest.Y-w.Position.Y)<=6
+                end
+                sampled=now
+                return crossed
+            end
+            while not reached() do
                 H.check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
                 local remaining=(now-w.Position).Magnitude
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
-                -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
-                local rise=w.Position.Y-now.Y
-                if H.clock()-progress>0.45 and H.clock()-lastJump>1 and stepJumps<3
-                    and flatDistance(w.Position)<18 and rise>0.5 and rise<=5
-                    and h.FloorMaterial~=Enum.Material.Air then
-                    b.jump();stepJumps+=1;lastJump=H.clock()
-                end
                 assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
                 H.check()

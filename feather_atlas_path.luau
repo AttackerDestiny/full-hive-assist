@@ -47,6 +47,13 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
     gateParams.RespectCanCollide=closedGates==nil
+	-- Interaction volumes can be non-collidable and float above their actual floor.
+	-- Resolve the destination to the first collidable support surface before graph admission.
+	local destination=to
+	local floorHit=workspace:Raycast(to+Vector3.new(0,20,0),Vector3.new(0,-60,0),raycastParams)
+	if floorHit and floorHit.Position and floorHit.Normal and floorHit.Normal.Y>.65 then
+		destination=floorHit.Position+Vector3.new(0,3,0)
+	end
     local function ladder(part)
         if not part or type(part.IsA)~="function"then return false end
         if part:IsA("TrussPart")then return true end
@@ -100,7 +107,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 	for k, nodePosition in pairs(nodePositions) do
 		local magnitude = (from - nodePosition).Magnitude
-		local magnitude2 = (to - nodePosition).Magnitude
+		local magnitude2 = (destination - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
             or not attachmentClear(from,nodePosition+Vector3.new(0,3,0))
@@ -109,8 +116,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),to+Vector3.new(0,3,0))
-            and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,gateParams)then
+		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
+		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
 			huge2 = magnitude2
 			goalNode = k
 		end
@@ -217,7 +224,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
-	table.insert(pathPoints, { Position = to, Label = "" })
+	table.insert(pathPoints, { Position = destination, Label = "" })
 	return pathPoints
 end
 

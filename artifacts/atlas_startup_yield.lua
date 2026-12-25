@@ -7696,14 +7696,22 @@ end
             local env=(getgenv and getgenv())or _G
             assert(not env.AtlasGummyEntryReceipt or env.AtlasGummyEntryReceipt.State=="verified","Earlier Gumdrop entry is unresolved")
             local model=workspace.Toys["Gummy Bee Claimer"].GummyModel
-            goTo(model.Position+Vector3.new(0,model.Size.Y/2+3,0),"Gummy Bee portal")
+            local portalFloorParams=RaycastParams.new()
+            portalFloorParams.FilterType=Enum.RaycastFilterType.Include
+            portalFloorParams.RespectCanCollide=true
+            portalFloorParams.FilterDescendantsInstances={workspace.Map,workspace.Decorations,workspace.Terrain}
+            local portalFloor=workspace:Raycast(model.Position-Vector3.new(0,model.Size.Y/2+.1,0),Vector3.new(0,-30,0),portalFloorParams)
+            assert(portalFloor and portalFloor.Normal.Y>.65,"Gummy portal supporting floor unavailable")
+            goTo(portalFloor.Position+Vector3.new(0,3,0),"Gummy Bee portal")
             waitForLanding()
+            getHumanoid():MoveTo(getRootPart().Position)
+            disableJumpRequests() -- One jump to expose the native portal prompt.
             local translated=require(ReplicatedStorage.Translate)("The Gummy Bee wants Gumdrops")
             local ready=false;local now=os.clock()
             while os.clock()-now<10 do
                 local root=getRootPart();local h=getHumanoid()
                 local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
-                if h.FloorMaterial~=Enum.Material.Air and workspace:Raycast(root.Position,Vector3.new(0,-8,0),params)then
+                if h.Health>0 and (root.Position-model.Position).Magnitude<model.Size.Magnitude/2+8 then
                     local alerts=gameGui:FindFirstChild("Alerts")
                     for _,v in ipairs(alerts and alerts:GetChildren()or{})do
                         if v:IsA("TextLabel")and v.Visible and v.Text==translated and v.TextTransparency<1 then ready=true end
@@ -54238,6 +54246,14 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		}
 
 		toyUse.Do = function(toySelf, name, v141)
+            local isFieldBooster=name=="Field Booster"or name=="Blue Field Booster"or name=="Red Field Booster"
+            if isFieldBooster then
+                local toy=workspace.Toys:FindFirstChild(name)
+                if not toy then return end
+                local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toy)
+                if not ok or not label or color=="Red"then return end
+            end
+
             local accessGate=({["Red Field Booster"]="Red HQ Gate",["Strawberry Dispenser"]="Red HQ Gate",
                 ["Blue Field Booster"]="Blue HQ Gate",["Blueberry Dispenser"]="Blue HQ Gate",
                 ["Field Booster"]="25 Bee Gate"})[name]
@@ -54411,7 +54427,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					toySelf.time[name] = os.clock()
 					return
 				end
-				logger.log("Activating", name)
+				if isFieldBooster then
+                        local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toyObject)
+                        if not ok or not label or color=="Red"then return end
+                    end
+                    logger.log("Activating", name)
 				if not input:pressActivateButton() then
 					logger.warn("Failed to activate", name)
 					toySelf.time[name] = os.clock()
@@ -54847,6 +54867,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
                         logger.warn("Not at destination; activation skipped", name)
                         toySelf.time[name] = os.clock()
                         return
+                    end
+                    if isFieldBooster then
+                        local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toyObject)
+                        if not ok or not label or color=="Red"then return end
                     end
                     logger.log("Activating", name)
                     if not input:pressActivateButton() then

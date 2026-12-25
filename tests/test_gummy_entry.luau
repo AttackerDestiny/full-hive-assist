@@ -8,7 +8,7 @@ return function(create)
             allowed=function()return not options.locked end,
             refresh=function()return {Eggs={Gumdrops=count}}end,
             part=function()return {}end,near=function()end,release=function()end,
-            land=function()end,ready=function()return not options.noPrompt end,
+            land=function()end,jump=function()end,ready=function()return not options.noPrompt end,
             move=function()moves+=1;if options.change then count=0 end end,
             canActivate=function()return true end,
             fire=function()fires+=1;if options.error then error('uncertain')end;count-=1;if not options.timeout then inside=true end end,

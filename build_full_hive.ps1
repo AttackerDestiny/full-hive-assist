@@ -93,7 +93,7 @@ try {
     $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherWalk = (function()`n$walkSource`nend)()`n"+$progressionSources
     $progressionSources="local AtlasConditionPolicy=(function()`n$atlasConditionPolicy`nend)()`nlocal createAtlasConditions=(function()`n$atlasConditionRuntime`nend)()`n"+$progressionSources
-    $progressionSources="local createAtlasActions=(function()`n$atlasActionMaintenance`nend)()`nlocal nativeGummyFactory=function(distanceTo,goTo,waitForLanding,inventory,walkTo,gameApi,ReplicatedStorage,localPlayer,RunService,gameGui,getRootPart,getHumanoid,logger)`nreturn $($nativeGummy.Groups[1].Value)`nend`n"+$progressionSources
+    $progressionSources="local createAtlasActions=(function()`n$atlasActionMaintenance`nend)()`nlocal nativeGummyFactory=function(distanceTo,goTo,waitForLanding,inventory,walkTo,gameApi,ReplicatedStorage,localPlayer,RunService,gameGui,getRootPart,getHumanoid,logger,disableJumpRequests)`nreturn $($nativeGummy.Groups[1].Value)`nend`n"+$progressionSources
     $progressionSources="local packageReadCompat = (function()`n$packageReadSource`nend)()`n"+$progressionSources
     $progressionSources="local createGummyEntry = (function()`n$gummyEntrySource`nend)()`n"+$progressionSources
     $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources
@@ -101,6 +101,8 @@ try {
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
     $progressionSources="local PlanterPolicy = (function()`n$planterPolicy`nend)()`nlocal createPlanterRuntime = (function()`n$planterRuntime`nend)()`nlocal createPlanterAges = (function()`n$planterAge`nend)()`nlocal createPlanterAdapter = (function()`n$planterAdapter`nend)()`n"+$progressionSources
     $progressionSources="local NativeFeatherFPS=(function()`n$nativeFpsSource`nend)()`n"+$progressionSources
+    $quietHudSource=Get-Content -LiteralPath feather_quiet_hud.luau -Raw
+    $progressionSources="local createQuietHUD=(function()`n$quietHudSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherFPS=(function()`n$fpsSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
     $progressionSources="local DiamondPickup = (function()`n$diamondPickupSource`nend)()`n"+$progressionSources

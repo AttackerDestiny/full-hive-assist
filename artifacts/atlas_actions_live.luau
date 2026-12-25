@@ -25,11 +25,11 @@ return function(H,gummyFactory)
     for _,v in pairs(H.values(patch.Metadata or patch.Original))do
         if type(v)=="function"then local name=H.name(v);if name=="getRootPart"or name=="getHumanoid"then bindings[name]=v end end
     end
-    for _,name in ipairs({"goTo","distanceTo","waitForLanding","walkTo","inventory","getRootPart","getHumanoid"})do
+    for _,name in ipairs({"goTo","distanceTo","waitForLanding","walkTo","inventory","getRootPart","getHumanoid","disableJumpRequests"})do
         assert(bindings[name],"Missing native Gummy binding: "..name)
     end
     local gummy=gummyFactory(bindings.distanceTo,bindings.goTo,bindings.waitForLanding,bindings.inventory,
-        bindings.walkTo,api,H.rs,H.player,H.runService,H.gui,bindings.getRootPart,bindings.getHumanoid,{warn=H.warn})
+        bindings.walkTo,api,H.rs,H.player,H.runService,H.gui,bindings.getRootPart,bindings.getHumanoid,{warn=H.warn},bindings.disableJumpRequests)
     r={Owner=H.player.UserId,Job=H.job,State="installing",At=H.time(),SkippedToys=0}
     e.FeatherAtlasActionMaintenance=r
     local toyOriginal
@@ -52,20 +52,28 @@ return function(H,gummyFactory)
 end
 
 end)()
-local nativeGummyFactory=function(distanceTo,goTo,waitForLanding,inventory,walkTo,gameApi,ReplicatedStorage,localPlayer,RunService,gameGui,getRootPart,getHumanoid,logger)
+local nativeGummyFactory=function(distanceTo,goTo,waitForLanding,inventory,walkTo,gameApi,ReplicatedStorage,localPlayer,RunService,gameGui,getRootPart,getHumanoid,logger,disableJumpRequests)
 return function(target)
 		if distanceTo(target) > 500 then
             local env=(getgenv and getgenv())or _G
             assert(not env.AtlasGummyEntryReceipt or env.AtlasGummyEntryReceipt.State=="verified","Earlier Gumdrop entry is unresolved")
             local model=workspace.Toys["Gummy Bee Claimer"].GummyModel
-            goTo(model.Position+Vector3.new(0,model.Size.Y/2+3,0),"Gummy Bee portal")
+            local portalFloorParams=RaycastParams.new()
+            portalFloorParams.FilterType=Enum.RaycastFilterType.Include
+            portalFloorParams.RespectCanCollide=true
+            portalFloorParams.FilterDescendantsInstances={workspace.Map,workspace.Decorations,workspace.Terrain}
+            local portalFloor=workspace:Raycast(model.Position-Vector3.new(0,model.Size.Y/2+.1,0),Vector3.new(0,-30,0),portalFloorParams)
+            assert(portalFloor and portalFloor.Normal.Y>.65,"Gummy portal supporting floor unavailable")
+            goTo(portalFloor.Position+Vector3.new(0,3,0),"Gummy Bee portal")
             waitForLanding()
+            getHumanoid():MoveTo(getRootPart().Position)
+            disableJumpRequests() -- One jump to expose the native portal prompt.
             local translated=require(ReplicatedStorage.Translate)("The Gummy Bee wants Gumdrops")
             local ready=false;local now=os.clock()
             while os.clock()-now<10 do
                 local root=getRootPart();local h=getHumanoid()
                 local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
-                if h.FloorMaterial~=Enum.Material.Air and workspace:Raycast(root.Position,Vector3.new(0,-8,0),params)then
+                if h.Health>0 and (root.Position-model.Position).Magnitude<model.Size.Magnitude/2+8 then
                     local alerts=gameGui:FindFirstChild("Alerts")
                     for _,v in ipairs(alerts and alerts:GetChildren()or{})do
                         if v:IsA("TextLabel")and v.Visible and v.Text==translated and v.TextTransparency<1 then ready=true end

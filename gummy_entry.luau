@@ -10,6 +10,7 @@ return function(H)
         local part=H.part();if not part then return false end
         H.move(part);H.near(part)
         H.land(part)
+        H.jump(part) -- One native jump into the portal prompt volume; never a spending retry.
         local ready=false
         for _=1,40 do
             H.wait(0.25)

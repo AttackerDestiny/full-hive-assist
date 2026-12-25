@@ -24,11 +24,11 @@ return function(H,gummyFactory)
     for _,v in pairs(H.values(patch.Metadata or patch.Original))do
         if type(v)=="function"then local name=H.name(v);if name=="getRootPart"or name=="getHumanoid"then bindings[name]=v end end
     end
-    for _,name in ipairs({"goTo","distanceTo","waitForLanding","walkTo","inventory","getRootPart","getHumanoid"})do
+    for _,name in ipairs({"goTo","distanceTo","waitForLanding","walkTo","inventory","getRootPart","getHumanoid","disableJumpRequests"})do
         assert(bindings[name],"Missing native Gummy binding: "..name)
     end
     local gummy=gummyFactory(bindings.distanceTo,bindings.goTo,bindings.waitForLanding,bindings.inventory,
-        bindings.walkTo,api,H.rs,H.player,H.runService,H.gui,bindings.getRootPart,bindings.getHumanoid,{warn=H.warn})
+        bindings.walkTo,api,H.rs,H.player,H.runService,H.gui,bindings.getRootPart,bindings.getHumanoid,{warn=H.warn},bindings.disableJumpRequests)
     r={Owner=H.player.UserId,Job=H.job,State="installing",At=H.time(),SkippedToys=0}
     e.FeatherAtlasActionMaintenance=r
     local toyOriginal
