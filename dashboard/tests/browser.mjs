@@ -4,6 +4,7 @@ const browser=await chromium.launch({headless:true});
 const errors=[];
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
 page.on('pageerror',e=>errors.push(e.message));
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 await page.goto('http://127.0.0.1:5173/demo');
 await page.getByRole('heading',{name:'Accounts'}).waitFor();
 await page.getByRole('button',{name:/Group 1/}).click();

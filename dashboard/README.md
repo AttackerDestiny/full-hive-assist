@@ -1,6 +1,6 @@
 # Feather dashboard
 
-A separate web dashboard linked to the full assist script. The game remains headless. The publisher reads the existing cache and reports identity, honey, hive, amulets, actual gear, progression, nectar, planters and inventory. It never receives game commands, refreshes server stats, modifies a bee, or spends an item.
+A separate web dashboard linked to the full assist script. The game remains headless. The publisher reads the existing cache and reports identity, honey, hive, amulets, actual gear, progression/gear queues, crafting needs, nectar, planters and inventory. It never receives game commands, refreshes server stats, modifies a bee, or spends an item.
 
 ## Run locally
 
@@ -86,6 +86,7 @@ npm run test
 npm run build
 node tests/browser.mjs
 node tests/live.mjs
+node tests/connected.mjs
 ```
 
 Browser scripts expect the dev server on 127.0.0.1:5173. The live script requires the ignored local workspace key, creates uniquely named temporary fixtures, tests authenticated API/browser flows, and removes its fixtures. It does not test or mutate game inventory. Core tests: `../tools/test_offline.ps1` includes the publisher's schema, single-flight, stopped-owner and no-mutation cases. Screenshots are under the ignored `test-results` folder. Tests report observed scope, not a guarantee of future network availability.

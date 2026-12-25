@@ -1,6 +1,6 @@
 return function(D)
  local n=0;local function check(v,msg)assert(v,msg);n+=1 end
- local stats={Honey=1234,UnlockedCells=2,Honeycomb={x1={y1={Type="Tadpole",Lvl=12,Traits={"Gifted"}},y2={Type="Baby",Lvl=10,Traits={}}}},Amulets={Star={Type="Diamond Star Amulet"}},EquippedAccessories={Container="Blue Port-O-Hive",["Left Shoulder"]="Crimson Guard"},EquippedCollector="Porcelain Dipper",EquippedSprinkler="Silver Soakers",Accessories={["Blue Port-O-Hive"]=true},Eggs={Blueberry=2000},Quests={Completed={Q1=true,Q2=true}}}
+ local stats={Honey=1234,UnlockedCells=2,Honeycomb={x1={y1={Type="Tadpole",Lvl=12,Traits={"Gifted"}},y2={Type="Baby",Lvl=10,Traits={}}}},Amulets={Star={Type="Diamond Star Amulet"}},EquippedAccessories={Container="Blue Port-O-Hive",["Left Shoulder"]="Crimson Guard"},EquippedCollector="Porcelain Dipper",EquippedSprinkler="Silver Soakers",Accessories={["Blue Port-O-Hive"]=true},Eggs={Blueberry=2000},Quests={Completed={"Q1","Q2",Q1=true}}}
  local report={Version="test",Stage="blue",Phase="waiting",Planters={Nectar={Comforting=12},Active={{type="Plastic Planter",field="Rose Field",growth=.75}}}}
  local body=D.snapshot({stats=stats,types={Tadpole={Rarity="Mythic"}},report=report,name="Example",userId=123})
  check(body.name=="Example"and body.roblox_user_id=="123","identity")
@@ -12,7 +12,7 @@ return function(D)
  check(body.feather_status.progress.planter_states[1].time_left_seconds==nil,"never fabricate planter time")
  check(body.feather_status.gear.backpack=="Blue Port-O-Hive","actual equipment")
  check(body.feather_status.gear.guards.red=="Crimson Guard","guard")
- check(body.feather_status.progress.quests_completed==2,"completed")
+ check(body.feather_status.progress.quests_completed==2,"Native quest list/map deduplicated")
  check(body.feather_status.inventory.Blueberry==2000 and stats.Eggs.Blueberry==2000,"read-only inventory")
  check(report.Phase=="waiting"and stats.Honey==1234,"no mutations")
  check(body.honey_per_hour==nil and body.feather_status.hive.hive_power==nil,"unknown stats omitted")
