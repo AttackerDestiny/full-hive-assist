@@ -11,7 +11,7 @@ return function(create)
    root=function()return{Position=pos}end,humanoid=function()return h end,character=function()return character end,
    clock=function()return t end,wait=function()t+=dt;if jumps>0 then pos=target end end,
    check=function()end,gate=function()end,handlers={},find=function()return{{Position=target,Label='Jump'}}end,
-   jump=function()assert(commanded==target,'Forward waypoint must be commanded before takeoff');jumps+=1 end})
+   jump=function()assert(commanded==target and t>=dt,'Forward movement must receive a physics frame before takeoff');jumps+=1 end})
   walk(target,'forward jump');assert(jumps==1,'One labelled jump only');passed+=1
  end
  return{passed=passed}

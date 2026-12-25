@@ -110,6 +110,11 @@ return function(H,createPath)
                     local forward=Vector3.new(delta.X,0,delta.Z)
                     if forward.Magnitude>.1 then h:Move(forward*(1/forward.Magnitude),false)end
                     h:MoveTo(w.Position)
+                    -- Let physics consume the new direction before requesting takeoff.
+                    H.wait()
+                    H.check()
+                    assert(H.character()==character and h.Health>0,"Character changed before jumping")
+                    h:MoveTo(w.Position)
                     b.jump()
                 end
                 begin=H.clock();progress=begin
