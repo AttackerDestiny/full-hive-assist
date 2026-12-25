@@ -1,6 +1,6 @@
 -- Serialized planter jobs. A dispatched action is never retried without proof.
 return function(H)
-    local R,nextCheck={},nil
+    local R,nextCheck,nextObserve={},nil,nil
     local env,report=H.env,H.report
     local state=env.FullHivePlanterState
     if not state then state={Owner=H.owner,LastFields={},Degradation={},PlantedAt={}};env.FullHivePlanterState=state end
@@ -36,6 +36,24 @@ return function(H)
         return a and b and a.kind==b.kind and a.type==b.type and a.field==b.field and a.actor==b.actor
             and a.nectarHarvest==b.nectarHarvest
     end
+    -- Cached observation runs independently of hive/progression waits. Only step
+    -- owns movement and dispatches actions through the serialized worker.
+    function R.observe(s)
+        if nextObserve and H.clock()<nextObserve then return false end
+        nextObserve=H.clock()+10
+        local f=H.facts(s,state)
+        if not f then return false end
+        local p=H.policy.plan(f)
+        local previous=report.Planters or{}
+        local status=report.PlanterJobRunning and previous.Status
+            or not H.enabled()and"Feather planter manager paused or disabled"
+            or blocked()and"Planter maintenance waiting for the active action to finish"or p.reason
+        report.Planters={Status=status,Profile=p.profile,Targets=p.targets,Minimums=p.minimums,
+            Priority=H.policy.nectarOrder,TicketAllowed=p.ticketAllowed,Nectar=f.nectar,Active=f.active,
+            NextPurchase=p.purchase,Material=p.material,Action=p.kind,Field=p.field,Type=p.type,
+            AtlasDisabled=previous.AtlasDisabled,ObservedAt=H.clock()}
+        return true
+    end
     function R.step(s)
         if not H.enabled()then
             if not H.dryRun()then R.restore()end
@@ -43,7 +61,11 @@ return function(H)
         end
         if nextCheck and H.clock()<nextCheck then return false end
         nextCheck=H.clock()+10
-        if blocked()then return false end
+        if blocked()then
+            report.Planters=report.Planters or{}
+            report.Planters.Status="Planter maintenance waiting for the active action to finish"
+            return false
+        end
         local controlled,why=true,nil
         if not H.dryRun()then controlled,why=control()end
         if not controlled then report.Planters={Status=why};return false end

@@ -121,7 +121,8 @@ return function(H)
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
         end
-        assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
+        local arrival=path.Destination or target
+        assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
         end
         for attempt=1,3 do
             report.RouteAttempt=attempt

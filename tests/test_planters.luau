@@ -97,6 +97,15 @@ return function(P,makeRuntime,Progression)
             end}
         return h,function()return sent,released,atlas end
     end
+    do
+        local h,counts=fixture("plant");h.env.FullHivePending={Name="existing-feed"}
+        h.report.PlanterJobRunning=true;h.report.Planters={Status="Moving to planter"}
+        local w=makeRuntime(h)
+        check(w.observe({})==true,"Background observer reads planter facts while another action is pending")
+        check(select(1,counts())==0 and h.env.FullHivePending.Name=="existing-feed","Observation never dispatches items or changes the pending request")
+        check(h.report.Planters.Status=="Moving to planter","Observation preserves the active movement status")
+        check(w.step({})==false and select(1,counts())==0,"Action dispatch remains serialized behind the pending request")
+    end
     for _,kind in ipairs({"plant","harvest"})do
         local h,counts=fixture(kind);local w=makeRuntime(h)
         check(w.step({})==true,"Native "..kind.." confirmed")

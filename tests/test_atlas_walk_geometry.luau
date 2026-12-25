@@ -31,7 +31,11 @@ return function(factory)
         floor=false;toyWall=true
         p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
         for _,w in ipairs(p)do assert(w.ToId~=2,"Collidable Toy dispenser cannot be omitted from graph geometry")end
-        return {passed=4}
+        toyWall=false
+        n={Vector3.new(0,0,0),Vector3.new(10,0,0),Vector3.new(11,0,0)}
+        p=assert(factory(n,{{[2]={label=""}},{},{}},cfg)(Vector3.new(0,3,0),n[3],false))
+        assert((p.Destination-Vector3.new(11,3,0)).Magnitude<.001,"A disconnected nearest destination node does not discard a reachable standing approach")
+        return {passed=5}
     end)
     env.workspace=old;assert(ok,result);return result
 end

@@ -28,6 +28,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
+    local goals={}
+    local attachmentStarted=os.clock()
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
@@ -49,8 +51,9 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.RespectCanCollide=closedGates==nil
 	-- Interaction volumes can be non-collidable and float above their actual floor.
 	-- Resolve the destination to the first collidable support surface before graph admission.
-	local destination=to
-	local floorHit=workspace:Raycast(to+Vector3.new(0,20,0),Vector3.new(0,-60,0),raycastParams)
+	local destination=to+Vector3.new(0,3,0)
+	-- Start inside the interaction volume, not above the shop roof.
+	local floorHit=workspace:Raycast(to+Vector3.new(0,3,0),Vector3.new(0,-60,0),raycastParams)
 	if floorHit and floorHit.Position and floorHit.Normal and floorHit.Normal.Y>.65 then
 		destination=floorHit.Position+Vector3.new(0,3,0)
 	end
@@ -106,6 +109,7 @@ return function(from, to, useCannon, nodes, links, rejected)
     end
 
 	for k, nodePosition in pairs(nodePositions) do
+        if os.clock()-attachmentStarted>.008 then task.wait();attachmentStarted=os.clock()end
 		local magnitude = (from - nodePosition).Magnitude
 		local magnitude2 = (destination - nodePosition).Magnitude
 
@@ -116,10 +120,10 @@ return function(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
+		if math.abs(nodePosition.Y+3-destination.Y)<=6 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
 		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
-			huge2 = magnitude2
-			goalNode = k
+			goals[k]=magnitude2
+            if magnitude2<huge2 then huge2=magnitude2;goalNode=k end
 		end
 	end
 
@@ -127,7 +131,11 @@ return function(from, to, useCannon, nodes, links, rejected)
 		return
 	end
 	local magnitude = (to - from).Magnitude
-	local goalPosition = nodePositions[goalNode]
+	local goalPosition = destination
+    -- A nearest visible node can be disconnected. Search the graph against all
+    -- nearby, collision-checked terminal attachments in the same search.
+    for k,d in pairs(goals)do if d>huge2+20 then goals[k]=nil end end
+    local bestGoal,bestCost=nil,math.huge
 	local openSet = { [startNode] = { 0, magnitude, magnitude } }
 	local closedSet = {}
 	local cameFrom = {}
@@ -154,9 +162,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 			end
 		end
 
-		if not currentNode then
-			return
-		end
+		if not currentNode or bestGoal==goalNode and huge4>=bestCost then break end
 
 		if currentH < huge3 then
 			huge3 = currentH
@@ -164,9 +170,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 		openSet[currentNode] = nil
 		closedSet[currentNode] = true
-		if currentNode == goalNode then
-			break
-		end
+        if goals[currentNode] and (currentNode==goalNode or bestGoal~=goalNode and currentG+goals[currentNode]<bestCost) then
+            bestGoal=currentNode;bestCost=currentG+goals[currentNode]
+        end
 		local currentPosition = nodePositions[currentNode]
 
 		for k, link in pairs(nodeLinks[currentNode]) do
@@ -207,8 +213,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
-	local pathPoints = {}
-	local parent = goalNode
+	if not bestGoal then return end
+    local pathPoints = {Destination=destination}
+	local parent = bestGoal
 
 	while true do
 		local cameFromEntry = cameFrom[parent]

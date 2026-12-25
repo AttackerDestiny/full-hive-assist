@@ -14,6 +14,33 @@ if($pathStart-lt0-or$pathEnd-lt0){throw 'Native graph boundaries missing'}
 $source=$source.Substring(0,$pathStart)+"local createAtlasGraph=(function()`n$pathFactory`nend)()`nlocal atlasGraph`nlocal function findPath(...)`nif not atlasGraph then`nassert(type(pathNodes)==""table""and type(pathLinks)==""table"",""Native walking graph is not ready"")`natlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()`nlocal s=gameApi:Cache();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category=""Parachute"",Type=""Glider"",Amount=1},s)==true}`nend)`nend`nreturn atlasGraph(...)`nend`n"+$source.Substring($pathEnd)
 $source=$source.Replace("local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then", "local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then`n            if why==""Walk superseded""then error(""return"",0)end")
 $source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
+# One native availability gate for every toy, before travel and at activation.
+$toyFactory=[IO.File]::ReadAllText((Join-Path $project 'atlas_toy_admission.luau'))
+$toyCode=@'
+        local createToyAdmission=(function()
+__TOY_FACTORY__
+end)()
+        local toyAdmission=createToyAdmission({
+            toy=function(name)return workspace.Toys:FindFirstChild(name)end,
+            text=function(toy)return secureCall(gameApi.ToysText,localPlayer,toy)end,
+            route=function(name,toy)
+                -- The lair is a portal journey, admitted by its own native handler.
+                if name=="Glue Dispenser"then return true end
+                local platform=toy:FindFirstChild("Platform")
+                if not platform then return false end
+                if distanceTo(platform.Position)<=12 then return true end
+                local route=findPath(getRootPart().Position,platform.Position,cfg.vars.cannon==true)
+                return type(route)=="table"and #route>0
+            end})
+        getgenv().FullHiveAtlasToyAdmission=toyAdmission
+        toyUse.Do = function(toySelf, name, v141)
+            if not toyAdmission.inspect(name,not v141)then return end
+'@
+$toyCode=$toyCode.Replace('__TOY_FACTORY__',$toyFactory)
+$source=$source.Replace('toyUse.Do = function(toySelf, name, v141)',$toyCode.TrimStart())
+$oldActivation='(?s)if isFieldBooster then\s*local ok,label,color=pcall\(secureCall,gameApi.ToysText,localPlayer,toyObject\)\s*if not ok or not label or color=="Red"then return end\s*end'
+if(([regex]::Matches($source,$oldActivation)).Count-ne2){throw 'Toy activation boundaries changed'}
+$source=[regex]::Replace($source,$oldActivation,'if not toyAdmission.inspect(name,false)then return end')
 $factory=[IO.File]::ReadAllText((Join-Path $project 'atlas_headless_controls.luau')).Replace("`r`n","`n")
 $baseJson=[IO.File]::ReadAllText((Join-Path $project 'atlas_base_config.json'))
 $base=$baseJson|ConvertFrom-Json -AsHashtable

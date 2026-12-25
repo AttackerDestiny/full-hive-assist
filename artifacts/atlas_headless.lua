@@ -4095,6 +4095,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
+    local goals={}
+    local attachmentStarted=os.clock()
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
@@ -4116,8 +4118,9 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.RespectCanCollide=closedGates==nil
 	-- Interaction volumes can be non-collidable and float above their actual floor.
 	-- Resolve the destination to the first collidable support surface before graph admission.
-	local destination=to
-	local floorHit=workspace:Raycast(to+Vector3.new(0,20,0),Vector3.new(0,-60,0),raycastParams)
+	local destination=to+Vector3.new(0,3,0)
+	-- Start inside the interaction volume, not above the shop roof.
+	local floorHit=workspace:Raycast(to+Vector3.new(0,3,0),Vector3.new(0,-60,0),raycastParams)
 	if floorHit and floorHit.Position and floorHit.Normal and floorHit.Normal.Y>.65 then
 		destination=floorHit.Position+Vector3.new(0,3,0)
 	end
@@ -4173,6 +4176,7 @@ return function(from, to, useCannon, nodes, links, rejected)
     end
 
 	for k, nodePosition in pairs(nodePositions) do
+        if os.clock()-attachmentStarted>.008 then task.wait();attachmentStarted=os.clock()end
 		local magnitude = (from - nodePosition).Magnitude
 		local magnitude2 = (destination - nodePosition).Magnitude
 
@@ -4183,10 +4187,10 @@ return function(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
+		if math.abs(nodePosition.Y+3-destination.Y)<=6 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
 		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
-			huge2 = magnitude2
-			goalNode = k
+			goals[k]=magnitude2
+            if magnitude2<huge2 then huge2=magnitude2;goalNode=k end
 		end
 	end
 
@@ -4194,7 +4198,11 @@ return function(from, to, useCannon, nodes, links, rejected)
 		return
 	end
 	local magnitude = (to - from).Magnitude
-	local goalPosition = nodePositions[goalNode]
+	local goalPosition = destination
+    -- A nearest visible node can be disconnected. Search the graph against all
+    -- nearby, collision-checked terminal attachments in the same search.
+    for k,d in pairs(goals)do if d>huge2+20 then goals[k]=nil end end
+    local bestGoal,bestCost=nil,math.huge
 	local openSet = { [startNode] = { 0, magnitude, magnitude } }
 	local closedSet = {}
 	local cameFrom = {}
@@ -4221,9 +4229,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 			end
 		end
 
-		if not currentNode then
-			return
-		end
+		if not currentNode or bestGoal==goalNode and huge4>=bestCost then break end
 
 		if currentH < huge3 then
 			huge3 = currentH
@@ -4231,9 +4237,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 		openSet[currentNode] = nil
 		closedSet[currentNode] = true
-		if currentNode == goalNode then
-			break
-		end
+        if goals[currentNode] and (currentNode==goalNode or bestGoal~=goalNode and currentG+goals[currentNode]<bestCost) then
+            bestGoal=currentNode;bestCost=currentG+goals[currentNode]
+        end
 		local currentPosition = nodePositions[currentNode]
 
 		for k, link in pairs(nodeLinks[currentNode]) do
@@ -4274,8 +4280,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
-	local pathPoints = {}
-	local parent = goalNode
+	if not bestGoal then return end
+    local pathPoints = {Destination=destination}
+	local parent = bestGoal
 
 	while true do
 		local cameFromEntry = cameFrom[parent]
@@ -4598,7 +4605,8 @@ return function(H)
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
         end
-        assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
+        local arrival=path.Destination or target
+        assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
         end
         for attempt=1,3 do
             report.RouteAttempt=attempt
@@ -51587,7 +51595,45 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			["earn 2 goo badges to use the glue dispenser"] = "Auto Glue Dispenser",
 		}
 
-		toyUse.Do = function(toySelf, name, v141)
+		local createToyAdmission=(function()
+-- Native availability is authoritative; never infer a completed use or cooldown.
+return function(H)
+    local state={}
+    local function inspect(name,travel)
+        local toy=H.toy(name)
+        if not toy then state[name]={State="missing"};return false end
+        local ok,text,color=pcall(H.text,toy)
+        if not ok or type(text)~="string"or text==""then
+            state[name]={State="unavailable"};return false
+        end
+        if color=="Red"then state[name]={State="blocked",Reason=text};return false end
+        if travel and H.route then
+            local routed,yes=pcall(H.route,name,toy)
+            if not routed or yes~=true then
+                state[name]={State="no-route",Reason="No accessible walking approach"};return false
+            end
+        end
+        state[name]={State="ready"};return true
+    end
+    return {State=state,inspect=inspect}
+end
+
+end)()
+        local toyAdmission=createToyAdmission({
+            toy=function(name)return workspace.Toys:FindFirstChild(name)end,
+            text=function(toy)return secureCall(gameApi.ToysText,localPlayer,toy)end,
+            route=function(name,toy)
+                -- The lair is a portal journey, admitted by its own native handler.
+                if name=="Glue Dispenser"then return true end
+                local platform=toy:FindFirstChild("Platform")
+                if not platform then return false end
+                if distanceTo(platform.Position)<=12 then return true end
+                local route=findPath(getRootPart().Position,platform.Position,cfg.vars.cannon==true)
+                return type(route)=="table"and #route>0
+            end})
+        getgenv().FullHiveAtlasToyAdmission=toyAdmission
+        toyUse.Do = function(toySelf, name, v141)
+            if not toyAdmission.inspect(name,not v141)then return end
             if name=="Mythic Meteor Shower"then
                 local discovered=gameApi:Cache("DiscoveredBees")
                 if type(discovered)~="table"then return end
@@ -51782,10 +51828,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					toySelf.time[name] = os.clock()
 					return
 				end
-				if isFieldBooster then
-                        local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toyObject)
-                        if not ok or not label or color=="Red"then return end
-                    end
+				if not toyAdmission.inspect(name,false)then return end
                     logger.log("Activating", name)
 				if not input:pressActivateButton() then
 					logger.warn("Failed to activate", name)
@@ -52223,10 +52266,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
                         toySelf.time[name] = os.clock()
                         return
                     end
-                    if isFieldBooster then
-                        local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,toyObject)
-                        if not ok or not label or color=="Red"then return end
-                    end
+                    if not toyAdmission.inspect(name,false)then return end
                     logger.log("Activating", name)
                     if not input:pressActivateButton() then
 						logger.warn("Failed to activate", name)

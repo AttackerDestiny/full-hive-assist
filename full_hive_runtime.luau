@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.306"
+local SCRIPT_VERSION = "1.8.307"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1742,8 +1742,7 @@ local function initializeProgression()
         access=atlasAccess,atlasRow=atlasNamedToggleRaw,setAtlas=setAtlasNamedToggle,coconutAllowed=coconutAllowed,
         enabled=function()return Config.AutoPlanters==true and not env.FullHiveStop and not Report.PauseRequested end,
         dryRun=function()return Config.DryRun end,
-        blocked=function()return basicLock~=nil or Report.CoconutSupplyRunning==true
-            or Report.Progression and Report.Progression.SSAFundedPriority==true end,
+        blocked=function()return basicLock~=nil or Report.CoconutSupplyRunning==true end,
         clock=os.clock,wait=task.wait,refresh=refresh,cached=function()return Cache:Get()end,
         acquire=acquire,release=release,move=move,root=root,check=checkStop,assertPaused=assertAtlasPaused,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
@@ -2746,9 +2745,7 @@ local function run()
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if travelCheck()then s=refresh();continue end
         if hiveLandingCheck()then s=refresh();continue end
-        local fundedDiscoveryFirst=discoveryFirst and progression
-            and progression.inspect(s).ssaFundedPriority==true
-        if not fundedDiscoveryFirst and planterWorker and planterWorker.step(s)then s=refresh();continue end
+        if planterWorker and planterWorker.step(s)then s=refresh();continue end
         if background then
             local leveling,why=background.fullHiveLevel(s)
             if leveling then
@@ -3086,6 +3083,10 @@ local function startMaterialFarmBackground()
                 if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
             end
             Report.MaterialFarmBackgroundAt=os.time()
+            if planterWorker then
+                local observed,why=pcall(planterWorker.observe,Cache:Get())
+                Report.PlanterMonitorError=not observed and tostring(why)or nil
+            end
             if not Report.PauseRequested and not Report.CoconutSupplyRunning and not Report.PlanterJobRunning and progression and not postStarRebuild(Cache:Get())
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
                 materialFarmBusy=true

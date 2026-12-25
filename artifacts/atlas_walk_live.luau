@@ -1,10 +1,11 @@
 -- Atlas native walk maintenance revision4; no second Atlas or rejoin.
 local createAtlasPath=(function()
 -- Atlas waypoint search with explicit shortcut admission and start-node arrival.
-return function(pathNodes,pathLinks,cfg,closedGates)
+return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
 return function(from, to, useCannon, nodes, links, rejected)
+	local capability=capabilities and capabilities()or{}
 	local nodePositions = nodes or pathNodes
 	local rawLinks = links or pathLinks
     local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
@@ -29,10 +30,15 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
+    local goals={}
+    local attachmentStarted=os.clock()
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
-	local boards = workspace:FindFirstChild("Leaderboards")
-	if boards then roots[#roots + 1] = boards end
+    -- Dispensers, shops and hive frames are collidable route geometry too.
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Terrain","Leaderboards"})do
+        local object=workspace:FindFirstChild(name)
+        if object then roots[#roots+1]=object end
+    end
 	raycastParams.FilterDescendantsInstances = roots
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 	raycastParams.RespectCanCollide = true
@@ -45,6 +51,14 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
     gateParams.RespectCanCollide=closedGates==nil
+	-- Interaction volumes can be non-collidable and float above their actual floor.
+	-- Resolve the destination to the first collidable support surface before graph admission.
+	local destination=to+Vector3.new(0,3,0)
+	-- Start inside the interaction volume, not above the shop roof.
+	local floorHit=workspace:Raycast(to+Vector3.new(0,3,0),Vector3.new(0,-60,0),raycastParams)
+	if floorHit and floorHit.Position and floorHit.Normal and floorHit.Normal.Y>.65 then
+		destination=floorHit.Position+Vector3.new(0,3,0)
+	end
     local function ladder(part)
         if not part or type(part.IsA)~="function"then return false end
         if part:IsA("TrussPart")then return true end
@@ -73,24 +87,45 @@ return function(from, to, useCannon, nodes, links, rejected)
         local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
         local steps=hit and ladder(hit.Instance)
         local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
+        if clear and not steps and flat>0.1 then
+            local side=Vector3.new(-(last.Z-first.Z),0,last.X-first.X)*(1.25/flat)
+            for _,offset in ipairs({side,side*-1})do
+                local edge=workspace:Raycast(first+Vector3.new(0,3,0)+offset,last-first,raycastParams)
+                if edge and not ladder(edge.Instance)and(not edge.Normal or math.abs(edge.Normal.Y)<.05)then
+                    clear=false;hit=edge;break
+                end
+            end
+        end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
+    local function attachmentClear(first,last)
+        local delta=last-first
+        local flat=Vector3.new(delta.X,0,delta.Z)
+        local side=flat.Magnitude>.1 and Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)or Vector3.zero
+        for _,offset in ipairs({Vector3.zero,side,side*-1})do
+            if workspace:Raycast(first+offset,delta,raycastParams)then return false end
+        end
+        return true
+    end
+
 	for k, nodePosition in pairs(nodePositions) do
+        if os.clock()-attachmentStarted>.008 then task.wait();attachmentStarted=os.clock()end
 		local magnitude = (from - nodePosition).Magnitude
-		local magnitude2 = (to - nodePosition).Magnitude
+		local magnitude2 = (destination - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
-            or workspace:Raycast(from, nodePosition+Vector3.new(0,3,0)-from, raycastParams)
+            or not attachmentClear(from,nodePosition+Vector3.new(0,3,0))
             or workspace:Raycast(from,nodePosition+Vector3.new(0,3,0)-from,gateParams)) then
 			huge = magnitude
 			startNode = k
 		end
 
-		if magnitude2 < huge2 then
-			huge2 = magnitude2
-			goalNode = k
+		if math.abs(nodePosition.Y+3-destination.Y)<=6 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
+		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
+			goals[k]=magnitude2
+            if magnitude2<huge2 then huge2=magnitude2;goalNode=k end
 		end
 	end
 
@@ -98,7 +133,11 @@ return function(from, to, useCannon, nodes, links, rejected)
 		return
 	end
 	local magnitude = (to - from).Magnitude
-	local goalPosition = nodePositions[goalNode]
+	local goalPosition = destination
+    -- A nearest visible node can be disconnected. Search the graph against all
+    -- nearby, collision-checked terminal attachments in the same search.
+    for k,d in pairs(goals)do if d>huge2+20 then goals[k]=nil end end
+    local bestGoal,bestCost=nil,math.huge
 	local openSet = { [startNode] = { 0, magnitude, magnitude } }
 	local closedSet = {}
 	local cameFrom = {}
@@ -125,9 +164,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 			end
 		end
 
-		if not currentNode then
-			return
-		end
+		if not currentNode or bestGoal==goalNode and huge4>=bestCost then break end
 
 		if currentH < huge3 then
 			huge3 = currentH
@@ -135,15 +172,16 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 		openSet[currentNode] = nil
 		closedSet[currentNode] = true
-		if currentNode == goalNode then
-			break
-		end
+        if goals[currentNode] and (currentNode==goalNode or bestGoal~=goalNode and currentG+goals[currentNode]<bestCost) then
+            bestGoal=currentNode;bestCost=currentG+goals[currentNode]
+        end
 		local currentPosition = nodePositions[currentNode]
 
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
+                and not(link.label=="DiamondGlider"and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
@@ -177,8 +215,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
-	local pathPoints = {}
-	local parent = goalNode
+	if not bestGoal then return end
+    local pathPoints = {Destination=destination}
+	local parent = bestGoal
 
 	while true do
 		local cameFromEntry = cameFrom[parent]
@@ -194,7 +233,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
-	table.insert(pathPoints, { Position = to, Label = "" })
+	table.insert(pathPoints, { Position = destination, Label = "" })
 	return pathPoints
 end
 
@@ -204,7 +243,10 @@ end)()
 local createAtlasFollow=(function()
 -- Native Atlas transport. Does not acquire Feather leases or dispatch item/shop actions.
 return function(H)
+    local generation=0
     return function(target,label)
+        generation+=1;local owner=generation
+        local function check()assert(owner==generation,"Walk superseded");H.check()end
         H.begin()
         local report=H.report(target,label)
         local routeStarted=H.clock()
@@ -223,9 +265,21 @@ return function(H)
             local r=H.root().Position
             return (Vector3.new(p.X,r.Y,p.Z)-r).Magnitude
         end
+        local skipUntil=0
         for index,w in ipairs(path)do
+            if index<skipUntil then continue end
+            if H.clear and(w.Label==nil or w.Label=="")and not w.Steps then
+                local far=index
+                for n=index+1,math.min(#path,index+4)do
+                    local candidate=path[n]
+                    if candidate.Steps or(candidate.Label~=nil and candidate.Label~="")then break end
+                    if math.abs(candidate.Position.Y-w.Position.Y)>2 then break end
+                    if H.clear(H.root().Position,candidate.Position+Vector3.new(0,3,0))then far=n end
+                end
+                if far>index then report.Smoothed=(report.Smoothed or 0)+far-index;skipUntil=far+1;w=path[far]end
+            end
             current=w
-            H.check();assert(H.character()==character,"Character changed during walking")
+            check();assert(H.character()==character,"Character changed during walking")
             assert(H.clock()-started<180,"Walking route timed out")
             H.gate(H.root().Position,w.Position,w.Label)
             report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
@@ -239,7 +293,7 @@ return function(H)
                 else
                     local ok,why=pcall(H.call,b.handlers[label],w.Position)
                     if not ok then
-                        H.check()
+                        check()
                         assert(H.character()==character and H.humanoid().Health>0,"Character changed during walking")
                         if why=="return"then error("Walking waypoint blocked: "..label,0)end
                         error(why,0)
@@ -249,41 +303,69 @@ return function(H)
                 end
             end
             local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
-            local best=flatDistance(w.Position)
+            local best=(H.root().Position-w.Position).Magnitude
             local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
             if label=="Jump"or label=="Jump1"then
                 local landed=H.clock()
                 while H.clock()-landed<4 do
-                    H.check()
+                    check()
                     local state=h:GetState()
                     if not h.Jump and state~=Enum.HumanoidStateType.Freefall
                         and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
                     H.wait()
                 end
-                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then b.jump()end
+                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then
+                    -- Commit the forward destination before takeoff; never jump toward the previous waypoint.
+                    local delta=w.Position-H.root().Position
+                    local forward=Vector3.new(delta.X,0,delta.Z)
+                    if forward.Magnitude>.1 then h:Move(forward*(1/forward.Magnitude),false)end
+                    h:MoveTo(w.Position)
+                    -- Let physics consume the new direction before requesting takeoff.
+                    H.wait()
+                    H.check()
+                    assert(H.character()==character and h.Health>0,"Character changed before jumping")
+                    h:MoveTo(w.Position)
+                    b.jump()
+                end
                 begin=H.clock();progress=begin
             end
-            local commanded=H.clock();local stepJumps=0;local lastJump=commanded
+            local commanded=H.clock()
+            local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
-            while flatDistance(w.Position)>4 do
-                H.check();assert(H.character()==character and h.Health>0,"Character changed during walking")
+            local sampled=H.root().Position
+            local function reached()
+                local now=H.root().Position
+                local radius=w.Steps and 2 or 4
+                if flatDistance(w.Position)<=radius and math.abs(now.Y-w.Position.Y)<=6 then return true end
+                -- At low FPS, test the actual travelled segment, not just its final sample.
+                -- Stairs and labelled jumps still require the exact ordinary arrival check.
+                local travel=now-sampled
+                local length2=travel.X*travel.X+travel.Z*travel.Z
+                local crossed=false
+                if label==""and not w.Steps and length2>0 and math.abs(now.Y-sampled.Y)<=3 then
+                    local offset=w.Position-sampled
+                    local alpha=math.clamp((offset.X*travel.X+offset.Z*travel.Z)/length2,0,1)
+                    local closest=sampled+travel*alpha
+                    local dx,dz=closest.X-w.Position.X,closest.Z-w.Position.Z
+                    crossed=dx*dx+dz*dz<=radius*radius and math.abs(closest.Y-w.Position.Y)<=6
+                end
+                sampled=now
+                return crossed
+            end
+            while not reached() do
+                check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
-                local remaining=flatDistance(w.Position)
+                local remaining=(now-w.Position).Magnitude
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
-                -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
-                local rise=w.Position.Y-now.Y
-                if H.clock()-progress>1 and H.clock()-lastJump>2 and stepJumps<3
-                    and flatDistance(w.Position)<18 and rise>0.5 and (rise<=5 or w.Steps)
-                    and h.FloorMaterial~=Enum.Material.Air then
-                    b.jump();stepJumps+=1;lastJump=H.clock()
-                end
-                assert(H.clock()-progress<6,"Walking waypoint blocked")
+                assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
-                if H.clock()-commanded>=0.5 then h:MoveTo(w.Position);commanded=H.clock()end
+                check()
+                if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
         end
-        assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
+        local arrival=path.Destination or target
+        assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
         end
         for attempt=1,3 do
             report.RouteAttempt=attempt
