@@ -37,4 +37,4 @@ jobs:
         if: ${{ vars.SUPABASE_ALLOWED_ORIGINS != '' }}
         run: supabase secrets set --remote="$SUPABASE_PROJECT_REF" --yes "ALLOWED_ORIGINS=$ALLOWED_ORIGINS"
       - name: Publish backend functions
-        run: supabase functions deploy ingest api-keys workspace --remote="$SUPABASE_PROJECT_REF" --use-api --yes
+        run: supabase functions deploy ingest api-keys workspace --remote="$SUPABASE_PROJECT_REF" --use-api --import-map supabase/functions/deno.json --yes
