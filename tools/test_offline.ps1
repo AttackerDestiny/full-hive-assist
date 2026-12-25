@@ -26,6 +26,7 @@ try {
     $code+='local bundle='+$bundle+"`n"
     $code+='local starSource=assert(bundle:match("local StarEggSource = %[%=%=%=%=%[(.-)%]%=%=%=%=%]")); compile(bundle); compile(starSource)'+"`n"
     $code+='local total=0'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_native_fps.luau')+')()(compile('+(Literal 'feather_native_fps.luau')+')());total+=r.passed;print("nativeFPS",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_fps.luau')+')()(compile('+(Literal 'feather_fps.luau')+')());total+=r.passed;print("fpsVisuals",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_base_config.luau')+')()('+(Literal 'artifacts/atlas_headless.lua')+');total+=r.passed;print("atlasBaseConfig",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_headless.luau')+')()(compile('+(Literal 'atlas_headless_controls.luau')+')(),compile('+(Literal 'atlas_v12_control.luau')+')(),'+(Literal 'artifacts/atlas_headless.lua')+',runtime);total+=r.passed;print("headless",r.passed)end'+"`n"

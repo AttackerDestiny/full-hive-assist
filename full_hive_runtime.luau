@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.300"
+local SCRIPT_VERSION = "1.8.301"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3060,6 +3060,16 @@ local function startMaterialFarmBackground()
                 local rendering;pcall(function()rendering=settings().Rendering end)
                 fpsVisuals=createFeatherFPS({world=workspace,lighting=game:GetService("Lighting"),rendering=rendering,lowQuality=Enum.QualityLevel.Level01})
             end
+            env.FeatherNativeFPSState=env.FeatherNativeFPSState or{Owner=player.UserId,Job=game.JobId}
+            Report.NativeFPS=NativeFeatherFPS.step({state=env.FeatherNativeFPSState,owner=player.UserId,job=game.JobId,
+                blocked=function()return env.FullHivePending~=nil or env.FullHiveUncertain~=nil or env.AutoHivePendingRequest~=nil
+                    or env.AutoHiveUncertain~=nil or env.FullHiveStarRunning==true or env.AutoGiftedStarRunning==true end,
+                apply=function(key,value)
+                    local s=Cache:Get();assert(type(s.Settings)=="table","Native settings unavailable")
+                    s.Settings[key]=value
+                    loadModule(game.ReplicatedStorage.Events).ClientCall("PlayerSettingsEvent",key,value)
+                    if key=="HideOtherBees"and value then loadModule(game.ReplicatedStorage.LocalBees).HideOtherPlayersBees()end
+                end},Config.UltraFPS and not Config.DryRun,Cache:Get().Settings)
             fpsVisuals.set(Config.UltraFPS and not Config.DryRun)
             Report.FPS=Config.UltraFPS and not Config.DryRun and fpsVisuals.step()or{Enabled=false}
             if atlasConditions then
