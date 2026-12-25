@@ -63290,6 +63290,7 @@ more accurate dodging]],
 			do
 				local config = controls.config
 				local Movement=config.AddFolder("Movement")
+                local Settings=config.AddFolder("Settings",true)
                 cfg.vars.movement="Walk"
                 controls["Use Red Cannon"]=Movement.AddSwitch("Use Red Cannon",function(v)setCannonPaths(v)end,"vars","cannon")
                 Movement.AddSwitch("Use Jump Shortcuts",function(v)setJumpPaths(v)end,"vars","jumpshortcuts")

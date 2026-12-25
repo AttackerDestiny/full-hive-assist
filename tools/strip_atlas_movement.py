@@ -34,6 +34,7 @@ replace_region('\t\tTokenSpawn = function(tokenData)', '\n\t\tDupedTokenSpawn ='
 s=re.sub(r'\n\t\t\tif useTween then.*?\n\t\t\tend\n', '\n',s,count=1,flags=re.S)
 s=s.replace('if not useTween then','if true then').replace('useTween','unusedMovementOption')
 replace_region('\t\t\t\tlocal Movement = config.AddFolder("Movement")', '\n\t\t\t\tMovement.AddButton("Copy Discord"', '''\t\t\t\tlocal Movement=config.AddFolder("Movement")
+                local Settings=config.AddFolder("Settings",true)
                 cfg.vars.movement="Walk"
                 controls["Use Red Cannon"]=Movement.AddSwitch("Use Red Cannon",function(v)setCannonPaths(v)end,"vars","cannon")
                 Movement.AddSwitch("Use Jump Shortcuts",function(v)setJumpPaths(v)end,"vars","jumpshortcuts")

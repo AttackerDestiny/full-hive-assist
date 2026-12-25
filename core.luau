@@ -27041,6 +27041,8 @@ local function initializeProgression()
         spec=coconutSpec,allowed=coconutAllowed,acquire=acquire,release=release,move=move,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
         tracker=function()
+            local h=env.FullHiveAtlasHeadless
+            if h and h.Ready and h.Alive then return h.Native.Tracked end
             local hook=env.FullHiveTokenVisualHook
             local owner=hook and hook.Owner
             if owner and owner.Enabled and owner.Tracked then return owner.Tracked end

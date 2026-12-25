@@ -35,6 +35,7 @@ return function(make,N,atlas,runtime)
         check(not source:find('Instance.new("AlignPosition")',1,true),"Production movement never allocates force-position constraints")
     end
     check(not atlas:find('TweenService',1,true),"Headless Atlas has no tween service")
+    check(atlas:find('local Settings=config.AddFolder("Settings",true)',1,true),"Removing motion controls preserves independent saved-settings folder")
     for _,class in ipairs({"ScreenGui","Frame","TextButton","ImageButton","TextLabel","ScrollingFrame"})do
         check(not atlas:find('Instance.new("'..class..'")',1,true),"Atlas allocates no custom UI "..class)
     end
