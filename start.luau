@@ -1,4 +1,4 @@
--- Feather loader v1.4.1. Headless Atlas + Feather, native-speed walking only.
+-- Feather loader v1.4.2. Headless Atlas + Feather, native-speed walking only.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -8,7 +8,7 @@ env.FullHiveLoaderBusy=true
 local ok,chunk=pcall(function()
     local compile=loadstring or load
     assert(type(compile)=="function","Executor does not expose loadstring/load")
-    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/8f2109f/core.luau?reload="..tostring(os.time()),true)
+    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/dbafa9b/core.luau?reload="..tostring(os.time()),true)
     local header="-- Full Hive Assist for Atlas / Arceus X Android / Potassium."
     assert(type(source)=="string" and source:sub(1,#header)==header,"Downloaded content is not the Feather bundle")
     if not env.FullHiveAtlasLoaderDispatched then
@@ -19,7 +19,7 @@ local ok,chunk=pcall(function()
         assert(player,"Local player unavailable for Atlas startup")
         startup.State="staggering"
         task.wait(player.UserId%13)
-        local atlasRevision="8f2109f"
+        local atlasRevision="dbafa9b"
         startup.AtlasRevision=atlasRevision
         local atlasSource=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/"..atlasRevision.."/artifacts/atlas_headless.lua",true)
         -- Cooperative Atlas yields internally. Warm up without imposing an FPS minimum.
