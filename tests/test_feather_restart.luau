@@ -46,15 +46,15 @@ return function(R,loader)
         local downloadFail,atlasFail,busy,slow=false,false,false,false
         local waits=0
         local make=assert(loadstring("return function(getgenv,game,loadstring,warn,task) "..loader.." end"))()
-        local game={IsLoaded=function()return true end,GetService=function()return {LocalPlayer={UserId=13}}end,HttpGet=function(_,url,bypass)
-            if url=="https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/ad69f7a/artifacts/atlas_startup_yield.lua"then downloads+=1;return "atlas mock"end
+        local game={JobId="job",IsLoaded=function()return true end,GetService=function()return {LocalPlayer={UserId=13}}end,HttpGet=function(_,url,bypass)
+            if url:find("/artifacts/atlas_headless.lua",1,true)then downloads+=1;return "atlas mock"end
             check(url:find("core.luau?reload=",1,true)~=nil and bypass==true,"Bundle download bypasses stale executor URL cache")
             downloads+=1
             if downloadFail then error("offline")end
             return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
         end}
         local function launch()
-            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()check(called==0,"Atlas finishes before Feather runtime starts");atlasCalls+=1;if atlasFail then error("vendor startup failed")end end end;return function()called+=1 end end,function()warnings+=1 end,{wait=function(dt)waits+=1;return busy and 200 or slow and 0.25 or dt or 0.1 end,spawn=function()error("Atlas must run directly, not in a background task")end})
+            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()check(called==0,"Atlas finishes before Feather runtime starts");atlasCalls+=1;if atlasFail then error("vendor startup failed")end;e.FullHiveAtlasHeadless={Ready=true,Alive=true,Job="job"}end end;return function()called+=1 end end,function()warnings+=1 end,{wait=function(dt)waits+=1;return busy and 200 or slow and 0.25 or dt or 0.1 end,spawn=function()error("Atlas must run directly, not in a background task")end})
         end
         check(launch()and called==1 and downloads==2 and atlasCalls==1,"Loader compiles and enters running-client restart path")
         check(not e.FullHiveLoaderBusy and e.FullHiveRunning,"Download does not stop the current client")
