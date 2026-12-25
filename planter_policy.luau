@@ -57,7 +57,7 @@ function P.baseFour(owned)
 end
 function P.targets(owned)
     if P.baseFour(owned)then
-        return {Comforting=20.4,Motivating=21.6,Satisfying=20.4,Refreshing=16.8,Invigorating=16.8},"Five nectars"
+        return {Comforting=23,Motivating=23,Satisfying=23,Refreshing=23,Invigorating=12},"Four core nectars + secondary Invigorating"
     end
     if owned.TackyPlanter and owned["Red Clay Planter"]and owned["Blue Clay Planter"]then
         return {Comforting=23,Motivating=23,Satisfying=20.4},"Three nectars"
@@ -118,7 +118,7 @@ function P.plan(f)
             base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;return base
         end
         if complete and not goal and v.type~="Ticket"and f.allowed[v.field]and v.growth>0 and P.nectarHarvestReady(v,f.types)
-            and n and targets[n]and type(f.nectar[n])=="number"and f.nectar[n]<targets[n]then
+            and n and targets[n]and type(f.nectar[n])=="number"then
             base.kind="harvest";base.actor=v.actor;base.type=v.type;base.field=v.field;base.nectarHarvest=true
             base.reason="Nectar growth-time maintenance (material reward not assumed)";return base
         end
@@ -144,14 +144,22 @@ function P.plan(f)
             base.reason="Ticket Planter: nectar field, harvest only at 100% for tickets";return base end
     end
     local best,bestScore
+    local coreMinimum=24
+    if complete then for _,key in ipairs({"Comforting","Motivating","Satisfying","Refreshing"})do
+        local held=f.nectar[key];if type(held)~="number"then base.reason="Nectar duration unavailable";return base end
+        coreMinimum=math.min(coreMinimum,held)
+    end end
     for nectar,target in pairs(targets)do
         local held=f.nectar[nectar]
         if type(held)~="number"or held~=held or held<0 then base.reason="Nectar duration unavailable";return base end
         local deficit=math.max(0,target-held)
         -- Account for lanes already growing this nectar, without inventing future stock.
         local weight=({Comforting=1.5,Motivating=1.5,Satisfying=1.5,Refreshing=1.15,Invigorating=1})[nectar]
-        local urgency=deficit/target*weight/(1+(nectars[nectar]or 0)*2)
-        if deficit>0 then for _,field in ipairs(P.fields[nectar])do
+        local urgency=math.max(0.02,deficit/target)*weight/(1+(nectars[nectar]or 0)*2)
+        if complete and nectar=="Invigorating"then
+            urgency=urgency*(coreMinimum<18 and 0.01 or coreMinimum<20 and 0.2 or 0.8)
+        end
+        if deficit>0 or complete then for _,field in ipairs(P.fields[nectar])do
             if f.allowed[field]and not occupied[field]then
                 for name,info in pairs(f.types)do
                     local baseFour=P.baseFour(f.owned)
@@ -162,10 +170,9 @@ function P.plan(f)
                         local growth=((info.GrowthMultipliers or{}).Zones or{})[field]or 1
                         local colors=f.colors[field]or{}
                         for color,mult in pairs(((info.GrowthMultipliers or{}).Colors or{}))do growth=math.max(growth,1+(mult-1)*(colors[color]or 0))end
-                        local previous=f.lastFields[name]
-                        local rotation=previous==field and 0.25 or 1
+                        -- A previous placement alone is not evidence of current degradation.
                         local degradation=math.clamp(f.degradation[field]or 0,0,1)
-                        local score=urgency*bonus*bonus*growth*rotation*(1-degradation*0.8)
+                        local score=urgency*bonus*growth*(1-degradation*0.8)
                         local key=name..":"..field
                         if not best or score>bestScore or score==bestScore and key<best.key then
                             best={type=name,field=field,nectar=nectar,key=key};bestScore=score
