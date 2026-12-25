@@ -1536,7 +1536,7 @@ return function(H)
         end
         api.Remove=function(item)local current=row.Read();if type(current)=="table"then current[item]=nil;row.Set(current)end end
         R.Rows[#R.Rows+1]=row
-        if cell and rawget(cell,key)~=nil and(kind~="switch"or rawget(cell,key)==true)then row.Set(rawget(cell,key))end
+        if cell and rawget(cell,key)then row.Set(rawget(cell,key))end
         return api
     end
     local ui={Notify=function(...)log("notification",...)end,Modal=function()end,AmuletModal=function()end}
