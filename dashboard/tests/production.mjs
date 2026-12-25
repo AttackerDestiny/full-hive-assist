@@ -1,0 +1,30 @@
+import { chromium } from '@playwright/test';
+import fs from 'node:fs/promises';
+const base = process.env.DASHBOARD_BASE_URL || 'https://feather-dashboard-olive.vercel.app';
+const { key } = JSON.parse(await fs.readFile(new URL('../.workspace-private.json', import.meta.url), 'utf8'));
+const browser = await chromium.launch();
+try {
+ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+ const errors = [];
+ page.on('pageerror', e => errors.push(e.message));
+ page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+ await page.goto(base);
+ await page.getByRole('textbox', { name: 'Secret workspace key' }).fill(key);
+ await page.getByRole('button', { name: 'Open dashboard', exact: true }).click();
+ await page.getByRole('heading', { name: 'Accounts' }).waitFor();
+ await page.getByRole('checkbox', { name: 'Group by features' }).uncheck();
+ await page.locator('.account-card').nth(10).waitFor();
+ const accounts = await page.locator('.account-card').count();
+ if (accounts !== 11) throw Error(`Expected 11 existing accounts, found ${accounts}`);
+ await page.getByRole('link', { name: 'Yzzz450', exact: true }).click();
+ await page.reload();
+ await page.getByRole('button', { name: 'Feather Status' }).click();
+ await page.getByRole('heading', { name: 'Hive', exact: true }).waitFor();
+ await page.locator('.honeycomb-layout').first().waitFor();
+ await fs.mkdir('test-results', { recursive: true });
+ await page.screenshot({ path: 'test-results/production-hive.png', fullPage: true });
+ await page.getByRole('button', { name: 'Graph', exact: true }).click();
+ await page.getByRole('heading', { name: 'Honey history', exact: true }).waitFor();
+ if (errors.length) throw Error(errors.join('\n'));
+ console.log(JSON.stringify({ base, accounts, keyLogin: true, directRouteRefresh: true, hive: true, history: true, consoleErrors: 0 }));
+} finally { await browser.close(); }
