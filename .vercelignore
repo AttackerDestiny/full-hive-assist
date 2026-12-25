@@ -1,0 +1,12 @@
+**
+!dashboard/
+!dashboard/src/
+!dashboard/src/**
+!dashboard/public/
+!dashboard/public/**
+!dashboard/index.html
+!dashboard/package.json
+!dashboard/package-lock.json
+!dashboard/tsconfig.json
+!dashboard/vite.config.ts
+!dashboard/vercel.json

@@ -6,7 +6,7 @@ Backend: existing Supabase project `gjranweomntchgvxvsix`, https://gjranweomntch
 
 ## Current state
 
-The backend already hosts the database, authentication and three Edge Functions. The dashboard's Vercel configuration and backend deployment workflow are in GitHub. A Vercel project/domain has not been created or linked yet: this session has neither provider connections nor authenticated Vercel/Supabase CLI sessions. The Windows browser fallback is unavailable because browser URL-policy enforcement is unsupported. Do not claim a production dashboard URL or active automatic backend deployment until the following setup is completed and verified.
+The backend already hosts the database, authentication and three Edge Functions. Both provider apps are installed; Supabase MCP access was verified. Vercel CLI sign-in succeeded as attackerdestiny, and project `feather-dashboard` was created under Ball (`ball-beba`, project ID `prj_8IWtQjY4TkFqaaBwBfWP796ClCHh`). Its root is `dashboard`, framework Vite, Node24, build/install/output configured; public Supabase browser variables are installed for Production and Preview. Native Vercel Git linking requires the user to authorize the Vercel GitHub app for this repository. Backend continuous deployment additionally needs its GitHub Actions deployment credential. A production URL and end-to-end verification will be recorded after deployment.
 
 ## One-time provider setup
 
