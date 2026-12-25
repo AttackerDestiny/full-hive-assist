@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.301"
+local SCRIPT_VERSION = "1.8.302"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3058,7 +3058,7 @@ local function startMaterialFarmBackground()
             syncHideTokens()
             if not fpsVisuals then
                 local rendering;pcall(function()rendering=settings().Rendering end)
-                fpsVisuals=createFeatherFPS({world=workspace,lighting=game:GetService("Lighting"),rendering=rendering,lowQuality=Enum.QualityLevel.Level01})
+                fpsVisuals=createFeatherFPS({world=workspace,lighting=game:GetService("Lighting"),rendering=rendering,wait=task.wait,lowQuality=Enum.QualityLevel.Level01})
             end
             env.FeatherNativeFPSState=env.FeatherNativeFPSState or{Owner=player.UserId,Job=game.JobId}
             Report.NativeFPS=NativeFeatherFPS.step({state=env.FeatherNativeFPSState,owner=player.UserId,job=game.JobId,

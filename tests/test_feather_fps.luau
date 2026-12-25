@@ -23,5 +23,15 @@ return function(factory)
  check(part.CastShadow and part.Reflectance==.8,"Restore owned values without overwriting external changes")
  check(rendering.QualityLevel==10 and lighting.GlobalShadows and effect.Enabled and terrain.WaterWaveSize==1,"Original render settings restored")
  check(disconnected==2,"Unload disconnects every owned listener")
+ local many={};for i=1,4100 do many[i]=object("Part",{CastShadow=true,Reflectance=.5})end
+ root.QueryDescendants=function()return many end
+ local yields=0
+ local r2=factory({world={FindFirstChild=function(_,name)if name=="Map"then return root end end},lighting=lighting,wait=function()yields+=1 end})
+ r2.set(true);local sample=r2.step()
+ check(sample.Queued==3936 and sample.Dropped==100,"Streaming queue is bounded at4000 instances")
+ check(not many[64].CastShadow and many[65].CastShadow,"One poll applies at most64 parts/128 property writes")
+ check(yields>=32,"Initial enumeration yields in128-instance chunks")
+ local before=yields;r2.destroy()
+ check(yields>before and many[64].CastShadow,"Restoration yields in bounded property chunks")
  return{passed=n}
 end
