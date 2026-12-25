@@ -4138,6 +4138,15 @@ return function(from, to, useCannon, nodes, links, rejected)
         local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
         local steps=hit and ladder(hit.Instance)
         local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
+        if clear and not steps and flat>0.1 then
+            local side=Vector3.new(-(last.Z-first.Z),0,last.X-first.X)*(1.25/flat)
+            for _,offset in ipairs({side,side*-1})do
+                local edge=workspace:Raycast(first+Vector3.new(0,3,0)+offset,last-first,raycastParams)
+                if edge and not ladder(edge.Instance)and(not edge.Normal or math.abs(edge.Normal.Y)<.05)then
+                    clear=false;hit=edge;break
+                end
+            end
+        end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
@@ -4507,7 +4516,7 @@ return function(H)
                 end
             end
             local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
-            local best=flatDistance(w.Position)
+            local best=(H.root().Position-w.Position).Magnitude
             local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
             if label=="Jump"or label=="Jump1"then
                 local landed=H.clock()
@@ -4528,7 +4537,7 @@ return function(H)
                 check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
-                local remaining=flatDistance(w.Position)
+                local remaining=(now-w.Position).Magnitude
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
                 -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
                 local rise=w.Position.Y-now.Y

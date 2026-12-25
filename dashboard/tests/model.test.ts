@@ -2,6 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {aggregate,features,groups,normalizeSnapshot,signature,effectiveStatus} from '../src/lib/model';
 import {validateBody,sha256} from '../supabase/functions/_shared/validation';
 import demo from '../src/demo.json';
+import nativeBees from '../src/lib/native-bees.json';
 import type {Account} from '../src/lib/model';
 const accounts:Account[]=demo.accounts.map(a=>({...a,status:a.status as Account['status'],feather_status:a.feather_status?normalizeSnapshot(a.feather_status):null}));
 describe('Feather data contracts',()=>{
@@ -15,5 +16,6 @@ describe('Feather data contracts',()=>{
  it('treats stale heartbeats as offline',()=>expect(effectiveStatus({...accounts[0],last_seen_at:'2020-01-01'})).toBe('offline'));
  it('ignores nested non-feature values',()=>expect(features({a:true,b:{key:'secret'}})).toEqual({a:true}));
  it('validates the ingestion contract',()=>{expect(validateBody({name:'Example',honey:20,feather_status:{amulets:[]}}).name).toBe('Example');for(const body of [{name:''},{name:'X',honey:NaN},{name:'X',honey:2**54},{name:'X',features:{x:[]}},{name:'X',feather_status:{amulets:{}}}])expect(()=>validateBody(body)).toThrow();});
+ it('has actual normal and gifted game PNGs for all46 bee types',()=>{expect(Object.keys(nativeBees)).toHaveLength(46);for(const entry of Object.values(nativeBees)){expect(entry.normal).toMatch(/_native\.png$/);expect(entry.gifted).toMatch(/_gifted\.png$/);}});
  it('uses standard SHA-256 key hashing',async()=>expect(await sha256('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'));
 });

@@ -60,7 +60,7 @@ return function(H)
                 end
             end
             local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
-            local best=flatDistance(w.Position)
+            local best=(H.root().Position-w.Position).Magnitude
             local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
             if label=="Jump"or label=="Jump1"then
                 local landed=H.clock()
@@ -81,7 +81,7 @@ return function(H)
                 check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
-                local remaining=flatDistance(w.Position)
+                local remaining=(now-w.Position).Magnitude
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
                 -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
                 local rise=w.Position.Y-now.Y

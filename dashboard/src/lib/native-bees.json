@@ -1,0 +1,186 @@
+{
+  "Bucko": {
+    "normal": "bucko_bee_native.png",
+    "gifted": "bucko_bee_gifted.png"
+  },
+  "Precise": {
+    "gifted": "precise_bee_gifted.png",
+    "normal": "precise_bee_native.png"
+  },
+  "Looker": {
+    "gifted": "looker_bee_gifted.png",
+    "normal": "looker_bee_native.png"
+  },
+  "Brave": {
+    "normal": "brave_bee_native.png",
+    "gifted": "brave_bee_gifted.png"
+  },
+  "Exhausted": {
+    "normal": "exhausted_bee_native.png",
+    "gifted": "exhausted_bee_gifted.png"
+  },
+  "Vector": {
+    "normal": "vector_bee_native.png",
+    "gifted": "vector_bee_gifted.png"
+  },
+  "Honey": {
+    "normal": "honey_bee_native.png",
+    "gifted": "honey_bee_gifted.png"
+  },
+  "Hasty": {
+    "normal": "hasty_bee_native.png",
+    "gifted": "hasty_bee_gifted.png"
+  },
+  "Shocked": {
+    "normal": "shocked_bee_native.png",
+    "gifted": "shocked_bee_gifted.png"
+  },
+  "Rage": {
+    "normal": "rage_bee_native.png",
+    "gifted": "rage_bee_gifted.png"
+  },
+  "Frosty": {
+    "normal": "frosty_bee_native.png",
+    "gifted": "frosty_bee_gifted.png"
+  },
+  "Bear": {
+    "normal": "bear_bee_native.png",
+    "gifted": "bear_bee_gifted.png"
+  },
+  "Ninja": {
+    "normal": "ninja_bee_native.png",
+    "gifted": "ninja_bee_gifted.png"
+  },
+  "Spicy": {
+    "normal": "spicy_bee_native.png",
+    "gifted": "spicy_bee_gifted.png"
+  },
+  "Digital": {
+    "normal": "digital_bee_native.png",
+    "gifted": "digital_bee_gifted.png"
+  },
+  "Bomber": {
+    "gifted": "bomber_bee_gifted.png",
+    "normal": "bomber_bee_native.png"
+  },
+  "Rascal": {
+    "normal": "rascal_bee_native.png",
+    "gifted": "rascal_bee_gifted.png"
+  },
+  "Crimson": {
+    "normal": "crimson_bee_native.png",
+    "gifted": "crimson_bee_gifted.png"
+  },
+  "Fire": {
+    "normal": "fire_bee_native.png",
+    "gifted": "fire_bee_gifted.png"
+  },
+  "Cool": {
+    "normal": "cool_bee_native.png",
+    "gifted": "cool_bee_gifted.png"
+  },
+  "Riley": {
+    "normal": "riley_bee_native.png",
+    "gifted": "riley_bee_gifted.png"
+  },
+  "Tadpole": {
+    "normal": "tadpole_bee_native.png",
+    "gifted": "tadpole_bee_gifted.png"
+  },
+  "Bubble": {
+    "normal": "bubble_bee_native.png",
+    "gifted": "bubble_bee_gifted.png"
+  },
+  "Baby": {
+    "normal": "baby_bee_native.png",
+    "gifted": "baby_bee_gifted.png"
+  },
+  "Demon": {
+    "gifted": "demon_bee_gifted.png",
+    "normal": "demon_bee_native.png"
+  },
+  "Rad": {
+    "normal": "rad_bee_native.png",
+    "gifted": "rad_bee_gifted.png"
+  },
+  "Windy": {
+    "normal": "windy_bee_native.png",
+    "gifted": "windy_bee_gifted.png"
+  },
+  "Buoyant": {
+    "normal": "buoyant_bee_native.png",
+    "gifted": "buoyant_bee_gifted.png"
+  },
+  "Stubborn": {
+    "normal": "stubborn_bee_native.png",
+    "gifted": "stubborn_bee_gifted.png"
+  },
+  "Gummy": {
+    "normal": "gummy_bee_native.png",
+    "gifted": "gummy_bee_gifted.png"
+  },
+  "Vicious": {
+    "normal": "vicious_bee_native.png",
+    "gifted": "vicious_bee_gifted.png"
+  },
+  "Diamond": {
+    "normal": "diamond_bee_native.png",
+    "gifted": "diamond_bee_gifted.png"
+  },
+  "Carpenter": {
+    "normal": "carpenter_bee_native.png",
+    "gifted": "carpenter_bee_gifted.png"
+  },
+  "Festive": {
+    "normal": "festive_bee_native.png",
+    "gifted": "festive_bee_gifted.png"
+  },
+  "Fuzzy": {
+    "normal": "fuzzy_bee_native.png",
+    "gifted": "fuzzy_bee_gifted.png"
+  },
+  "Puppy": {
+    "normal": "puppy_bee_native.png",
+    "gifted": "puppy_bee_gifted.png"
+  },
+  "Demo": {
+    "normal": "demo_bee_native.png",
+    "gifted": "demo_bee_gifted.png"
+  },
+  "Cobalt": {
+    "normal": "cobalt_bee_native.png",
+    "gifted": "cobalt_bee_gifted.png"
+  },
+  "Tabby": {
+    "normal": "tabby_bee_native.png",
+    "gifted": "tabby_bee_gifted.png"
+  },
+  "Photon": {
+    "normal": "photon_bee_native.png",
+    "gifted": "photon_bee_gifted.png"
+  },
+  "Commander": {
+    "normal": "commander_bee_native.png",
+    "gifted": "commander_bee_gifted.png"
+  },
+  "Shy": {
+    "normal": "shy_bee_native.png",
+    "gifted": "shy_bee_gifted.png"
+  },
+  "Lion": {
+    "normal": "lion_bee_native.png",
+    "gifted": "lion_bee_gifted.png"
+  },
+  "Music": {
+    "normal": "music_bee_native.png",
+    "gifted": "music_bee_gifted.png"
+  },
+  "Basic": {
+    "normal": "basic_bee_native.png",
+    "gifted": "basic_bee_gifted.png"
+  },
+  "Bumble": {
+    "normal": "bumble_bee_native.png",
+    "gifted": "bumble_bee_gifted.png"
+  }
+}

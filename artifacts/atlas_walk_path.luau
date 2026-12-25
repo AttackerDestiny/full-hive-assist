@@ -72,6 +72,15 @@ return function(from, to, useCannon, nodes, links, rejected)
         local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
         local steps=hit and ladder(hit.Instance)
         local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
+        if clear and not steps and flat>0.1 then
+            local side=Vector3.new(-(last.Z-first.Z),0,last.X-first.X)*(1.25/flat)
+            for _,offset in ipairs({side,side*-1})do
+                local edge=workspace:Raycast(first+Vector3.new(0,3,0)+offset,last-first,raycastParams)
+                if edge and not ladder(edge.Instance)and(not edge.Normal or math.abs(edge.Normal.Y)<.05)then
+                    clear=false;hit=edge;break
+                end
+            end
+        end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end

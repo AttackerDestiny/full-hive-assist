@@ -104,3 +104,7 @@ Browser scripts expect the dev server on 127.0.0.1:5173. The live script require
 The Hive panel uses stored x/y coordinates in a staggered honeycomb, with gifted borders, per-bee levels and a composition list showing total and gifted copies. Legacy demo top-only snapshots are labelled incomplete.
 
 Bee art corrections295: colors come from connected native BeeTypes body/face metadata; regular PNG faces keep black details via multiplicative RGB tint. Missing Precise, Spicy, Fuzzy and Vector faces use public Roblox asset-delivery sprite sheets bound to their native FaceOutline IDs. Sprite sampling uses SVG luminance masks without altering original game assets. Comparison cards use a container-sized stacked view.
+
+Latest human art correction: all46 native bee types now use their actual game Thumbnail/GiftedThumbnail PNGs (92 files), read through the connected Roblox MCP and obtained from their exact public Roblox asset IDs. Hive cells and composition icons no longer reconstruct faces or tint/crop outline sheets. The original normal/gifted artwork is preserved.
+
+Human art correction: the hive grid retains flat face PNGs. Only Precise uses the split-sheet placement; Spicy, Vector and Fuzzy use their complete single-image bounds so their faces are not cropped. The composition list keeps the native 3D bee model thumbnails.
