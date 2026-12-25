@@ -41,6 +41,23 @@ $source=$source.Replace('toyUse.Do = function(toySelf, name, v141)',$toyCode.Tri
 $oldActivation='(?s)if isFieldBooster then\s*local ok,label,color=pcall\(secureCall,gameApi.ToysText,localPlayer,toyObject\)\s*if not ok or not label or color=="Red"then return end\s*end'
 if(([regex]::Matches($source,$oldActivation)).Count-ne2){throw 'Toy activation boundaries changed'}
 $source=[regex]::Replace($source,$oldActivation,'if not toyAdmission.inspect(name,false)then return end')
+$flightFactory=[IO.File]::ReadAllText((Join-Path $project 'atlas_cannon_flight.luau'))
+$flightCode=@'
+    local createCannonFlight=(function()
+__FLIGHT_FACTORY__
+end)()
+    handlers["Mythic Meteor Shower"] = createCannonFlight({
+        character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,
+        fire=function()useToyAt("Red Cannon","Fire the Red Cannon")end,
+        check=function()assert(not state.break1 and getHumanoid().Health>0,"return")end,
+        clock=os.clock,wait=function()RunService.PreSimulation:Wait()end,
+        airborne=function()return getHumanoid().FloorMaterial==Enum.Material.Air end,
+        gliding=function()return localPlayer.Character:FindFirstChild("Glider")~=nil end,
+        jump=function()input.pressKey(Enum.KeyCode.Space)end})
+'@
+$flightPattern='(?s)handlers\["Mythic Meteor Shower"\] = function\(waypoint\).*?\n\tend(?=\n\n\thandlers\["Pine Tree Forest"\])'
+if(([regex]::Matches($source,$flightPattern)).Count-ne1){throw 'Meteor cannon handler boundary changed'}
+$source=[regex]::Replace($source,$flightPattern,$flightCode.Replace('__FLIGHT_FACTORY__',$flightFactory).TrimStart())
 $factory=[IO.File]::ReadAllText((Join-Path $project 'atlas_headless_controls.luau')).Replace("`r`n","`n")
 $baseJson=[IO.File]::ReadAllText((Join-Path $project 'atlas_base_config.json'))
 $base=$baseJson|ConvertFrom-Json -AsHashtable

@@ -35,7 +35,15 @@ return function(factory)
         n={Vector3.new(0,0,0),Vector3.new(10,0,0),Vector3.new(11,0,0)}
         p=assert(factory(n,{{[2]={label=""}},{},{}},cfg)(Vector3.new(0,3,0),n[3],false))
         assert((p.Destination-Vector3.new(11,3,0)).Magnitude<.001,"A disconnected nearest destination node does not discard a reachable standing approach")
-        return {passed=5}
+        env.workspace.Raycast=function(_,origin,direction)
+            if direction.Y< -10 and direction.X==0 and direction.Z==0 then
+                return {Position=Vector3.new(origin.X,origin.Y>70 and 74 or 55,origin.Z),Normal={Y=1},Instance={Parent=true,CanCollide=true}}
+            end
+        end
+        n={Vector3.new(0,54,0),Vector3.new(10,54,0),Vector3.new(11,54,0)}
+        p=assert(factory(n,{{[2]={label=""}},{[3]={label=""}},{}},cfg)(Vector3.new(0,57,0),n[3],false))
+        assert(p.Destination.Y==58,"A shop interaction volume projects to the interior floor, never the roof above it")
+        return {passed=6}
     end)
     env.workspace=old;assert(ok,result);return result
 end
