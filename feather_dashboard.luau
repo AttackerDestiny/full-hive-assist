@@ -48,6 +48,13 @@ function D.snapshot(H)
  if finite(H.pollen)then progress.pollen=math.floor(H.pollen)end
  if finite(H.pollenCapacity)then progress.pollen_capacity=math.floor(H.pollenCapacity)end
  if finite(s.PlaytimeAtLoad)then progress.playtime_seconds=math.floor(s.PlaytimeAtLoad)end
+ local console={}
+ for _,entry in ipairs(H.console or{})do
+  local values={};for i,v in ipairs(entry.Values or{})do if i>8 then break end;if type(v)=="string"or type(v)=="number"or type(v)=="boolean"then values[#values+1]=tostring(v)end end
+  console[#console+1]={at=entry.At,level=tostring(entry.Level or"log"),message=table.concat(values," "):sub(1,500)}
+  if #console>=50 then break end
+ end
+ progress.console=console
  local features={};for key,v in pairs(H.features or{})do if type(v)=="boolean"or type(v)=="string"or finite(v)then features[key]=v end end
  local pg=r.Progression or{};local status=pg.Status or{}
  local materials={};for _,v in ipairs(status.materials or{})do
@@ -71,7 +78,7 @@ function D.snapshot(H)
 end
 -- Roblox encodes an empty table as []; preserve map/array schema explicitly.
 function D.encode(encode,body)
- local arrays={amulets=true,bees=true,top_bees=true,owned=true,equipped=true,planter_states=true,gear_materials=true,honey=true,material=true}
+ local arrays={console=true,amulets=true,bees=true,top_bees=true,owned=true,equipped=true,planter_states=true,gear_materials=true,honey=true,material=true}
  local function value(v,key)
   if type(v)~="table"then return encode(v)end
   if arrays[key]then

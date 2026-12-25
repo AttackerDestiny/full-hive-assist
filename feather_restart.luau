@@ -5,7 +5,8 @@ function R.prepare(env,clock,wait)
     local token={};env.FullHiveReloadBusy=token
     local ok,result=pcall(function()
         local old=env.FullHiveReport or {}
-        local paused=env.FullHiveStop==true or old.PauseRequested==true
+        local handedPause=env.FullHiveStartPaused
+        local paused=handedPause~=nil and handedPause==true or handedPause==nil and(env.FullHiveStop==true or old.PauseRequested==true)
         assert(not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,"Finish the Star Egg workflow before restarting")
         local deadline=clock()+190
         while env.FullHivePending or env.AutoHivePendingRequest do
@@ -14,7 +15,7 @@ function R.prepare(env,clock,wait)
         end
         assert(not env.FullHiveUncertain and not env.AutoHiveUncertain,"Restart blocked: an earlier mutation needs reconciliation")
         assert(not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,"Star Egg work started while waiting; restart blocked")
-        paused=paused or env.FullHiveStop==true or old.PauseRequested==true
+        paused=paused or old.PauseRequested==true or handedPause==nil and env.FullHiveStop==true
         -- Prevent any new spend before asking the old main loop to clean up.
         if env.FullHiveRunning then
             env.FullHiveStop=true

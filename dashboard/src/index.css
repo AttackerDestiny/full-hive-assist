@@ -5,3 +5,5 @@
 
 /* Comparison cards must fit their own width, independent of viewport size. */
 .comparison{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}.comparison>div{min-width:0}.comparison .card{padding:16px;overflow:hidden}.comparison .honeycomb-layout{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:18px}.comparison .honeycomb-board{width:100%;max-width:325px;justify-self:center}.comparison .hive-composition{width:100%;min-width:0;position:static;padding:14px}.comparison .composition-list{max-height:280px}.comparison .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.comparison .tiles strong{font-size:15px}.comparison .hive-composition h3{font-size:15px}.comparison .composition-list>div{gap:8px}.comparison .composition-list b{overflow-wrap:anywhere}
+
+.atlas-console{background:#090b10;color:#d7e0eb;font:13px/1.7 ui-monospace,monospace;padding:16px;border-radius:10px;max-height:65vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.atlas-console time{color:#8e9aaf}.atlas-console strong{color:#a5b4fc}

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.305"
+local SCRIPT_VERSION = "1.8.306"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3114,7 +3114,7 @@ local function startDashboardPublisher()
             local elapsed=state and type(state.start)=="number"and os.clock()-state.start
             local rate=elapsed and elapsed>0 and type(state.honeyatstart)=="number"and (Cache:Get().Honey-state.honeyatstart)*3600/elapsed or nil
             return FeatherDashboard.snapshot({stats=Cache:Get(),types=Types,report=Report,name=player.Name,userId=player.UserId,
-                paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
+                console=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log,paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
                 features={assist=Config.AssistEnabled~=false,material_farm=Config.SuperMaterialFarm,planters=Config.AutoPlanters,hide_tokens=Config.HideTokens,movement="Walk"}})
         end})
     Report.Dashboard=dashboardPublisher

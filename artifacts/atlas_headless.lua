@@ -3592,6 +3592,7 @@ do
 		local bestMeteor = nil
 
 		for k in pairs(tracked.meteors) do
+            if not k.Parent then continue end
 			local field = getFieldAt(k.Position)
 
 			if field then
@@ -51587,6 +51588,19 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		}
 
 		toyUse.Do = function(toySelf, name, v141)
+            if name=="Mythic Meteor Shower"then
+                local discovered=gameApi:Cache("DiscoveredBees")
+                if type(discovered)~="table"then return end
+                local seen={};local mythics={Buoyant=true,Fuzzy=true,Precise=true,Spicy=true,Tadpole=true,Vector=true}
+                for key,value in pairs(discovered)do
+                    local species=type(key)=="string"and value~=false and key or type(value)=="string"and value or nil
+                    if species then species=species:gsub("Bee$","");if mythics[species]then seen[species]=true end end
+                end
+                local count=0;for _ in pairs(seen)do count+=1 end
+                if count<3 then return end
+                local ok,label,color=pcall(secureCall,gameApi.ToysText,localPlayer,workspace.Toys[name])
+                if not ok or not label or color=="Red"then return end
+            end
             local isFieldBooster=name=="Field Booster"or name=="Blue Field Booster"or name=="Red Field Booster"
             if isFieldBooster then
                 local toy=workspace.Toys:FindFirstChild(name)

@@ -5,6 +5,10 @@ return function(R,loader)
         local now=0
         return pcall(R.prepare,env,function()return now end,function(dt)now+=dt;if tick then tick(env,now)end end)
     end
+    local handed={FullHiveRunning=false,FullHiveStop=true,FullHiveStartPaused=false,FullHiveReport={}}
+    local handedOK,handedToken=run(handed)
+    check(handedOK and handed.FullHiveStartPaused==false,"Explicit active maintenance handoff must not become a human pause")
+    if handedOK then R.finish(handed,handedToken)end
     local task={x=2,y=3};local batch={remaining=9}
     local e={FullHiveRunning=true,FullHiveReport={},FullHiveRollTask=task,FullHiveJellyBatch=batch}
     local ok,token=run(e,function(env)if env.FullHiveStop then env.FullHiveRunning=false end end)
