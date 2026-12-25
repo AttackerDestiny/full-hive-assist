@@ -15,3 +15,8 @@
 /test-results/
 /dashboard/.env.functions
 /dashboard/SOURCE_DELIVERY.md
+
+# Hosting link metadata and Supabase CLI transient files.
+/.vercel/
+/dashboard/.vercel/
+/dashboard/supabase/.temp/

@@ -76,6 +76,9 @@ Official runtime references: [Supabase Edge authentication](https://supabase.com
 
 ## Deploy the website
 
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the exact Vercel/GitHub/Supabase setup and current connection state. Ordinary updates use Git commands directly; no additional pre-push check gate is required.
+
+
 Build with `npm run build`; publish `dashboard/dist` on a static host. Vercel: root directory `dashboard`, framework Vite, build `npm run build`, output `dist`; the included rewrite serves SPA routes. Netlify: base `dashboard`, publish `dist`, build `npm run build`; `public/_redirects` supplies the SPA fallback. Configure the two VITE variables in the host build environment and set Edge `ALLOWED_ORIGINS` to the final domain. This workspace runs locally until a website hosting deployment is chosen; Supabase functions/database are deployed separately.
 
 ## Validation
