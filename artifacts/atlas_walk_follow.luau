@@ -1,6 +1,9 @@
 -- Native Atlas transport. Does not acquire Feather leases or dispatch item/shop actions.
 return function(H)
+    local generation=0
     return function(target,label)
+        generation+=1;local owner=generation
+        local function check()assert(owner==generation,"Walk superseded");H.check()end
         H.begin()
         local report=H.report(target,label)
         local routeStarted=H.clock()
@@ -19,9 +22,21 @@ return function(H)
             local r=H.root().Position
             return (Vector3.new(p.X,r.Y,p.Z)-r).Magnitude
         end
+        local skipUntil=0
         for index,w in ipairs(path)do
+            if index<skipUntil then continue end
+            if H.clear and(w.Label==nil or w.Label=="")and not w.Steps then
+                local far=index
+                for n=index+1,math.min(#path,index+4)do
+                    local candidate=path[n]
+                    if candidate.Steps or(candidate.Label~=nil and candidate.Label~="")then break end
+                    if math.abs(candidate.Position.Y-w.Position.Y)>2 then break end
+                    if H.clear(H.root().Position,candidate.Position+Vector3.new(0,3,0))then far=n end
+                end
+                if far>index then report.Smoothed=(report.Smoothed or 0)+far-index;skipUntil=far+1;w=path[far]end
+            end
             current=w
-            H.check();assert(H.character()==character,"Character changed during walking")
+            check();assert(H.character()==character,"Character changed during walking")
             assert(H.clock()-started<180,"Walking route timed out")
             H.gate(H.root().Position,w.Position,w.Label)
             report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
@@ -35,7 +50,7 @@ return function(H)
                 else
                     local ok,why=pcall(H.call,b.handlers[label],w.Position)
                     if not ok then
-                        H.check()
+                        check()
                         assert(H.character()==character and H.humanoid().Health>0,"Character changed during walking")
                         if why=="return"then error("Walking waypoint blocked: "..label,0)end
                         error(why,0)
@@ -50,7 +65,7 @@ return function(H)
             if label=="Jump"or label=="Jump1"then
                 local landed=H.clock()
                 while H.clock()-landed<4 do
-                    H.check()
+                    check()
                     local state=h:GetState()
                     if not h.Jump and state~=Enum.HumanoidStateType.Freefall
                         and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
@@ -59,24 +74,26 @@ return function(H)
                 if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then b.jump()end
                 begin=H.clock();progress=begin
             end
-            local commanded=H.clock();local stepJumps=0;local lastJump=commanded
+            local commanded=H.clock();local stepJumps=0;local lastJump=commanded-1
+            local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
-            while flatDistance(w.Position)>4 do
-                H.check();assert(H.character()==character and h.Health>0,"Character changed during walking")
+            while flatDistance(w.Position)>(w.Steps and 2 or 4)or math.abs(H.root().Position.Y-w.Position.Y)>6 do
+                check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
                 local remaining=flatDistance(w.Position)
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
                 -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
                 local rise=w.Position.Y-now.Y
-                if H.clock()-progress>1 and H.clock()-lastJump>2 and stepJumps<3
+                if H.clock()-progress>0.45 and H.clock()-lastJump>1 and stepJumps<3
                     and flatDistance(w.Position)<18 and rise>0.5 and (rise<=5 or w.Steps)
                     and h.FloorMaterial~=Enum.Material.Air then
                     b.jump();stepJumps+=1;lastJump=H.clock()
                 end
-                assert(H.clock()-progress<6,"Walking waypoint blocked")
+                assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
-                if H.clock()-commanded>=0.5 then h:MoveTo(w.Position);commanded=H.clock()end
+                check()
+                if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
         end
         assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")

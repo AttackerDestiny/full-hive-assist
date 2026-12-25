@@ -4063,9 +4063,13 @@ local function atlasClosedWalkingGates()
     end
     return blocked
 end
+local createAtlasGraph=(function()
+-- Atlas waypoint search with explicit shortcut admission and start-node arrival.
+return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
-local function findPath(from, to, useCannon, nodes, links, rejected)
+return function(from, to, useCannon, nodes, links, rejected)
+	local capability=capabilities and capabilities()or{}
 	local nodePositions = nodes or pathNodes
 	local rawLinks = links or pathLinks
     local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
@@ -4098,14 +4102,14 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 	raycastParams.RespectCanCollide = true
     local gateParams=RaycastParams.new()
-    local blockedGates=atlasClosedWalkingGates and atlasClosedWalkingGates()or{workspace.Gates}
+    local blockedGates=closedGates and closedGates()or{workspace.Gates}
     local coconutLocked=false
     for _,gate in ipairs(blockedGates)do
         if gate.Name=="35 Bee Gate"then coconutLocked=true end
     end
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
-    gateParams.RespectCanCollide=atlasClosedWalkingGates==nil
+    gateParams.RespectCanCollide=closedGates==nil
     local function ladder(part)
         if not part or type(part.IsA)~="function"then return false end
         if part:IsA("TrussPart")then return true end
@@ -4149,7 +4153,8 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 then
+		if magnitude2 < huge2 and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,raycastParams)
+            and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,gateParams)then
 			huge2 = magnitude2
 			goalNode = k
 		end
@@ -4205,6 +4210,7 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
 			local neighborPosition = nodePositions[k]
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
+                and not(link.label=="DiamondGlider"and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
@@ -4258,6 +4264,13 @@ local function findPath(from, to, useCannon, nodes, links, rejected)
 	table.insert(pathPoints, { Position = to, Label = "" })
 	return pathPoints
 end
+
+end
+
+end)()
+local findPath=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()
+local s=gameApi:Cache();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},s)==true}
+end)
 
 local function walkTo(target, timeout, range)
 	if getHumanoid().Health == 0 then
@@ -4389,10 +4402,48 @@ local convertHoney, nightMemoryMatch
 do
 
     _G.AtlasWalkRevision=3
+    local createWalkCorridor=(function()
+-- Conservative body clearance plus continuous floor support, for route smoothing only.
+return function(world,closed)
+ return function(from,to)
+  if math.abs(to.Y-from.Y)>3.5 then return false end
+  local delta=to-from;local flat=Vector3.new(delta.X,0,delta.Z)
+  if flat.Magnitude<.1 or flat.Magnitude>45 then return false end
+  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
+  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Shops","HivePlatforms","Terrain","Leaderboards"})do
+   local object=world:FindFirstChild(name);if object then roots[#roots+1]=object end
+  end
+  params.FilterDescendantsInstances=roots
+  local side=Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)
+  for _,offset in ipairs({Vector3.zero,side,side*-1})do
+   if world:Raycast(from+offset,to-from,params)then return false end
+  end
+  local gates=closed and closed()or{}
+  if #gates>0 then
+   local gate=RaycastParams.new();gate.FilterType=Enum.RaycastFilterType.Include;gate.FilterDescendantsInstances=gates
+   if world:Raycast(from,delta,gate)then return false end
+  end
+  local count=math.max(1,math.ceil(flat.Magnitude/5))
+  for index=0,count do
+   local point=from+delta*(index/count)
+   local hit=world:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-8,0),params)
+   if not hit or hit.Normal.Y<.65 or math.abs(hit.Position.Y-(point.Y-3))>3 then return false end
+  end
+  return true
+ end
+end
+
+
+
+end)()
+    local nativeClearCorridor=createWalkCorridor(workspace,atlasClosedWalkingGates)
     local createNativeAtlasWalker=(function()
 -- Native Atlas transport. Does not acquire Feather leases or dispatch item/shop actions.
 return function(H)
+    local generation=0
     return function(target,label)
+        generation+=1;local owner=generation
+        local function check()assert(owner==generation,"Walk superseded");H.check()end
         H.begin()
         local report=H.report(target,label)
         local routeStarted=H.clock()
@@ -4411,9 +4462,21 @@ return function(H)
             local r=H.root().Position
             return (Vector3.new(p.X,r.Y,p.Z)-r).Magnitude
         end
+        local skipUntil=0
         for index,w in ipairs(path)do
+            if index<skipUntil then continue end
+            if H.clear and(w.Label==nil or w.Label=="")and not w.Steps then
+                local far=index
+                for n=index+1,math.min(#path,index+4)do
+                    local candidate=path[n]
+                    if candidate.Steps or(candidate.Label~=nil and candidate.Label~="")then break end
+                    if math.abs(candidate.Position.Y-w.Position.Y)>2 then break end
+                    if H.clear(H.root().Position,candidate.Position+Vector3.new(0,3,0))then far=n end
+                end
+                if far>index then report.Smoothed=(report.Smoothed or 0)+far-index;skipUntil=far+1;w=path[far]end
+            end
             current=w
-            H.check();assert(H.character()==character,"Character changed during walking")
+            check();assert(H.character()==character,"Character changed during walking")
             assert(H.clock()-started<180,"Walking route timed out")
             H.gate(H.root().Position,w.Position,w.Label)
             report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
@@ -4427,7 +4490,7 @@ return function(H)
                 else
                     local ok,why=pcall(H.call,b.handlers[label],w.Position)
                     if not ok then
-                        H.check()
+                        check()
                         assert(H.character()==character and H.humanoid().Health>0,"Character changed during walking")
                         if why=="return"then error("Walking waypoint blocked: "..label,0)end
                         error(why,0)
@@ -4442,7 +4505,7 @@ return function(H)
             if label=="Jump"or label=="Jump1"then
                 local landed=H.clock()
                 while H.clock()-landed<4 do
-                    H.check()
+                    check()
                     local state=h:GetState()
                     if not h.Jump and state~=Enum.HumanoidStateType.Freefall
                         and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
@@ -4451,24 +4514,26 @@ return function(H)
                 if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then b.jump()end
                 begin=H.clock();progress=begin
             end
-            local commanded=H.clock();local stepJumps=0;local lastJump=commanded
+            local commanded=H.clock();local stepJumps=0;local lastJump=commanded-1
+            local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
-            while flatDistance(w.Position)>4 do
-                H.check();assert(H.character()==character and h.Health>0,"Character changed during walking")
+            while flatDistance(w.Position)>(w.Steps and 2 or 4)or math.abs(H.root().Position.Y-w.Position.Y)>6 do
+                check();assert(H.character()==character and h.Health>0,"Character changed during walking")
                 assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
                 local now=H.root().Position
                 local remaining=flatDistance(w.Position)
                 if remaining<best-0.25 then best=remaining;progress=H.clock()end
                 -- Retry an ordinary step jump at the obstacle, rather than jumping too early.
                 local rise=w.Position.Y-now.Y
-                if H.clock()-progress>1 and H.clock()-lastJump>2 and stepJumps<3
+                if H.clock()-progress>0.45 and H.clock()-lastJump>1 and stepJumps<3
                     and flatDistance(w.Position)<18 and rise>0.5 and (rise<=5 or w.Steps)
                     and h.FloorMaterial~=Enum.Material.Air then
                     b.jump();stepJumps+=1;lastJump=H.clock()
                 end
-                assert(H.clock()-progress<6,"Walking waypoint blocked")
+                assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
                 H.wait()
-                if H.clock()-commanded>=0.5 then h:MoveTo(w.Position);commanded=H.clock()end
+                check()
+                if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
         end
         assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
@@ -4491,7 +4556,7 @@ return function(H)
     end
 end
 
-    end)()
+end)()
     local createAtlasNavmesh=(function()
 -- Native navigation fallback for destinations omitted by the Atlas waypoint graph.
 return function(H)
@@ -4548,7 +4613,7 @@ end
         end
         if not nativeAtlasWalker then
             nativeAtlasWalker=createNativeAtlasWalker({
-                cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
+                clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
                 begin=function()
                     if getHumanoid().Health<=0 then error("return",0)end
                     waitForLanding();state.break1=nil
@@ -4581,6 +4646,7 @@ end
         end
         local ok,why=pcall(nativeAtlasWalker,to,stepLabel)
         if not ok then
+            if why=="Walk superseded"then error("return",0)end
             local report=_G.AtlasWalkReport
             if report then report.State="blocked";report.Failure=tostring(why);report.Position=tostring(getRootPart().Position)end
             if getHumanoid().Health>0 then getHumanoid():MoveTo(getRootPart().Position)end
@@ -64377,7 +64443,7 @@ Are you sure you want to enable it?]])
 				end, "detected", "rares", { Multiple = true })
 
 				detectedFolder.Toggle(true, true)
-                headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;atlasStartupCheckpoint("ui-ready", true)
+                headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.WalkBinding={cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;atlasStartupCheckpoint("ui-ready", true)
 			end
 
 			return

@@ -1,6 +1,19 @@
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
 $source=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_startup_yield.lua')).Replace("`r`n","`n")
+$walkFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_follow.luau'))
+$pathFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_path.luau'))
+$corridorFactory=[IO.File]::ReadAllText((Join-Path $project 'walk_corridor.luau'))
+$followStart=$source.IndexOf('    local createNativeAtlasWalker=(function()')
+$followEnd=$source.IndexOf('    local createAtlasNavmesh=(function()',$followStart)
+if($followStart-lt0-or$followEnd-lt0){throw 'Native walker boundaries missing'}
+$source=$source.Substring(0,$followStart)+"    local createWalkCorridor=(function()`n$corridorFactory`nend)()`n    local nativeClearCorridor=createWalkCorridor(workspace,atlasClosedWalkingGates)`n    local createNativeAtlasWalker=(function()`n$walkFactory`nend)()`n"+$source.Substring($followEnd)
+$pathStart=$source.IndexOf('local cannonLabels=')
+$pathEnd=$source.IndexOf("`nlocal function walkTo(target, timeout, range)",$pathStart)
+if($pathStart-lt0-or$pathEnd-lt0){throw 'Native graph boundaries missing'}
+$source=$source.Substring(0,$pathStart)+"local createAtlasGraph=(function()`n$pathFactory`nend)()`nlocal findPath=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()`nlocal s=gameApi:Cache();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category=""Parachute"",Type=""Glider"",Amount=1},s)==true}`nend)`n"+$source.Substring($pathEnd)
+$source=$source.Replace("local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then", "local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then`n            if why==""Walk superseded""then error(""return"",0)end")
+$source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
 $factory=[IO.File]::ReadAllText((Join-Path $project 'atlas_headless_controls.luau')).Replace("`r`n","`n")
 $baseJson=[IO.File]::ReadAllText((Join-Path $project 'atlas_base_config.json'))
 $base=$baseJson|ConvertFrom-Json -AsHashtable
@@ -48,7 +61,7 @@ do
 $replacement=$replacement.Replace('__FACTORY__',$factory).Replace('__DECL__',$decl)
 $source=$source.Substring(0,$start)+$replacement+$source.Substring($body)
 $needle='atlasStartupCheckpoint("ui-ready", true)'
-$export='headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;'+$needle
+$export='headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.WalkBinding={cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;'+$needle
 if(-not $source.Contains($needle)){throw 'Atlas ready boundary missing'}
 $source=$source.Replace($needle,$export)
 # Rendering remains a native engine setting; no overlay Frame is needed.

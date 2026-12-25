@@ -102,3 +102,5 @@ Browser scripts expect the dev server on 127.0.0.1:5173. The live script require
 - Future work: calculators, public hive sharing, trading, admin pages, quest lists, owner-key rotation/recovery and optional CAPTCHA for public workspace creation.
 
 The Hive panel uses stored x/y coordinates in a staggered honeycomb, with gifted borders, per-bee levels and a composition list showing total and gifted copies. Legacy demo top-only snapshots are labelled incomplete.
+
+Bee art corrections295: colors come from connected native BeeTypes body/face metadata; regular PNG faces keep black details via multiplicative RGB tint. Missing Precise, Spicy, Fuzzy and Vector faces use public Roblox asset-delivery sprite sheets bound to their native FaceOutline IDs. Sprite sampling uses SVG luminance masks without altering original game assets. Comparison cards use a container-sized stacked view.

@@ -1,8 +1,9 @@
 -- Atlas waypoint search with explicit shortcut admission and start-node arrival.
-return function(pathNodes,pathLinks,cfg,closedGates)
+return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
 return function(from, to, useCannon, nodes, links, rejected)
+	local capability=capabilities and capabilities()or{}
 	local nodePositions = nodes or pathNodes
 	local rawLinks = links or pathLinks
     local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
@@ -86,7 +87,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 then
+		if magnitude2 < huge2 and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,raycastParams)
+            and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,gateParams)then
 			huge2 = magnitude2
 			goalNode = k
 		end
@@ -142,6 +144,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 			local neighborPosition = nodePositions[k]
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
+                and not(link.label=="DiamondGlider"and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])

@@ -1,8 +1,9 @@
 -- Atlas waypoint search with explicit shortcut admission and start-node arrival.
-return function(pathNodes,pathLinks,cfg,closedGates)
+return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
 return function(from, to, useCannon, nodes, links, rejected)
+	local capability=capabilities and capabilities()or{}
 	local nodePositions = nodes or pathNodes
 	local rawLinks = links or pathLinks
     local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
@@ -20,7 +21,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                 end
             end
         end
-        entry={raw=rawLinks,graph=graph};graphCache[key]=entry
+        entry={raw=rawLinks,graph=graph,geometry={}};graphCache[key]=entry
     end
 	local nodeLinks = entry.graph
 	local startNode = nil
@@ -43,19 +44,51 @@ return function(from, to, useCannon, nodes, links, rejected)
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
     gateParams.RespectCanCollide=closedGates==nil
+    local function ladder(part)
+        if not part or type(part.IsA)~="function"then return false end
+        if part:IsA("TrussPart")then return true end
+        local ancestor=part.Parent
+        local misc=workspace.Decorations:FindFirstChild("Misc")
+        for _=1,3 do
+            if not ancestor then break end
+            if ancestor.Parent==misc and type(ancestor.Name)=="string"and ancestor.Name:match("^Ladder")then return true end
+            ancestor=ancestor.Parent
+        end
+        return false
+    end
+    local function groundEdge(a,b,label)
+        if label~=""then return true end
+        local first,last=nodePositions[a],nodePositions[b]
+        local rise=last.Y-first.Y
+        local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
+        -- A blank graph label cannot supply a jump up a cliff.
+        if rise>5 and flat<1 then return false end
+        entry.geometry[a]=entry.geometry[a]or{}
+        local old=entry.geometry[a][b]
+        if old then
+            if old.clear then return true end
+            if old.part and old.part.Parent and old.part.CanCollide then return false end
+        end
+        local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
+        local steps=hit and ladder(hit.Instance)
+        local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
+        entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
+        return clear
+    end
 
 	for k, nodePosition in pairs(nodePositions) do
 		local magnitude = (from - nodePosition).Magnitude
 		local magnitude2 = (to - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
-            or workspace:Raycast(from, nodePosition - from, raycastParams)
-            or workspace:Raycast(from,nodePosition-from,gateParams)) then
+            or workspace:Raycast(from, nodePosition+Vector3.new(0,3,0)-from, raycastParams)
+            or workspace:Raycast(from,nodePosition+Vector3.new(0,3,0)-from,gateParams)) then
 			huge = magnitude
 			startNode = k
 		end
 
-		if magnitude2 < huge2 then
+		if magnitude2 < huge2 and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,raycastParams)
+            and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),to-nodePosition,gateParams)then
 			huge2 = magnitude2
 			goalNode = k
 		end
@@ -70,8 +103,10 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local closedSet = {}
 	local cameFrom = {}
 	local huge3 = math.huge
+    local lastYield=os.clock()
 
 	while true do
+        if os.clock()-lastYield>0.008 then task.wait();lastYield=os.clock()end
 		local currentNode = nil
 		local currentG = nil
 		local currentH = nil
@@ -108,7 +143,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
 
-			if nodePositions[k] and not closedSet[k]
+			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
+                and not(link.label=="DiamondGlider"and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
@@ -117,7 +153,8 @@ return function(from, to, useCannon, nodes, links, rejected)
                     or ((link.label == "Jump" or link.label == "Jump1")
                         and (math.abs(neighborPosition.Y-currentPosition.Y)>5
                             or (neighborPosition-currentPosition).Magnitude>18))))
-                and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams) then
+                and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams)
+                and groundEdge(currentNode,k,link.label) then
 				local baseCost = currentG
 				local newCost
 
@@ -150,7 +187,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 		if not cameFromEntry then
 			break
 		else
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent })
+            local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
+			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
+                Steps=geometry and geometry.steps==true })
 			parent = cameFromEntry.parent
 		end
 	end

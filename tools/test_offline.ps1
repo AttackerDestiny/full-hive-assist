@@ -90,6 +90,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_atlas_action_maintenance.luau')+')()(compile('+(Literal 'atlas_action_maintenance.luau')+')());total+=r.passed;print("atlasActions",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_npc.luau')+')()(compile('+(Literal 'atlas_npc_access.luau')+')(),compile('+(Literal 'atlas_npc_claim.luau')+')());total+=r.passed;print("atlasNPC",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_dashboard.luau')+')()(compile('+(Literal 'feather_dashboard.luau')+')());total+=r.passed;print("dashboard",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_walk_smoothing.luau')+')()(compile('+(Literal 'artifacts/atlas_walk_follow.luau')+')(),compile('+(Literal 'walk_corridor.luau')+')());total+=r.passed;print("smoothWalk",r.passed)end'+"`n"
     $code+='print("OFFLINE PASS",total)'+"`n"
     [IO.File]::WriteAllText($taskScript,$code,[Text.UTF8Encoding]::new($false))
     & $LuauPath $taskScript

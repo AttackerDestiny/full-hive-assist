@@ -1,0 +1,416 @@
+{
+  "Bucko": {
+    "outline": "rbxassetid://1463233085",
+    "rarity": "#f5d010",
+    "giftedBody": "#000b80",
+    "giftedFace": "#60e5ff",
+    "face": "#3b8ed1",
+    "thumbnail": "rbxassetid://1512740563",
+    "body": "#1b2a35"
+  },
+  "Precise": {
+    "outline": "rbxassetid://8165860683",
+    "rarity": "#bda4ff",
+    "giftedBody": "#712529",
+    "giftedFace": "#f17171",
+    "face": "#560707",
+    "thumbnail": "rbxassetid://8247848624",
+    "body": "#eb4b4e"
+  },
+  "Looker": {
+    "outline": "rbxassetid://1670054484",
+    "rarity": "#dcdde4",
+    "giftedBody": "#85d70b",
+    "giftedFace": "#ffffff",
+    "face": "#ffffff",
+    "thumbnail": "rbxassetid://1674272660",
+    "body": "#32be4e"
+  },
+  "Brave": {
+    "outline": "rbxassetid://1463276253",
+    "rarity": "#dcdde4",
+    "giftedBody": "#5ea1a1",
+    "giftedFace": "#1b2a35",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://1512724839",
+    "body": "#9f9f9f"
+  },
+  "Exhausted": {
+    "outline": "rbxassetid://1463196451",
+    "rarity": "#f5d010",
+    "giftedBody": "#916e9b",
+    "giftedFace": "#231d2e",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1512744998",
+    "body": "#1b2a35"
+  },
+  "Vector": {
+    "outline": "rbxassetid://4151720857",
+    "rarity": "#bda4ff",
+    "giftedBody": "#808a8e",
+    "giftedFace": "#ffffff",
+    "face": "#ffffff",
+    "thumbnail": "rbxassetid://4158079254",
+    "body": "#b7bcc8"
+  },
+  "Honey": {
+    "outline": "rbxassetid://1463198396",
+    "rarity": "#f5d010",
+    "giftedBody": "#000000",
+    "giftedFace": "#ffd109",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://1512710849",
+    "body": "#e5cf38"
+  },
+  "Hasty": {
+    "outline": "rbxassetid://1463299358",
+    "rarity": "#dcdde4",
+    "giftedBody": "#faffa6",
+    "giftedFace": "#1b2a35",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://1512747254",
+    "body": "#f1f1f1"
+  },
+  "Shocked": {
+    "outline": "rbxassetid://1463201737",
+    "rarity": "#f5d010",
+    "giftedBody": "#6a472f",
+    "giftedFace": "#f1f1f1",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1512715953",
+    "body": "#1b2a35"
+  },
+  "Rage": {
+    "outline": "rbxassetid://1463396473",
+    "rarity": "#f5d010",
+    "giftedBody": "#fc2b20",
+    "giftedFace": "#22ff33",
+    "face": "#ee3010",
+    "thumbnail": "rbxassetid://1512713112",
+    "body": "#e7a769"
+  },
+  "Frosty": {
+    "outline": "rbxassetid://1463197532",
+    "rarity": "#f5d010",
+    "giftedBody": "#e4ffd0",
+    "giftedFace": "#0b69ff",
+    "face": "#3b8ed1",
+    "thumbnail": "rbxassetid://1512709078",
+    "body": "#f1f1f1"
+  },
+  "Bear": {
+    "outline": "rbxassetid://1512080368",
+    "rarity": "#9eea6a",
+    "giftedBody": "#d0aa5d",
+    "giftedFace": "#543f2e",
+    "face": "#232323",
+    "thumbnail": "rbxassetid://1512722128",
+    "body": "#e09557"
+  },
+  "Ninja": {
+    "outline": "rbxassetid://1463199338",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#ece6ff",
+    "giftedFace": "#3b8ed1",
+    "face": "#3b8ed1",
+    "thumbnail": "rbxassetid://1512712153",
+    "body": "#1b2a35"
+  },
+  "Spicy": {
+    "outline": "rbxassetid://4503856569",
+    "rarity": "#bda4ff",
+    "giftedBody": "#ff4b33",
+    "giftedFace": "#561911",
+    "face": "#2e0600",
+    "thumbnail": "rbxassetid://4528177159",
+    "body": "#cf2013"
+  },
+  "Digital": {
+    "outline": "rbxassetid://11871422222",
+    "rarity": "#9eea6a",
+    "giftedBody": "#0e00d5",
+    "giftedFace": "#c0deff",
+    "face": "#a8ff61",
+    "thumbnail": "rbxassetid://11852576911",
+    "body": "#16461f"
+  },
+  "Bomber": {
+    "outline": "rbxassetid://1463189728",
+    "rarity": "#dcdde4",
+    "giftedBody": "#f1f1f1",
+    "giftedFace": "#71848e",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://1512723886",
+    "body": "#f1f1f1"
+  },
+  "Rascal": {
+    "outline": "rbxassetid://1463284132",
+    "rarity": "#dcdde4",
+    "giftedBody": "#582931",
+    "giftedFace": "#f47f15",
+    "face": "#f3492d",
+    "thumbnail": "rbxassetid://1512714114",
+    "body": "#1b2a35"
+  },
+  "Crimson": {
+    "outline": "rbxassetid://1873708943",
+    "rarity": "#9eea6a",
+    "giftedBody": "#f1f1f1",
+    "giftedFace": "#fc002c",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1873723985",
+    "body": "#fc002c"
+  },
+  "Fire": {
+    "outline": "rbxassetid://1463197016",
+    "rarity": "#f5d010",
+    "giftedBody": "#fc3d07",
+    "giftedFace": "#e5cf38",
+    "face": "#e5cf38",
+    "thumbnail": "rbxassetid://1512746275",
+    "body": "#9d2916"
+  },
+  "Cool": {
+    "outline": "rbxassetid://1463194365",
+    "rarity": "#dcdde4",
+    "giftedBody": "#225a9f",
+    "giftedFace": "#0000d1",
+    "face": "#afd7f6",
+    "thumbnail": "rbxassetid://1512731472",
+    "body": "#3b5e9d"
+  },
+  "Riley": {
+    "outline": "rbxassetid://1463201282",
+    "rarity": "#f5d010",
+    "giftedBody": "#7c0d01",
+    "giftedFace": "#fc3207",
+    "face": "#f3492d",
+    "thumbnail": "rbxassetid://1512714917",
+    "body": "#1b2a35"
+  },
+  "Tadpole": {
+    "outline": "rbxassetid://4151307911",
+    "rarity": "#bda4ff",
+    "giftedBody": "#89e7ad",
+    "giftedFace": "#356066",
+    "face": "#35525e",
+    "thumbnail": "rbxassetid://4528174315",
+    "body": "#4fd9a8"
+  },
+  "Bubble": {
+    "outline": "rbxassetid://1463286833",
+    "rarity": "#f5d010",
+    "giftedBody": "#58fae3",
+    "giftedFace": "#139ba9",
+    "face": "#3b8ed1",
+    "thumbnail": "rbxassetid://1512726308",
+    "body": "#afd7f6"
+  },
+  "Baby": {
+    "outline": "rbxassetid://1463188896",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#2c485d",
+    "giftedFace": "#f1f1f1",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1512707827",
+    "body": "#1b2a35"
+  },
+  "Demon": {
+    "outline": "rbxassetid://1463195639",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#4c3122",
+    "giftedFace": "#fc0006",
+    "face": "#f3492d",
+    "thumbnail": "rbxassetid://1512742538",
+    "body": "#1b2a35"
+  },
+  "Rad": {
+    "outline": "rbxassetid://1463283104",
+    "rarity": "#dcdde4",
+    "giftedBody": "#f1af98",
+    "giftedFace": "#641d01",
+    "face": "#9d2916",
+    "thumbnail": "rbxassetid://1512748010",
+    "body": "#f1f1f1"
+  },
+  "Windy": {
+    "outline": "rbxassetid://2866923270",
+    "rarity": "#9eea6a",
+    "giftedBody": "#f2ffff",
+    "giftedFace": "#8a8382",
+    "face": "#6884a2",
+    "thumbnail": "rbxassetid://2899099570",
+    "body": "#f2ffff"
+  },
+  "Buoyant": {
+    "outline": "rbxassetid://8045544966",
+    "rarity": "#bda4ff",
+    "giftedBody": "#594ce6",
+    "giftedFace": "#d6d5aa",
+    "face": "#56f7f9",
+    "thumbnail": "rbxassetid://8047010216",
+    "body": "#1d68d9"
+  },
+  "Stubborn": {
+    "outline": "rbxassetid://2590503075",
+    "rarity": "#dcdde4",
+    "giftedBody": "#ff98dc",
+    "giftedFace": "#7c618b",
+    "face": "#fdffbc",
+    "thumbnail": "rbxassetid://2590607205",
+    "body": "#1b2a35"
+  },
+  "Gummy": {
+    "outline": "rbxassetid://1837450254",
+    "rarity": "#9eea6a",
+    "giftedBody": "#21ffac",
+    "giftedFace": "#f281ff",
+    "face": "#21ffac",
+    "thumbnail": "rbxassetid://1838167957",
+    "body": "#f281ff"
+  },
+  "Vicious": {
+    "outline": "rbxassetid://2260267963",
+    "rarity": "#9eea6a",
+    "giftedBody": "#0b3c44",
+    "giftedFace": "#fffc75",
+    "face": "#c8f5ff",
+    "thumbnail": "rbxassetid://2324352579",
+    "body": "#0e141d"
+  },
+  "Diamond": {
+    "outline": "rbxassetid://1463196025",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#0c6cf6",
+    "giftedFace": "#f1f1f1",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1512744021",
+    "body": "#afd7f6"
+  },
+  "Carpenter": {
+    "outline": "rbxassetid://2497134562",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#fdffbc",
+    "giftedFace": "#ffffff",
+    "face": "#ffffff",
+    "thumbnail": "rbxassetid://2590609197",
+    "body": "#b17e65"
+  },
+  "Festive": {
+    "outline": "rbxassetid://2652618736",
+    "rarity": "#9eea6a",
+    "giftedBody": "#b72424",
+    "giftedFace": "#f1f1f1",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://2652745266",
+    "body": "#b72424"
+  },
+  "Fuzzy": {
+    "outline": "rbxassetid://4841437038",
+    "rarity": "#bda4ff",
+    "giftedBody": "#feeca5",
+    "giftedFace": "#aa8c4d",
+    "face": "#382821",
+    "thumbnail": "rbxassetid://4861238912",
+    "body": "#ab8163"
+  },
+  "Puppy": {
+    "outline": "rbxassetid://2305425690",
+    "rarity": "#9eea6a",
+    "giftedBody": "#9ea19e",
+    "giftedFace": "#1b2a35",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://2324348556",
+    "body": "#fbdc87"
+  },
+  "Demo": {
+    "outline": "rbxassetid://1463194926",
+    "rarity": "#f5d010",
+    "giftedBody": "#eee5ff",
+    "giftedFace": "#222029",
+    "face": "#e5cf38",
+    "thumbnail": "rbxassetid://1512732664",
+    "body": "#1b2a35"
+  },
+  "Cobalt": {
+    "outline": "rbxassetid://1867677323",
+    "rarity": "#9eea6a",
+    "giftedBody": "#f1f1f1",
+    "giftedFace": "#0021fb",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1873725401",
+    "body": "#0021fb"
+  },
+  "Tabby": {
+    "outline": "rbxassetid://1753904608",
+    "rarity": "#9eea6a",
+    "giftedBody": "#261e1b",
+    "giftedFace": "#f6f5f6",
+    "face": "#232323",
+    "thumbnail": "rbxassetid://1758433189",
+    "body": "#f99d27"
+  },
+  "Photon": {
+    "outline": "rbxassetid://1671321464",
+    "rarity": "#9eea6a",
+    "giftedBody": "#f5fbf8",
+    "giftedFace": "#1b2a35",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://1674275009",
+    "body": "#e7ff2c"
+  },
+  "Commander": {
+    "outline": "rbxassetid://1670047108",
+    "rarity": "#f5d010",
+    "giftedBody": "#7dd863",
+    "giftedFace": "#020202",
+    "face": "#020202",
+    "thumbnail": "rbxassetid://1674273842",
+    "body": "#32be4e"
+  },
+  "Shy": {
+    "outline": "rbxassetid://1463202136",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#292929",
+    "giftedFace": "#f1f1f1",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1512718436",
+    "body": "#9f9f9f"
+  },
+  "Lion": {
+    "outline": "rbxassetid://1463198852",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#ecebf0",
+    "giftedFace": "#1b2a35",
+    "face": "#1b2a35",
+    "thumbnail": "rbxassetid://1512749048",
+    "body": "#e5b238"
+  },
+  "Music": {
+    "outline": "rbxassetid://1625855788",
+    "rarity": "#4bf6e0",
+    "giftedBody": "#263826",
+    "giftedFace": "#ffffff",
+    "face": "#ffffff",
+    "thumbnail": "rbxassetid://1674271766",
+    "body": "#1b2a35"
+  },
+  "Basic": {
+    "outline": "rbxassetid://1463188462",
+    "rarity": "#ae792f",
+    "giftedBody": "#2c485d",
+    "giftedFace": "#f1f1f1",
+    "face": "#f1f1f1",
+    "thumbnail": "rbxassetid://1512720833",
+    "body": "#1b2a35"
+  },
+  "Bumble": {
+    "outline": "rbxassetid://1463193821",
+    "rarity": "#dcdde4",
+    "giftedBody": "#3035ff",
+    "giftedFace": "#34d5b1",
+    "face": "#3b8ed1",
+    "thumbnail": "rbxassetid://1512729128",
+    "body": "#1b2a35"
+  }
+}

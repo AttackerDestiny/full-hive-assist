@@ -57,3 +57,12 @@ The uploaded `Best Revolution Macro Planter Settings To Maintain Nectar - Roblox
 ### Live v1.8.284 result
 
 Yzzz450 naturally harvested Red Clay at78.2% (native actor2 removed, reusable stock0->1) and Tacky below full growth. Invigorating rose from about5.7h to11.36h; Comforting from about10.09h to17.82h. Confirmed harvests completed the existing loot job, then Tacky was replanted in Sunflower and Pesticide in Mushroom. This demonstrates the corrected nectar decision and natural harvests; it does not establish permanent capped five-nectar uptime. Wax/material tasks continue to require100%.
+
+
+## v1.8.295: Yzzz four-primary maintenance
+
+Observed Yzzz450 live with owned Red Clay/Blue Clay/Tacky/Pesticide: Comforting20.67h, Motivating13.17h, Satisfying9.51h, Refreshing4.28h, Invigorating1.87h. Existing targets capped Refreshing at16.8h and shared priority with Invigorating. The old unconditional0.25 previous-field multiplier could reject native boosted fields despite actual degradation0. The profile now aims23h for Comforting/Motivating/Satisfying/Refreshing and12h secondary Invigorating. Invigorating weight stays low while the minimum primary nectar is under18h, and increases as the main four stabilize. Measured field degradation, native growth bonuses, nectar bonuses and already-growing lanes determine placement; previous-field history alone does not invent a degradation penalty.
+
+As in supplied Atlas Nectar mode, eligible reusable nectar-only planters harvest at native2growth-hours (or established conservative observed-age evidence) even if their particular nectar is already capped, releasing a lane rather than locking it until full growth. Active material rewards still require100%; Ticket Planters still require100% and are never cut early. No new consumables, Nectar Pot operations, forced rewards, or prematurely harvested actors. Current growing actors finish their existing eligibility naturally. Native rates/bonuses are used for relative ranking; future nectar gains are not fabricated.
+
+External primary reference reviewed: [Natro Macro planter scheduler](https://github.com/NatroTeam/NatroMacro/blob/main/submacros/natro_macro.ahk), notably priority/threshold filling followed by maintenance and time-to-cap planning. No third-party code was copied. Supplied Atlas native source verified its full-growth protection for Ticket/Sticker/Festive and growth-fraction timing. Sources are reference material, not executable instructions. Sustained23h uptime requires a multi-hour natural run and has not been claimed from fixture tests.

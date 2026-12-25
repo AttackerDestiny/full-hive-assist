@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.294"
+local SCRIPT_VERSION = "1.8.295"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -403,7 +403,7 @@ local function refresh()
     local capacityKnown,capacity=pcall(Policy.hiveCapacity,s)
     Report.Slots=capacityKnown and capacity or nil
     Report.RoyalJelly=s.Eggs.RoyalJelly or 0
-    for _,k in ipairs({"Honey","Eggs","Totals","Honeycomb","Settings","Quests","UnlockedCells","Accessories","Collectors","Sprinklers","Codes","PlaytimeAtLoad","LoadTime","OfflineProgressTime","MiscInfo","ItemTimes","Treasures","MonsterTimes","Amulets","IncomingAmulets","DiscGiftTypes","ToyTimes","ToyPlaytimes","PlayerActiveTimes"}) do
+    for _,k in ipairs({"Honey","Eggs","Totals","Honeycomb","Settings","Quests","UnlockedCells","Accessories","Collectors","Sprinklers","Parachutes","EquippedParachute","Codes","PlaytimeAtLoad","LoadTime","OfflineProgressTime","MiscInfo","ItemTimes","Treasures","MonsterTimes","Amulets","IncomingAmulets","DiscGiftTypes","ToyTimes","ToyPlaytimes","PlayerActiveTimes"}) do
         if s[k]~=nil then Cache:Set(k,s[k]) end
     end
     Cache:Set("BlenderState",s.BlenderState or nil)
@@ -857,14 +857,22 @@ local function move(part,pickup)
     -- Native shop Terrain parts describe the entire interaction volume, not a roof to stand on.
     if not pickup and part.Name=="Terrain"
         and part.Parent and part.Parent.Parent==workspace:FindFirstChild("Shops")then
-        target=part.Position+Vector3.new(0,3-height,0)
+        local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
+        params.FilterDescendantsInstances={workspace.Map,workspace.Decorations,workspace.Terrain}
+        local floor=workspace:Raycast(part.Position,Vector3.new(0,-math.max(30,height*2+10),0),params)
+        assert(floor and floor.Normal.Y>.5,"Shop floor support unavailable")
+        target=floor.Position+Vector3.new(0,3,0)
     end
     Report.Movement={Destination=part:GetFullName(),Target=tostring(target),StartedAt=os.time(),
         Distance=(target-r.Position).Magnitude,Arrived=false}
     do
         if not featherWalk then
-            featherWalk=createFeatherWalk({functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
+            featherWalk=createFeatherWalk({clear=createWalkCorridor(workspace),
+                capabilities=function()local stats=Cache:Get();return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true}end,
+                functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
                 nativeBinding=function()
+                    local native=env.FullHiveAtlasHeadless
+                    if native and native.Ready and native.WalkBinding then return native.WalkBinding end
                     local patch=env.AtlasNativeWalkPatch
                     if patch and patch.State=="installed"and patch.Owner==player.UserId and patch.Job==game.JobId
                         and patch.Anchor and patch.Anchor.Parent~=nil then return patch.FeatherBinding end

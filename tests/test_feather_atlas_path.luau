@@ -31,7 +31,14 @@ return function(factory)
         for _,w in ipairs(p)do assert(w.Label~="Blue HQ","OFF excludes cannon links embedded in graph")end
         blocked=true
         assert(path(n[1],n[3],false)==nil,"Closed gates exclude edges")
-        return {passed=8}
+        blocked=false
+        links[1][3]={label="DiamondGlider",bidirectional=false}
+        p=assert(factory(n,links,cfg,nil,function()return{glider=false}end)(n[1],n[3],false))
+        for _,w in ipairs(p)do assert(w.Label~="DiamondGlider","Missing actual equipped glider excludes gliding route")end
+        p=assert(factory(n,links,cfg,nil,function()return{glider=true}end)(n[1],n[3],false))
+        local glide=false;for _,w in ipairs(p)do glide=glide or w.Label=="DiamondGlider"end
+        assert(glide,"Verified equipped glider admits its native handler")
+        return {passed=10}
     end)
     env.workspace=saved
     assert(ok,result);return result

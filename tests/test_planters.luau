@@ -139,5 +139,17 @@ return function(P,makeRuntime,Progression)
         check(not P.receiptProof(receipt,{TicketPlanter=3},{},1,"j"),"Unexpected inventory delta remains unresolved")
         check(not P.receiptProof(receipt,{TicketPlanter=2},f.active,1,"j"),"Actor must actually disappear")
     end
+    do
+        local f={owned={["Red Clay Planter"]=true,["Blue Clay Planter"]=true,TackyPlanter=true,["Pesticide Planter"]=true},inventory={},catalog={gear={}},active={},available={Pesticide=true},allowed={},nectar={Comforting=23,Motivating=5,Satisfying=23,Refreshing=23,Invigorating=0},types={Pesticide={Reusable=true,MaxGrowth=36000,NectarMultipliers={Motivating=1.3,Satisfying=1.3},GrowthMultipliers={Zones={["Spider Field"]=1.3}}}},colors={},lastFields={Pesticide="Spider Field"},degradation={["Spider Field"]=0}}
+        for _,fields in pairs(P.fields)do for _,field in ipairs(fields)do f.allowed[field]=true end end
+        local targets=P.targets(f.owned);check(targets.Comforting==23 and targets.Motivating==23 and targets.Satisfying==23 and targets.Refreshing==23,"Base four maintain23h primary targets")
+        local p=P.plan(f);check(p.kind=="plant"and p.nectar=="Motivating"and p.field=="Spider Field","Native boosted Spider favored over old-field penalty and secondary Invigorating")
+        f.nectar.Motivating=23;p=P.plan(f);check(p.nectar=="Invigorating","Secondary nectar admitted once primary four are stable")
+        f.active={{actor=1,type="Pesticide",field="Spider Field",growth=.2}};p=P.plan(f)
+        check(p.kind=="harvest"and p.nectarHarvest,"Native two-growth-hour harvest releases capped lanes for rotation")
+        f.active[1].growth=.1999;p=P.plan(f);check(p.kind~="harvest","Nectar-only harvesting never fabricates2h eligibility")
+        f.available={Pesticide=false,["Blue Clay"]=true};f.active={};f.types["Blue Clay"]={Reusable=true,MaxGrowth=21600,NectarMultipliers={Refreshing=1.2,Comforting=1.2},GrowthMultipliers={Colors={Blue=1.25}}};f.colors["Blue Flower Field"]={Blue=1};f.nectar.Refreshing=4;p=P.plan(f)
+        check(p.nectar=="Refreshing"and p.field=="Blue Flower Field","Low Refreshing uses Blue Clay native blue growth boost")
+    end
     return {passed=passed}
 end

@@ -18,7 +18,7 @@ P.stages = {
     {gate=0, gear={"Clippers", "Jar", "Canister", "Vacuum", "Basic Boots", "Belt Pocket", "Helmet",
         "Super-Scooper", "Compressor", "Electro-Magnet", "Port-O-Hive", "Honey Dipper", "Propeller Hat",
         "Hiking Boots", "Brave Guard", "Looker Guard", "Bubble Wand"}},
-    {gate=0, gear={"Basic Sprinkler", "Plastic Planter", "Candy Planter", "Blue Port-O-Hive", "Beekeeper's Mask", "Mondo Belt Bag",
+    {gate=0, gear={"Basic Sprinkler", "Plastic Planter", "Candy Planter", "Blue Port-O-Hive", "Glider", "Beekeeper's Mask", "Mondo Belt Bag",
         "Beekeeper's Boots", "Blue Clay Planter", "Red Clay Planter"}},
     {gate=0, gear={"Porcelain Dipper"}},
     {gate=0, gear={"Porcelain Port-O-Hive", "Bubble Mask"}},
@@ -39,6 +39,7 @@ P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diam
 P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
+    if id=="Glider"and(type(facts.occupied)~="number"or facts.occupied<25)then return false,"Requires 25 bees for Mountain Top Shop"end
     if id=="Plastic Planter"and facts.featherPlanters~=true then return false,"Enable Feather planter management"end
     if facts.featherPlanters==true then
         if id=="Candy Planter"then return false,"Guide route uses Plastic, Red Clay, Blue Clay, Tacky, Pesticide"end
