@@ -18,6 +18,7 @@ return function(H)
         if #R.Log>50 then table.remove(R.Log,1)end
     end
     local logger={}
+    logger.toggle=function()end
     for _,name in ipairs({"log","warn","error","debug","table","print"})do logger[name]=function(...)log(name,...)end end
     local function passive()
         return {Toggle=function()end,Refresh=function()end,SetVisible=function()end,SetTitle=function()end,

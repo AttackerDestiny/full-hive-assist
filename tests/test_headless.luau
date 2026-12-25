@@ -15,6 +15,7 @@ return function(make,N,atlas,runtime)
     h.ui.AddTab("Farming").AddFolder("Farm").AddDropdown("Field",{},true,function(v)field=v end,"autofarm","field1")
     check(field=="Bamboo Field","Native initial field callback is retained")
     h.Ready=true
+    check(pcall(h.logger.toggle,true),"Saved Atlas console preference remains harmless without UI")
     local bridge=N({headless=function()return h end})
     local row,_,yes=bridge.named("Stop Everything")
     check(yes and row.Headless and row.Read()==false,"Headless Stop state is bound without UI")

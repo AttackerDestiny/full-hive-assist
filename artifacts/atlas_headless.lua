@@ -14,7 +14,6 @@ end
 local VirtualInputManager = getService("VirtualInputManager")
 local ReplicatedStorage = getService("ReplicatedStorage")
 local UserInputService = getService("UserInputService")
-local TeleportService = getService("TeleportService")
 local localPlayer = getService("Players").LocalPlayer
 local HttpService = getService("HttpService")
 local VirtualUser = getService("VirtualUser")
@@ -1501,6 +1500,7 @@ return function(H)
         if #R.Log>50 then table.remove(R.Log,1)end
     end
     local logger={}
+    logger.toggle=function()end
     for _,name in ipairs({"log","warn","error","debug","table","print"})do logger[name]=function(...)log(name,...)end end
     local function passive()
         return {Toggle=function()end,Refresh=function()end,SetVisible=function()end,SetTitle=function()end,
@@ -2329,18 +2329,8 @@ do
 		stats.Disconnects = stats.Disconnects + 1
 		state.disconnect = true
 
-		if cfg.misc.autorejoin2 then
-			task.wait(3)
-			TeleportService:TeleportCancel()
-			TeleportService:Teleport(game.PlaceId, localPlayer)
-		end
 	end))
 
-	connections:Add("reconnect", TeleportService.TeleportInitFailed:Connect(function()
-		task.wait(3)
-		TeleportService:TeleportCancel()
-		TeleportService:Teleport(game.PlaceId, localPlayer)
-	end))
 
 	connections:Add("particles", workspace.Particles.ChildAdded:Connect(function(n)
 		local L = n.Name

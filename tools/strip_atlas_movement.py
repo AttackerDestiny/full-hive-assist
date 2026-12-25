@@ -45,6 +45,9 @@ s=s.replace('pcall(tweenTo, stickerPart.Position)','pcall(travelTo, stickerPart.
 s=s.replace('local TweenService = getService("TweenService")\n','')
 s=s.replace('cfg.vars.movement ~= "Tween"','true').replace('cfg.vars.movement == "Tween"','false')
 s=s.replace('cfg.detected.fastshowertween','false').replace('cfg.detected.fastcoconuttween','false')
+s=re.sub(r'\n\t\tif cfg.misc.autorejoin2 then.*?\n\t\tend', '',s,count=1,flags=re.S)
+s=re.sub(r'\n\tconnections:Add\("reconnect", TeleportService.TeleportInitFailed:Connect\(function\(\).*?\n\tend\)\)', '',s,count=1,flags=re.S)
+s=s.replace('local TeleportService = getService("TeleportService")\n','')
 # Legacy saved speed/movement fields are discarded, never applied.
 s=re.sub(r'^\s*(?:walkspeedenabled|walkspeed|walkdynamic|walkspeed2|tweenspeed|fastraretween|fastshowertween|fastcoconuttween)\s*=.*\n','',s,flags=re.M)
 s=s.replace('gentleTween','unusedArrivalOption').replace('fasttween','collectionBusy').replace('stopfasttween','collectionHold')
