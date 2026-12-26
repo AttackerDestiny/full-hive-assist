@@ -8,7 +8,7 @@ return function(H)
  local stats=p:FindFirstChild('CoreStats');assert(stats and stats:FindFirstChild('Honey')and stats:FindFirstChild('Pollen')and stats:FindFirstChild('Capacity'),'Native stats unavailable')
  local r={Owner=p.UserId,Job=H.job,Connections={},Values={},Alive=true}
  e.FeatherQuietHUD=r
- local alerts=gui:FindFirstChild('Alerts');if alerts then alerts.Visible=false end
+ local alerts=gui:FindFirstChild('Alerts');if alerts then alerts.Visible=true end
  local function update()
   if not r.Alive then return end
   local honey,pollen,capacity=stats.Honey.Value,stats.Pollen.Value,stats.Capacity.Value
