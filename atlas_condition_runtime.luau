@@ -1,6 +1,7 @@
 -- Native callbacks only. Cached bindings avoid repeated UI/GC discovery per tick.
 return function(H)
     local cached,nextAt={},0
+    local anchor
     local function numberRow(d)
         if H.number then
             local row,why,detected=H.number(d.label,d.key)
@@ -35,17 +36,26 @@ return function(H)
     local function binding(d)
         local id=d.tab..":"..d.key
         local row=cached[id]
+        if row and row.Error then error(row.Error,0)end
         if row and row.Button.Parent then return row end
         local ok,result=pcall(function()return d.kind=="slider"and numberRow(d)or H.named(d.label,d.key)end)
         if not ok then
-            H.open(d.tab)
-            result=d.kind=="slider"and numberRow(d)or H.named(d.label,d.key)
+            -- Atlas creates its controls before exposing the native window.
+            -- Selecting a tab cannot repair an unreadable callback capture.
+            -- Keep the diagnostic for this UI lifecycle without taking over
+            -- the user's selected tab or repeating the failed discovery.
+            cached[id]={Error=tostring(result)}
+            error(result,0)
         end
         cached[id]=result;return result
     end
     return function(s)
         if H.clock()<nextAt or H.blocked()then return end
         nextAt=H.clock()+10
+        if H.anchor then
+            local current=assert(H.anchor(),"Atlas condition control anchor unavailable")
+            if current~=anchor then cached={};anchor=current end
+        end
         local f=H.policy.facts(s,H.types,H.jumpPower())
         local report={At=H.time(),Bees=f.bees,Discovered=f.discovered,Legendary=f.legendary,Mythic=f.mythic,Controls={}}
         H.report(report)
@@ -71,7 +81,7 @@ return function(H)
                 else assert(row.Button.Text==(after and utf8.char(10003)or""),"Native checkbox UI disagrees")end
                 report.Controls[d.key]={Desired=d.value,Observed=after,Changed=before~=after}
             end)
-            if not ok then cached[d.tab..":"..d.key]=nil;report.Controls[d.key]={Desired=d.value,Error=tostring(why)}end
+            if not ok then report.Controls[d.key]={Desired=d.value,Error=tostring(why)}end
             H.wait() -- Do not turn a full configuration pass into a frame stall.
         end
     end

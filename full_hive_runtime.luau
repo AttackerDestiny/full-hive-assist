@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.318"
+local SCRIPT_VERSION = "1.8.319"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1864,6 +1864,7 @@ local function initializeAtlasConditions()
     end
     atlasConditions=createAtlasConditions({policy=AtlasConditionPolicy,types=Types,clock=os.clock,time=os.time,
         access=atlasAccess,named=atlasNamedToggleRaw,values=atlasValues,connections=getconnections,
+        anchor=function()return atlasToggleRaw()end,
         wait=function()task.wait()end,
         report=function(r)Report.AtlasConditions=r end,
         jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
@@ -1872,19 +1873,7 @@ local function initializeAtlasConditions()
             or env.AutoHiveUncertain~=nil or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
         number=function(name,key)return atlasV12.number(name,key)end,
         roots=function()local roots={uiParent()};for _,tab in ipairs(atlasTabs(roots[1]))do roots[#roots+1]=tab end;return roots end,
-        open=function(name)
-            local w=assert(atlasWindow(uiParent()),"Atlas window unavailable")
-            local tabs=w:FindFirstChild("TabButtons");local list=tabs and tabs:FindFirstChild("ScrollingFrame")
-            local found
-            for _,b in ipairs(list and list:GetChildren()or{})do
-                if b:IsA("TextButton")and b.Text:match("^%s*(.-)%s*$")==name then
-                    assert(not found,"Ambiguous Atlas tab");found=b
-                end
-            end
-            assert(found,"Atlas tab unavailable: "..name)
-            for _,c in ipairs(getconnections(found.MouseButton1Click))do if type(c.Function)=="function"then c.Function()end end
-            task.wait()
-        end})
+        })
 end
 local function spend(cell,item,validate,expectedTask,eventBee)
     checkStop()
