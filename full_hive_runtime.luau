@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.321"
+local SCRIPT_VERSION = "1.8.322"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -817,6 +817,17 @@ local function acquire()
         Report.AtlasControlError=tostring(button)
         error(ATLAS_UNAVAILABLE,0)
     end
+    -- Let Atlas finish its current native flight before taking the controller.
+    -- A route must start from real support, not a paused mid-air character.
+    while true do
+        pauseCheckpoint()
+        local c=player.Character;local h=c and c:FindFirstChildOfClass("Humanoid")
+        local r=c and c:FindFirstChild("HumanoidRootPart")
+        if not h or not r or h.Health<=0 then error(CHARACTER_UNAVAILABLE,0)end
+        if h.FloorMaterial~=Enum.Material.Air and not c:FindFirstChild("Glider")and not r:FindFirstChild("SteeringVelocity")then break end
+        Report.Activity="Waiting for Atlas to finish its current flight"
+        game:GetService("RunService").Heartbeat:Wait()
+    end
     previousAtlas=readAtlasState(cell)
     assert(type(previousAtlas)=="boolean","Native Atlas pause state must be verified before assist travel")
     previousSettings={}
@@ -902,7 +913,12 @@ local function move(part,pickup)
                     assert(controls and type(getsenv)=="function","Native jump input unavailable")
                     local press=getsenv(controls).onJumpRequest
                     assert(type(press)=="function","Native jump controller unavailable")
-                    return atlasAccess(press)
+                    local h=player.Character:FindFirstChildOfClass("Humanoid")
+                    assert(h and h.FloorMaterial~=Enum.Material.Air,"Ordinary jump requires actual ground")
+                    atlasAccess(press)
+                    -- Controls owns parachute input; Roblox's normal Humanoid
+                    -- jump flag supplies takeoff, as in the supplied Atlas source.
+                    h.Jump=true
                 end,
                 drop=function(target)
                     local h=player.Character:FindFirstChildOfClass("Humanoid")
