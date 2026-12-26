@@ -46,6 +46,15 @@ s=s.replace('local TweenService = getService("TweenService")\n','')
 s=s.replace('cfg.vars.movement ~= "Tween"','true').replace('cfg.vars.movement == "Tween"','false')
 s=s.replace('cfg.detected.fastshowertween','false').replace('cfg.detected.fastcoconuttween','false')
 # Keep only the native walking combat implementation, not a disabled second method.
+# Legacy local combat platforms bypassed real map geometry. Keep Stick Bug's
+# existing grounded farming/avoidance branch and the real Tunnel Bear approach.
+replace_region('\t\t\tlocal platform = state.platform\n\t\t\tlocal now = os.clock()',
+               '\n\t\t\tthreads:Cancel("stickbugfield")', '\t\t\tlocal now=os.clock()\n')
+replace_region('\n\t\t\t\t\tif not v126 then\n',
+               '\n\t\t\t\t\t\tif getFieldAt(getRootPart().Position) ~= currentField then',
+               '\n\t\t\t\t\tdo\n')
+replace_region('\t\t\t\t\tif cfg.vars.movement == "Walk" then\n\t\t\t\t\t\tlocal platform = state.platform',
+               '\n\t\t\t\t\treportStatus(3)\n\t\t\t\t\tlogger.log("Killing Tunnel Bear")', '')
 for signature in ('if cfg.combat.commandomethod ~= "Tween" then','if cfg.combat.crabmethod ~= "Tween" then'):
     start=s.index(signature)
     line=s.rfind('\n',0,start)+1;indent=s[line:start]
@@ -67,6 +76,7 @@ s=re.sub(r'^\s*(?:walkspeedenabled|walkspeed|walkdynamic|walkspeed2|tweenspeed|f
 s=s.replace('gentleTween','unusedArrivalOption').replace('fasttween','collectionBusy').replace('stopfasttween','collectionHold')
 s=s.replace('Tween = true','WalkUnavailable = true')
 s=s.replace('tweenTo','travelTo')
-if re.search(r'TweenService|WalkSpeed\s*=|Instance.new\("AlignPosition"\)|noclip|CanCollide\s*=\s*false',s):
+if re.search(r'TweenService|WalkSpeed\s*=|Instance.new\("AlignPosition"\)|noclip|\bCanCollide\s*=|platform.Position\s*=',s):
     raise RuntimeError('Production Atlas still contains a movement exploit')
 p.write_text(s,encoding='utf-8')
+

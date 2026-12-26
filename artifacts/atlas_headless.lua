@@ -4138,7 +4138,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
-    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild"})do
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild","RoboBearBooth"})do
         local object=workspace:FindFirstChild(name)
         if object then roots[#roots+1]=object end
     end
@@ -4175,7 +4175,8 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         return false
     end
-    local function nightEdge(first,last)
+    local nightApproaches={}
+    local function nightJump(first,last)
         local height,speed,gravity=capability.jumpHeight,capability.walkSpeed,capability.gravity
         if type(height)~="number"or type(speed)~="number"or type(gravity)~="number"
             or height<=0 or speed<=0 or gravity<=0 then return false end
@@ -4190,6 +4191,36 @@ return function(from, to, useCannon, nodes, links, rejected)
         local flight=(power+math.sqrt(math.max(0,power*power-2*gravity*rise)))/gravity
         local delta=last-first;local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
         return horizontal<=speed*flight+2
+    end
+    local function nightEdge(first,last)
+        if nightJump(first,last)then return true end
+        -- A rounded wall can have a reachable lower lip below the native top node.
+        -- Admit the real supported jump and the continuous walk up its slope,
+        -- rather than pretending the whole top-height jump is possible.
+        if type(capability.maxSlope)~="number"or last.Y<=first.Y then return false end
+        local delta=last-first;local flat=Vector3.new(delta.X,0,delta.Z).Magnitude
+        local count=math.ceil(flat);if count<2 or count>60 then return false end
+        local minimumNormal=math.cos(math.rad(math.min(capability.maxSlope,60)))
+        for i=1,count-1 do
+            local sample=first+delta*(i/count)
+            local hit=workspace:Raycast(Vector3.new(sample.X,last.Y+6,sample.Z),Vector3.new(0,-(last.Y-first.Y+18),0),raycastParams)
+            if hit and hit.Normal and hit.Normal.Y>=minimumNormal then
+                local lip=hit.Position+Vector3.new(0,3,0)
+                if nightJump(first,lip)then
+                    local steps={{Position=lip,Label="Night"}};local previous=lip;local valid=true
+                    for j=i+1,count do
+                        local q=first+delta*(j/count)
+                        local floor=workspace:Raycast(Vector3.new(q.X,last.Y+6,q.Z),Vector3.new(0,-(last.Y-first.Y+18),0),raycastParams)
+                        if not floor or not floor.Normal or floor.Normal.Y<minimumNormal then valid=false;break end
+                        local standing=floor.Position+Vector3.new(0,3,0)
+                        if math.abs(standing.Y-previous.Y)>4 then valid=false;break end
+                        steps[#steps+1]={Position=standing,Label="",Steps=true};previous=standing
+                    end
+                    if valid then nightApproaches[tostring(first)..":"..tostring(last)]=steps;return true end
+                end
+            end
+        end
+        return false
     end
     local function groundEdge(a,b,label)
         if label~=""then return true end
@@ -4366,8 +4397,13 @@ return function(from, to, useCannon, nodes, links, rejected)
 			break
 		else
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
+            local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
+            if approach then
+                for i=#approach,1,-1 do table.insert(pathPoints,1,approach[i])end
+            else
+			table.insert(pathPoints, 1, { Position = (cameFromEntry.connection.label==""or geometry and geometry.steps)and standingNode(nodePositions[parent])or nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
                 Steps=geometry and geometry.steps==true })
+            end
             -- Native Clover ladder upper node lies outside the rung face. Approach
             -- the real rung centre before stepping onto the top, using MoveTo only.
             local point=nodePositions[parent]
@@ -4378,7 +4414,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
-	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
+	table.insert(pathPoints, 1, { Position = standingNode(nodePositions[startNode]), Label = "", StartId=startNode })
 	table.insert(pathPoints, { Position = destination, Label = "" })
 	return pathPoints
 end
@@ -4391,7 +4427,7 @@ local function findPath(...)
 if not atlasGraph then
 assert(type(pathNodes)=="table"and type(pathLinks)=="table","Native walking graph is not ready")
 atlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()
-local s=gameApi:Cache();local h=getHumanoid();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},s)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,gravity=workspace.Gravity}
+local s=gameApi:Cache();local h=getHumanoid();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},s)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}
 end)
 end
 return atlasGraph(...)
@@ -4535,7 +4571,7 @@ return function(world,closed)
   local delta=to-from;local flat=Vector3.new(delta.X,0,delta.Z)
   if flat.Magnitude<.1 or flat.Magnitude>90 then return false end
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild"})do
+  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild","RoboBearBooth"})do
    local object=world:FindFirstChild(name);if object then roots[#roots+1]=object end
   end
   for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
@@ -4569,7 +4605,7 @@ end)()
 return function(H)
     local world=H.world
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Paths','Terrain','Leaderboards','Invisible Walls','Badge Guild'})do
+    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Paths','Terrain','Leaderboards','Invisible Walls','Badge Guild','RoboBearBooth'})do
         local root=world:FindFirstChild(name);if root then roots[#roots+1]=root end
     end
     for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
@@ -4749,15 +4785,29 @@ return function(H)
      if flat(w.Position)>4 or H.root().Position.Y<w.Position.Y-2 then
       local d=w.Position-H.root().Position;d=Vector3.new(d.X,0,d.Z)
       if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
-      h:MoveTo(w.Position);H.wait();check();H.jump()
+      h:MoveTo(w.Position)
+      -- A just-landed Humanoid may reject an immediate jump. Wait for grounded
+      -- recovery before the single native request; never replay failed inputs.
+      local settled=H.clock()
+      while H.clock()-settled<.15 do
+       check();H.wait()
+       if h.FloorMaterial==Enum.Material.Air then settled=H.clock()end
+       assert(H.clock()<untilTime,'Jump ground recovery not confirmed')
+      end
+      H.jump();report.JumpIssued=(report.JumpIssued or 0)+1
+      local takeoffUntil=H.clock()+.75
+      while h.FloorMaterial~=Enum.Material.Air do
+       check();assert(H.clock()<takeoffUntil,'Native jump takeoff not observed');H.wait()
+      end
+      report.JumpTakeoffs=(report.JumpTakeoffs or 0)+1
      end
     end
     h:MoveTo(w.Position);desired=w.Position
     local previous=H.root().Position;local stuck=0;local stationarySamples=0;local last=H.clock();local commanded=last
     local function arrived()
-     if kind=='Night'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
+     if kind=='Night'or kind=='Jump'or kind=='Jump1'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
      if w.Steps then return (H.root().Position-w.Position).Magnitude<=2 end
-     return flat(w.Position)<=4
+     return flat(w.Position)<=5
     end
     while not arrived()do
      local direction=w.Position-H.root().Position;direction=Vector3.new(direction.X,0,direction.Z)
@@ -4776,6 +4826,12 @@ return function(H)
      if now-commanded>=2 then h:MoveTo(w.Position);commanded=now end
     end
     finishGlide();desired=nil
+    if kind=='Night'or kind=='Jump'or kind=='Jump1'then
+     local settleUntil=H.clock()+1
+     while type(h.GetState)=='function'and h:GetState()==Enum.HumanoidStateType.Landed do
+      check();assert(H.clock()<settleUntil,'Native landing recovery not confirmed');H.wait()
+     end
+    end
    end
    H.humanoid():Move(Vector3.zero,false)
    local landingUntil=H.clock()+5
@@ -54342,21 +54398,7 @@ do
 			end
 
 			setField(label)
-			local platform = state.platform
-			local now = os.clock()
-
-			if not platform then
-				platform = Instance.new("Part")
-				state.platform = platform
-				platform.Anchored = true
-				platform.CanCollide = true
-				platform.Transparency = 1
-				platform.Size = Vector3.new(200, 1, 200)
-				platform.Parent = workspace
-			else
-				platform.Orientation = Vector3.new(0, 0, 0)
-				platform.Size = Vector3.new(200, 1, 200)
-			end
+			local now=os.clock()
 
 			threads:Cancel("stickbugfield")
 
@@ -54439,248 +54481,7 @@ do
 						end
 					end
 
-					if not v126 then
-						local ok2, y, position2, position3
-
-						if not (not v125 or cfg.stickbug.circle) then
-							local ok3 = distanceTo(humanoidRootPart.Position + Vector3.new(0, 20, 25)) > 30
-
-							if not ok3 then
-								local y2 = humanoidRootPart.Position.Y
-								ok3 = not not (math.abs(getRootPart().Position.Y - y2 - 20) > 10)
-							end
-
-							if ok3 then
-								platform.Position = humanoidRootPart.Position + Vector3.new(0, 20, 25)
-								goTo(platform.Position + Vector3.new(0, 10, 0), "Stickbug Platform")
-							elseif not v125 and not cfg.stickbug.circle then
-								ok2 = distanceTo(position + Vector3.new(0, 20, 25)) > 30
-
-								if ok2 then
-									platform.Position = position + Vector3.new(0, 20, 25)
-									goTo(platform.Position + Vector3.new(0, 10, 0), "Sticknymph Platform")
-								else
-									y = position.Y
-									ok2 = not not (math.abs(getRootPart().Position.Y - y - 20) > 10)
-
-									if ok2 then
-										platform.Position = position + Vector3.new(0, 20, 25)
-										goTo(platform.Position + Vector3.new(0, 10, 0), "Sticknymph Platform")
-									elseif not v125 or not cfg.stickbug.circle then
-										if not v125 and cfg.stickbug.circle then
-											position2 = nil
-
-											if v124 == "d" then
-												position2 = position + Vector3.new(-20, 20, 0)
-												v124 = "l"
-											elseif v124 == "l" then
-												position2 = position + Vector3.new(0, 20, -20)
-												v124 = "u"
-											elseif v124 ~= "u" then
-												if v124 == "r" then
-													position2 = position + Vector3.new(0, 20, 20)
-													v124 = "d"
-												end
-											else
-												position2 = position + Vector3.new(20, 20, 0)
-												v124 = "r"
-											end
-
-											platform.Position = position2
-											goTo(platform.Position, "Sticknymph Platform", true)
-										end
-									else
-										position3 = nil
-
-										if v124 == "d" then
-											position3 = humanoidRootPart.Position + Vector3.new(-20, 20, 0)
-											v124 = "l"
-										elseif v124 == "l" then
-											position3 = humanoidRootPart.Position + Vector3.new(0, 20, -20)
-											v124 = "u"
-										elseif v124 ~= "u" then
-											if v124 == "r" then
-												position3 = humanoidRootPart.Position + Vector3.new(0, 20, 20)
-												v124 = "d"
-											end
-										else
-											position3 = humanoidRootPart.Position + Vector3.new(20, 20, 0)
-											v124 = "r"
-										end
-
-										platform.Position = position3
-										goTo(platform.Position, "Stickbug Platform", true)
-									end
-								end
-							elseif not v125 or not cfg.stickbug.circle then
-								if not v125 and cfg.stickbug.circle then
-									position2 = nil
-
-									if v124 == "d" then
-										position2 = position + Vector3.new(-20, 20, 0)
-										v124 = "l"
-									elseif v124 == "l" then
-										position2 = position + Vector3.new(0, 20, -20)
-										v124 = "u"
-									elseif v124 ~= "u" then
-										if v124 == "r" then
-											position2 = position + Vector3.new(0, 20, 20)
-											v124 = "d"
-										end
-									else
-										position2 = position + Vector3.new(20, 20, 0)
-										v124 = "r"
-									end
-
-									platform.Position = position2
-									goTo(platform.Position, "Sticknymph Platform", true)
-								end
-							else
-								position3 = nil
-
-								if v124 == "d" then
-									position3 = humanoidRootPart.Position + Vector3.new(-20, 20, 0)
-									v124 = "l"
-								elseif v124 == "l" then
-									position3 = humanoidRootPart.Position + Vector3.new(0, 20, -20)
-									v124 = "u"
-								elseif v124 ~= "u" then
-									if v124 == "r" then
-										position3 = humanoidRootPart.Position + Vector3.new(0, 20, 20)
-										v124 = "d"
-									end
-								else
-									position3 = humanoidRootPart.Position + Vector3.new(20, 20, 0)
-									v124 = "r"
-								end
-
-								platform.Position = position3
-								goTo(platform.Position, "Stickbug Platform", true)
-							end
-						elseif not v125 and not cfg.stickbug.circle then
-							ok2 = distanceTo(position + Vector3.new(0, 20, 25)) > 30
-
-							if ok2 then
-								platform.Position = position + Vector3.new(0, 20, 25)
-								goTo(platform.Position + Vector3.new(0, 10, 0), "Sticknymph Platform")
-							else
-								y = position.Y
-								ok2 = not not (math.abs(getRootPart().Position.Y - y - 20) > 10)
-
-								if ok2 then
-									platform.Position = position + Vector3.new(0, 20, 25)
-									goTo(platform.Position + Vector3.new(0, 10, 0), "Sticknymph Platform")
-								elseif not v125 or not cfg.stickbug.circle then
-									if not v125 and cfg.stickbug.circle then
-										position2 = nil
-
-										if v124 == "d" then
-											position2 = position + Vector3.new(-20, 20, 0)
-											v124 = "l"
-										elseif v124 == "l" then
-											position2 = position + Vector3.new(0, 20, -20)
-											v124 = "u"
-										elseif v124 ~= "u" then
-											if v124 == "r" then
-												position2 = position + Vector3.new(0, 20, 20)
-												v124 = "d"
-											end
-										else
-											position2 = position + Vector3.new(20, 20, 0)
-											v124 = "r"
-										end
-
-										platform.Position = position2
-										goTo(platform.Position, "Sticknymph Platform", true)
-									end
-								else
-									position3 = nil
-
-									if v124 == "d" then
-										position3 = humanoidRootPart.Position + Vector3.new(-20, 20, 0)
-										v124 = "l"
-									elseif v124 == "l" then
-										position3 = humanoidRootPart.Position + Vector3.new(0, 20, -20)
-										v124 = "u"
-									elseif v124 ~= "u" then
-										if v124 == "r" then
-											position3 = humanoidRootPart.Position + Vector3.new(0, 20, 20)
-											v124 = "d"
-										end
-									else
-										position3 = humanoidRootPart.Position + Vector3.new(20, 20, 0)
-										v124 = "r"
-									end
-
-									platform.Position = position3
-									goTo(platform.Position, "Stickbug Platform", true)
-								end
-							end
-						elseif not v125 or not cfg.stickbug.circle then
-							if not v125 and cfg.stickbug.circle then
-								position2 = nil
-
-								if v124 == "d" then
-									position2 = position + Vector3.new(-20, 20, 0)
-									v124 = "l"
-								elseif v124 == "l" then
-									position2 = position + Vector3.new(0, 20, -20)
-									v124 = "u"
-								elseif v124 ~= "u" then
-									if v124 == "r" then
-										position2 = position + Vector3.new(0, 20, 20)
-										v124 = "d"
-									end
-								else
-									position2 = position + Vector3.new(20, 20, 0)
-									v124 = "r"
-								end
-
-								platform.Position = position2
-								goTo(platform.Position, "Sticknymph Platform", true)
-							end
-						else
-							position3 = nil
-
-							if v124 == "d" then
-								position3 = humanoidRootPart.Position + Vector3.new(-20, 20, 0)
-								v124 = "l"
-							elseif v124 == "l" then
-								position3 = humanoidRootPart.Position + Vector3.new(0, 20, -20)
-								v124 = "u"
-							elseif v124 ~= "u" then
-								if v124 == "r" then
-									position3 = humanoidRootPart.Position + Vector3.new(0, 20, 20)
-									v124 = "d"
-								end
-							else
-								position3 = humanoidRootPart.Position + Vector3.new(20, 20, 0)
-								v124 = "r"
-							end
-
-							platform.Position = position3
-							goTo(platform.Position, "Stickbug Platform", true)
-						end
-
-						local stickBug = cfg.combat.stingers and cfg.combat.wlstingers and cfg.combat.wlstingers["Stick Bug"]
-						local stickBug2 = cfg.combat.starsaw and cfg.combat.wlstarsaw and cfg.combat.wlstarsaw["Stick Bug"]
-
-						if not (not stickBug and not stickBug2) then
-							useItems({ Skip = true, Stingers = stickBug, Starsaw = stickBug2 })
-						end
-
-						if not cfg.stickbug.circle then
-							farmStep({
-								origin = platform.Position,
-								loot = true,
-								range = 30,
-								ignoreflower = true,
-								ignorefield = true,
-								checkheight = true,
-							})
-						end
-					else
-						platform.Position = Vector3.new(0, 0, 0)
+					do
 
 						if getFieldAt(getRootPart().Position) ~= currentField then
 							local position2 = getRootPart().Position
@@ -55546,25 +55347,6 @@ do
 						end
 					end
 
-					if cfg.vars.movement == "Walk" then
-						local platform = state.platform
-
-						if not platform then
-							local Part = Instance.new("Part")
-							state.platform = Part
-							Part.Anchored = true
-							Part.CanCollide = true
-							Part.Transparency = 1
-							Part.Position = Vector3.new(284.25, 75, -61)
-							Part.Orientation = Vector3.new(135, 0, 0)
-							Part.Size = Vector3.new(10, 1, 30)
-							Part.Parent = workspace
-						else
-							platform.Position = Vector3.new(284.25, 75, -61)
-							platform.Orientation = Vector3.new(135, 0, 0)
-							platform.Size = Vector3.new(10, 1, 30)
-						end
-					end
 
 					reportStatus(3)
 					logger.log("Killing Tunnel Bear")

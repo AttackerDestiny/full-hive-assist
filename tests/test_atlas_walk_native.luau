@@ -7,7 +7,7 @@ return function(create)
         local h={Health=100,WalkSpeed=20,FloorMaterial="ground"}
         local moveAllowed=kind~="stuck"and kind~="replan"and kind~="jitter"
         function h:Move()end
-        function h:MoveTo(p)if moveAllowed then pos=p end end
+        function h:MoveTo(p)if moveAllowed then pos=kind=="native-stop"and p-Vector3.new(4.7,0,0)or p end end
         local walker=create({cfg={vars={cannon=true}},
             begin=function()end,report=function()return report end,
             root=function()return {Position=pos}end,humanoid=function()return h end,
@@ -28,6 +28,7 @@ return function(create)
         return ok,why,report,searches,calls,t
     end
     local ok,_,r=trial("success");check(ok and r.State=="arrived","Native walker proves arrival")
+    check(trial("native-stop"),"Atlas original five-stud tolerance accepts native MoveTo stop at 4.7 studs")
     local replanned,_,rr,count=trial("replan");check(not replanned and count==1,"Original Atlas follower does not add alternate-route retries")
     local stuck,_,_,attempts,time=trial("stuck");check(not stuck and attempts==1,"One blocked original route stops")
     check(not trial("missing"),"Missing graph route never reports arrival")

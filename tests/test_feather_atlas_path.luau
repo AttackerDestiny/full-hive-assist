@@ -14,7 +14,7 @@ return function(factory)
         local cfg={vars={jumpshortcuts=false,cannon=false}}
         local path=factory(n,links,cfg)
         local p=assert(path(n[3],n[1],false))
-        assert(p[1].Position==n[3],"Start node is included")
+        assert((p[1].Position-(n[3]+Vector3.new(0,3,0))).Magnitude<.001,"Start node is included at its actual standing height")
         assert(#p==4,"Missing bidirectional return connections repaired")
         p=assert(path(n[1],n[3],false))
         for _,w in ipairs(p)do assert(w.Label~="CoconutJump","OFF excludes jump shortcut")end
@@ -48,3 +48,4 @@ return function(factory)
     env.workspace=saved
     assert(ok,result);return result
 end
+

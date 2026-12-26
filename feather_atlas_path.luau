@@ -39,7 +39,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
-    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild"})do
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild","RoboBearBooth"})do
         local object=workspace:FindFirstChild(name)
         if object then roots[#roots+1]=object end
     end
@@ -76,7 +76,8 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         return false
     end
-    local function nightEdge(first,last)
+    local nightApproaches={}
+    local function nightJump(first,last)
         local height,speed,gravity=capability.jumpHeight,capability.walkSpeed,capability.gravity
         if type(height)~="number"or type(speed)~="number"or type(gravity)~="number"
             or height<=0 or speed<=0 or gravity<=0 then return false end
@@ -91,6 +92,36 @@ return function(from, to, useCannon, nodes, links, rejected)
         local flight=(power+math.sqrt(math.max(0,power*power-2*gravity*rise)))/gravity
         local delta=last-first;local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
         return horizontal<=speed*flight+2
+    end
+    local function nightEdge(first,last)
+        if nightJump(first,last)then return true end
+        -- A rounded wall can have a reachable lower lip below the native top node.
+        -- Admit the real supported jump and the continuous walk up its slope,
+        -- rather than pretending the whole top-height jump is possible.
+        if type(capability.maxSlope)~="number"or last.Y<=first.Y then return false end
+        local delta=last-first;local flat=Vector3.new(delta.X,0,delta.Z).Magnitude
+        local count=math.ceil(flat);if count<2 or count>60 then return false end
+        local minimumNormal=math.cos(math.rad(math.min(capability.maxSlope,60)))
+        for i=1,count-1 do
+            local sample=first+delta*(i/count)
+            local hit=workspace:Raycast(Vector3.new(sample.X,last.Y+6,sample.Z),Vector3.new(0,-(last.Y-first.Y+18),0),raycastParams)
+            if hit and hit.Normal and hit.Normal.Y>=minimumNormal then
+                local lip=hit.Position+Vector3.new(0,3,0)
+                if nightJump(first,lip)then
+                    local steps={{Position=lip,Label="Night"}};local previous=lip;local valid=true
+                    for j=i+1,count do
+                        local q=first+delta*(j/count)
+                        local floor=workspace:Raycast(Vector3.new(q.X,last.Y+6,q.Z),Vector3.new(0,-(last.Y-first.Y+18),0),raycastParams)
+                        if not floor or not floor.Normal or floor.Normal.Y<minimumNormal then valid=false;break end
+                        local standing=floor.Position+Vector3.new(0,3,0)
+                        if math.abs(standing.Y-previous.Y)>4 then valid=false;break end
+                        steps[#steps+1]={Position=standing,Label="",Steps=true};previous=standing
+                    end
+                    if valid then nightApproaches[tostring(first)..":"..tostring(last)]=steps;return true end
+                end
+            end
+        end
+        return false
     end
     local function groundEdge(a,b,label)
         if label~=""then return true end
@@ -267,8 +298,13 @@ return function(from, to, useCannon, nodes, links, rejected)
 			break
 		else
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
+            local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
+            if approach then
+                for i=#approach,1,-1 do table.insert(pathPoints,1,approach[i])end
+            else
+			table.insert(pathPoints, 1, { Position = (cameFromEntry.connection.label==""or geometry and geometry.steps)and standingNode(nodePositions[parent])or nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
                 Steps=geometry and geometry.steps==true })
+            end
             -- Native Clover ladder upper node lies outside the rung face. Approach
             -- the real rung centre before stepping onto the top, using MoveTo only.
             local point=nodePositions[parent]
@@ -279,7 +315,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
-	table.insert(pathPoints, 1, { Position = nodePositions[startNode], Label = "", StartId=startNode })
+	table.insert(pathPoints, 1, { Position = standingNode(nodePositions[startNode]), Label = "", StartId=startNode })
 	table.insert(pathPoints, { Position = destination, Label = "" })
 	return pathPoints
 end

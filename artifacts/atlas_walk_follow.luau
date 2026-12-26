@@ -46,15 +46,29 @@ return function(H)
      if flat(w.Position)>4 or H.root().Position.Y<w.Position.Y-2 then
       local d=w.Position-H.root().Position;d=Vector3.new(d.X,0,d.Z)
       if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
-      h:MoveTo(w.Position);H.wait();check();H.jump()
+      h:MoveTo(w.Position)
+      -- A just-landed Humanoid may reject an immediate jump. Wait for grounded
+      -- recovery before the single native request; never replay failed inputs.
+      local settled=H.clock()
+      while H.clock()-settled<.15 do
+       check();H.wait()
+       if h.FloorMaterial==Enum.Material.Air then settled=H.clock()end
+       assert(H.clock()<untilTime,'Jump ground recovery not confirmed')
+      end
+      H.jump();report.JumpIssued=(report.JumpIssued or 0)+1
+      local takeoffUntil=H.clock()+.75
+      while h.FloorMaterial~=Enum.Material.Air do
+       check();assert(H.clock()<takeoffUntil,'Native jump takeoff not observed');H.wait()
+      end
+      report.JumpTakeoffs=(report.JumpTakeoffs or 0)+1
      end
     end
     h:MoveTo(w.Position);desired=w.Position
     local previous=H.root().Position;local stuck=0;local stationarySamples=0;local last=H.clock();local commanded=last
     local function arrived()
-     if kind=='Night'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
+     if kind=='Night'or kind=='Jump'or kind=='Jump1'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
      if w.Steps then return (H.root().Position-w.Position).Magnitude<=2 end
-     return flat(w.Position)<=4
+     return flat(w.Position)<=5
     end
     while not arrived()do
      local direction=w.Position-H.root().Position;direction=Vector3.new(direction.X,0,direction.Z)
@@ -73,6 +87,12 @@ return function(H)
      if now-commanded>=2 then h:MoveTo(w.Position);commanded=now end
     end
     finishGlide();desired=nil
+    if kind=='Night'or kind=='Jump'or kind=='Jump1'then
+     local settleUntil=H.clock()+1
+     while type(h.GetState)=='function'and h:GetState()==Enum.HumanoidStateType.Landed do
+      check();assert(H.clock()<settleUntil,'Native landing recovery not confirmed');H.wait()
+     end
+    end
    end
    H.humanoid():Move(Vector3.zero,false)
    local landingUntil=H.clock()+5

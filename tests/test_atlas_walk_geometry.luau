@@ -1,11 +1,11 @@
 return function(factory)
     local env=getfenv(factory);local old=env.workspace
-    local map,gates,toys={},{},{};local toyWall=false;local wall=false;local floor=false;local cliff=true
-    env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function(_,name)if name=="Toys"then return toys end end,
+    local map,gates,toys,booth={},{},{},{};local toyWall=false;local boothWall=false;local wall=false;local floor=false;local cliff=true
+    env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function(_,name)if name=="Toys"then return toys elseif name=="RoboBearBooth"then return booth end end,
         Raycast=function(_,p,d,params)
             if params.FilterDescendantsInstances[1]~=map then return end
             if d.Y==-12 and d.X==0 and d.Z==0 then return{Position=p+Vector3.new(0,-4,0),Normal={Y=1}}end
-            if toyWall and table.find(params.FilterDescendantsInstances,toys)and p.X==0 and d.X==0 and d.Z>0 then
+            if (toyWall and table.find(params.FilterDescendantsInstances,toys)or boothWall and table.find(params.FilterDescendantsInstances,booth))and p.X==0 and d.X==0 and d.Z>0 then
                 return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}
             end
             if cliff and d.Y>10 and math.abs(d.Z)<10 then return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}end
@@ -32,7 +32,10 @@ return function(factory)
         floor=false;toyWall=true
         p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
         for _,w in ipairs(p)do assert(w.ToId~=2,"Collidable Toy dispenser cannot be omitted from graph geometry")end
-        toyWall=false
+        toyWall=false;boothWall=true
+        p=assert(factory(n,edges,cfg)(Vector3.new(0,3,0),n[5],false))
+        for _,w in ipairs(p)do assert(w.ToId~=2,"Robo Bear booth must participate in walking collision checks")end
+        boothWall=false
         n={Vector3.new(0,0,0),Vector3.new(10,0,0),Vector3.new(11,0,0)}
         p=assert(factory(n,{{[2]={label=""}},{},{}},cfg)(Vector3.new(0,3,0),n[3],false))
         assert((p.Destination-Vector3.new(11,3,0)).Magnitude<.001,"A disconnected nearest destination node does not discard a reachable standing approach")
@@ -50,7 +53,7 @@ return function(factory)
             return oldCast(env.workspace,origin,direction,params)
         end
         assert(not factory(n,{{[2]={label=""}},{[3]={label=""}},{}},cfg)(Vector3.new(0,57,0),n[3],false),"A visible attachment cannot walk across unsupported air")
-        return {passed=7}
+        return {passed=8}
     end)
     env.workspace=old;assert(ok,result);return result
 end
