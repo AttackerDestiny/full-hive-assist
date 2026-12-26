@@ -4,11 +4,16 @@ $source=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_startup_yiel
 $glideFactory=[IO.File]::ReadAllText((Join-Path $project 'walk_glide.luau'))
 $walkFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_follow.luau'))
 $pathFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_path.luau'))
+$navFactory=[IO.File]::ReadAllText((Join-Path $project 'artifacts/atlas_walk_navmesh.luau'))
 $corridorFactory=[IO.File]::ReadAllText((Join-Path $project 'walk_corridor.luau'))
 $followStart=$source.IndexOf('    local createNativeAtlasWalker=(function()')
 $followEnd=$source.IndexOf('    local createAtlasNavmesh=(function()',$followStart)
 if($followStart-lt0-or$followEnd-lt0){throw 'Native walker boundaries missing'}
 $source=$source.Substring(0,$followStart)+"    local createWalkCorridor=(function()`n$corridorFactory`nend)()`n    local nativeClearCorridor=createWalkCorridor(workspace,atlasClosedWalkingGates)`n    local createWalkGlide=(function()`n$glideFactory`nend)()`n    local nativeWalkGlide=createWalkGlide({world=workspace,player=localPlayer,character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,clock=os.clock,clear=nativeClearCorridor,canGlide=function()return gameApi:Cache().EquippedParachute==""Glider""end})`n    local createNativeAtlasWalker=(function()`n$walkFactory`nend)()`n"+$source.Substring($followEnd)
+$navStart=$source.IndexOf('    local createAtlasNavmesh=(function()')
+$navEnd=$source.IndexOf('    local nativeAtlasWalker',$navStart)
+if($navStart-lt0-or$navEnd-lt0){throw 'Native navigation factory boundaries missing'}
+$source=$source.Substring(0,$navStart)+"    local createAtlasNavmesh=(function()`n$navFactory`nend)()`n"+$source.Substring($navEnd)
 $pathStart=$source.IndexOf('local cannonLabels=')
 $pathEnd=$source.IndexOf("`nlocal function walkTo(target, timeout, range)",$pathStart)
 if($pathStart-lt0-or$pathEnd-lt0){throw 'Native graph boundaries missing'}

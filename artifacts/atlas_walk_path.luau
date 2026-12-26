@@ -86,6 +86,12 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         local a,b=support(first),support(last)
         if not a or not b or not a.Normal or not b.Normal or a.Normal.Y<.5 or b.Normal.Y<.5 then return false end
+        -- A root-sized landing footprint must fit on the actual surface. A
+        -- centre ray alone can select a lip too narrow for a Humanoid to stand.
+        for _,offset in ipairs({Vector3.new(1.25,0,0),Vector3.new(-1.25,0,0),Vector3.new(0,0,1.25),Vector3.new(0,0,-1.25)})do
+            local side=support(last+offset)
+            if not side or not side.Normal or side.Normal.Y<.5 or math.abs(side.Position.Y-b.Position.Y)>2.5 then return false end
+        end
         local rise=b.Position.Y-a.Position.Y
         if rise>height-.5 then return false end
         local power=math.sqrt(2*gravity*height)
@@ -115,6 +121,15 @@ return function(from, to, useCannon, nodes, links, rejected)
                         if not floor or not floor.Normal or floor.Normal.Y<minimumNormal then valid=false;break end
                         local standing=floor.Position+Vector3.new(0,3,0)
                         if math.abs(standing.Y-previous.Y)>4 then valid=false;break end
+                        -- Supported sample points alone can straddle a vertical
+                        -- step. Every walking leg must clear the actual ankle/body
+                        -- corridor; otherwise choose a higher reachable jump lip.
+                        local leg=standing-previous
+                        for _,lift in ipairs({Vector3.new(0,-2.5,0),Vector3.zero})do
+                            local barrier=workspace:Raycast(previous+lift,leg,raycastParams)
+                            if barrier and barrier.Normal and barrier.Normal.Y<.05 then valid=false;break end
+                        end
+                        if not valid then break end
                         steps[#steps+1]={Position=standing,Label="",Steps=true};previous=standing
                     end
                     if valid then nightApproaches[tostring(first)..":"..tostring(last)]=steps;return true end
@@ -123,9 +138,14 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         return false
     end
+    local function standingNode(point)
+        local hit=workspace:Raycast(point+Vector3.new(0,4,0),Vector3.new(0,-12,0),raycastParams)
+        if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
+        return point+Vector3.new(0,.5,0)
+    end
     local function groundEdge(a,b,label)
         if label~=""then return true end
-        local first,last=nodePositions[a],nodePositions[b]
+        local first,last=standingNode(nodePositions[a]),standingNode(nodePositions[b])
         local rise=last.Y-first.Y
         local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
         -- A blank graph label cannot supply a jump up a cliff.
@@ -136,31 +156,26 @@ return function(from, to, useCannon, nodes, links, rejected)
             if old.clear then return true end
             if old.part and old.part.Parent and old.part.CanCollide then return false end
         end
-        local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
+        local hit=workspace:Raycast(first,last-first,raycastParams)
         local steps=hit and ladder(hit.Instance)
         local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
         if clear and not steps and flat>0.1 then
             local side=Vector3.new(-(last.Z-first.Z),0,last.X-first.X)*(1.25/flat)
             for _,offset in ipairs({side,side*-1})do
-                local edge=workspace:Raycast(first+Vector3.new(0,3,0)+offset,last-first,raycastParams)
+                local edge=workspace:Raycast(first+offset,last-first,raycastParams)
                 if edge and not ladder(edge.Instance)and(not edge.Normal or math.abs(edge.Normal.Y)<.05)then
                     clear=false;hit=edge;break
                 end
             end
         end
         if clear and not steps then
-            local low=workspace:Raycast(first+Vector3.new(0,.5,0),last-first,raycastParams)
+            local low=workspace:Raycast(first-Vector3.new(0,2.5,0),last-first,raycastParams)
             if low and low.Normal and math.abs(low.Normal.Y)<.05 then clear=false;hit=low end
         end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
-    local function standingNode(point)
-        local hit=workspace:Raycast(point+Vector3.new(0,4,0),Vector3.new(0,-12,0),raycastParams)
-        if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
-        return point+Vector3.new(0,.5,0)
-    end
     local function attachmentClear(first,last)
         local delta=last-first
         local flat=Vector3.new(delta.X,0,delta.Z)
@@ -300,7 +315,7 @@ return function(from, to, useCannon, nodes, links, rejected)
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
             local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
             if approach then
-                for i=#approach,1,-1 do table.insert(pathPoints,1,approach[i])end
+                for i=#approach,1,-1 do local step=approach[i];table.insert(pathPoints,1,{Position=step.Position,Label=i==1 and cameFromEntry.connection.label or step.Label,Steps=step.Steps})end
             else
 			table.insert(pathPoints, 1, { Position = (cameFromEntry.connection.label==""or geometry and geometry.steps)and standingNode(nodePositions[parent])or nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
                 Steps=geometry and geometry.steps==true })

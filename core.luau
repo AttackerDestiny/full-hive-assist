@@ -5291,6 +5291,12 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         local a,b=support(first),support(last)
         if not a or not b or not a.Normal or not b.Normal or a.Normal.Y<.5 or b.Normal.Y<.5 then return false end
+        -- A root-sized landing footprint must fit on the actual surface. A
+        -- centre ray alone can select a lip too narrow for a Humanoid to stand.
+        for _,offset in ipairs({Vector3.new(1.25,0,0),Vector3.new(-1.25,0,0),Vector3.new(0,0,1.25),Vector3.new(0,0,-1.25)})do
+            local side=support(last+offset)
+            if not side or not side.Normal or side.Normal.Y<.5 or math.abs(side.Position.Y-b.Position.Y)>2.5 then return false end
+        end
         local rise=b.Position.Y-a.Position.Y
         if rise>height-.5 then return false end
         local power=math.sqrt(2*gravity*height)
@@ -5320,6 +5326,15 @@ return function(from, to, useCannon, nodes, links, rejected)
                         if not floor or not floor.Normal or floor.Normal.Y<minimumNormal then valid=false;break end
                         local standing=floor.Position+Vector3.new(0,3,0)
                         if math.abs(standing.Y-previous.Y)>4 then valid=false;break end
+                        -- Supported sample points alone can straddle a vertical
+                        -- step. Every walking leg must clear the actual ankle/body
+                        -- corridor; otherwise choose a higher reachable jump lip.
+                        local leg=standing-previous
+                        for _,lift in ipairs({Vector3.new(0,-2.5,0),Vector3.zero})do
+                            local barrier=workspace:Raycast(previous+lift,leg,raycastParams)
+                            if barrier and barrier.Normal and barrier.Normal.Y<.05 then valid=false;break end
+                        end
+                        if not valid then break end
                         steps[#steps+1]={Position=standing,Label="",Steps=true};previous=standing
                     end
                     if valid then nightApproaches[tostring(first)..":"..tostring(last)]=steps;return true end
@@ -5328,9 +5343,14 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         return false
     end
+    local function standingNode(point)
+        local hit=workspace:Raycast(point+Vector3.new(0,4,0),Vector3.new(0,-12,0),raycastParams)
+        if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
+        return point+Vector3.new(0,.5,0)
+    end
     local function groundEdge(a,b,label)
         if label~=""then return true end
-        local first,last=nodePositions[a],nodePositions[b]
+        local first,last=standingNode(nodePositions[a]),standingNode(nodePositions[b])
         local rise=last.Y-first.Y
         local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
         -- A blank graph label cannot supply a jump up a cliff.
@@ -5341,31 +5361,26 @@ return function(from, to, useCannon, nodes, links, rejected)
             if old.clear then return true end
             if old.part and old.part.Parent and old.part.CanCollide then return false end
         end
-        local hit=workspace:Raycast(first+Vector3.new(0,3,0),last-first,raycastParams)
+        local hit=workspace:Raycast(first,last-first,raycastParams)
         local steps=hit and ladder(hit.Instance)
         local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)
         if clear and not steps and flat>0.1 then
             local side=Vector3.new(-(last.Z-first.Z),0,last.X-first.X)*(1.25/flat)
             for _,offset in ipairs({side,side*-1})do
-                local edge=workspace:Raycast(first+Vector3.new(0,3,0)+offset,last-first,raycastParams)
+                local edge=workspace:Raycast(first+offset,last-first,raycastParams)
                 if edge and not ladder(edge.Instance)and(not edge.Normal or math.abs(edge.Normal.Y)<.05)then
                     clear=false;hit=edge;break
                 end
             end
         end
         if clear and not steps then
-            local low=workspace:Raycast(first+Vector3.new(0,.5,0),last-first,raycastParams)
+            local low=workspace:Raycast(first-Vector3.new(0,2.5,0),last-first,raycastParams)
             if low and low.Normal and math.abs(low.Normal.Y)<.05 then clear=false;hit=low end
         end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
-    local function standingNode(point)
-        local hit=workspace:Raycast(point+Vector3.new(0,4,0),Vector3.new(0,-12,0),raycastParams)
-        if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
-        return point+Vector3.new(0,.5,0)
-    end
     local function attachmentClear(first,last)
         local delta=last-first
         local flat=Vector3.new(delta.X,0,delta.Z)
@@ -5505,7 +5520,7 @@ return function(from, to, useCannon, nodes, links, rejected)
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
             local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
             if approach then
-                for i=#approach,1,-1 do table.insert(pathPoints,1,approach[i])end
+                for i=#approach,1,-1 do local step=approach[i];table.insert(pathPoints,1,{Position=step.Position,Label=i==1 and cameFromEntry.connection.label or step.Label,Steps=step.Steps})end
             else
 			table.insert(pathPoints, 1, { Position = (cameFromEntry.connection.label==""or geometry and geometry.steps)and standingNode(nodePositions[parent])or nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
                 Steps=geometry and geometry.steps==true })
@@ -5532,18 +5547,45 @@ local createAtlasWalkFollow=(function()
 -- Atlas's original waypoint-following flow, with native glide input and arrival proof.
 -- No alternate-route retry loop or character reset on a missing route.
 return function(H)
- local generation=0
+ local environment=type(getgenv)=='function'and getgenv()or nil
+ local registry=H.ownership or environment and environment.FeatherNativeWalkOwnership or{Serial=0}
+ if environment and not environment.FeatherNativeWalkOwnership then environment.FeatherNativeWalkOwnership=registry end
  return function(target,label)
-  generation+=1;local owner=generation;local glide;local desired
-  local function check()assert(owner==generation,'Walk superseded');H.check()end
-  H.begin();local report=H.report(target,label);local started=H.clock()
+  local owner;local glide;local desired
+  local function current()return owner~=nil and registry.Owner==owner and owner.Character==H.character()end
+  local function check()if not current()or owner.Cancelled then error('Walk superseded',0)end;H.check()end
+  local report=H.report(target,label);local started=H.clock()
+  local function claim()
+   local old=registry.Owner;local thread=coroutine.running();local parent
+   if old and(old.Character~=H.character()or coroutine.status(old.Thread)=='dead')then
+    old.Cancelled=true;registry.Owner=nil;old=nil
+   end
+   if old and old.Thread~=thread then
+    local cancel=old;while cancel do cancel.Cancelled=true;cancel=cancel.Parent end
+    report.State='waiting-movement-release';local deadline=H.clock()+12
+    while registry.Owner==old do
+     assert(H.clock()<deadline,'Previous native movement has not released');H.wait()
+    end
+    assert(registry.Owner==nil,'A newer movement already owns the character')
+   elseif old then parent=old end
+   registry.Serial+=1
+   owner={Serial=registry.Serial,Character=H.character(),Thread=thread,Parent=parent}
+   registry.Owner=owner
+  end
+  local function release()
+   if registry.Owner==owner and owner then
+    local parent=owner.Parent
+    registry.Owner=parent and not parent.Cancelled and parent or nil
+   end
+  end
   local function run()
+   claim();H.begin();check()
    local path=H.find(H.root().Position,target,H.cfg.vars.cannon==true)
    if(type(path)~='table'or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
    assert(type(path)=='table'and #path>0,'No accessible Atlas walking route')
    local from=H.root().Position
    for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
-   report.Method='Walk';report.State='walking';report.Waypoints=#path;report.RouteAttempt=1;report.Follower='Atlas original'
+   report.Planner=path.Navmesh and'Roblox navigation'or'Atlas graph';report.Method='Walk';report.State='walking';report.Waypoints=#path;report.RouteAttempt=1;report.Follower='Atlas original'
    local character=H.character();local skip=0
    local function flat(p)local r=H.root().Position;return(Vector3.new(p.X,r.Y,p.Z)-r).Magnitude end
    local function finishGlide()if glide then local g=glide;glide=nil;g.finish()end end
@@ -5560,7 +5602,7 @@ return function(H)
       if direction.Magnitude>4 and d.Magnitude>0 and direction:Dot(d)/(direction.Magnitude*d.Magnitude)<.98 then break end
       if H.clear(origin,v.Position+Vector3.new(0,3,0))then far=n end
      end
-     local v=path[far];glide=H.glide(v.Position,report,function()return owner==generation end)
+     local v=path[far];glide=H.glide(v.Position,report,current)
      if glide then report.GlideWaypoints=(report.GlideWaypoints or 0)+far-i;skip=far+1;w=v end
     end
     kind=w.Label or'';H.gate(H.root().Position,w.Position,kind)
@@ -5568,6 +5610,17 @@ return function(H)
     if kind~=''and kind~='Jump'and kind~='Jump1'and kind~='Night'then
      finishGlide();desired=nil;H.humanoid():Move(Vector3.zero,false);assert(type(H.handlers[kind])=='function','Atlas shortcut handler unavailable: '..kind)
      H.call(H.handlers[kind],w.Position);check()
+     local h=H.humanoid();local untilLanded=H.clock()+8
+     local function nativeFlight()
+      return h.FloorMaterial==Enum.Material.Air
+       or type(character.FindFirstChild)=='function'and character:FindFirstChild('Glider')~=nil
+       or type(H.root().FindFirstChild)=='function'and H.root():FindFirstChild('SteeringVelocity')~=nil
+     end
+     while nativeFlight()or type(h.GetState)=='function'and h:GetState()==Enum.HumanoidStateType.Landed do
+      check();assert(H.clock()<untilLanded,'Native shortcut close or landing not confirmed')
+      h:MoveTo(w.Position);H.wait()
+     end
+     report.ShortcutLandingConfirmed=true
      continue
     end
     local h=H.humanoid();local begin=H.clock();local limit=math.min(45,8+(H.root().Position-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
@@ -5586,6 +5639,7 @@ return function(H)
        if h.FloorMaterial==Enum.Material.Air then settled=H.clock()end
        assert(H.clock()<untilTime,'Jump ground recovery not confirmed')
       end
+      report.JumpStartY=H.root().Position.Y;report.JumpMaxY=report.JumpStartY
       H.jump();report.JumpIssued=(report.JumpIssued or 0)+1
       local takeoffUntil=H.clock()+.75
       while h.FloorMaterial~=Enum.Material.Air do
@@ -5603,7 +5657,18 @@ return function(H)
     end
     while not arrived()do
      local direction=w.Position-H.root().Position;direction=Vector3.new(direction.X,0,direction.Z)
-     if glide then h:MoveTo(w.Position)end
+     local directed=kind=='Night'or kind=='Jump'or kind=='Jump1'
+     local wasAir=h.FloorMaterial==Enum.Material.Air
+     if directed and wasAir then report.JumpMaxY=math.max(report.JumpMaxY or H.root().Position.Y,H.root().Position.Y)end
+     if directed and wasAir then
+      -- Move() cancels MoveTo and competes with the player's controller. Keep
+      -- Atlas's native MoveTo ownership through the jump. Aim through the near
+      -- edge until the actual landing point is reached, then stop on that point.
+      if flat(w.Position)>.75 and direction.Magnitude>.1 then
+       local aim=w.Position+direction*(4/direction.Magnitude)
+       H.gate(H.root().Position,aim,kind);h:MoveTo(aim)
+      else h:MoveTo(w.Position)end
+     elseif glide then h:MoveTo(w.Position)end
      H.wait();check();assert(H.character()==character and h.Health>0,'Character changed during walking')
      local now=H.clock();assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
      if glide and glide.tick()then stuck=0;stationarySamples=0;previous=H.root().Position;last=now;commanded=now end
@@ -5615,7 +5680,8 @@ return function(H)
       error('Native Atlas walking blocked')
      end
      previous=position;last=now
-     if now-commanded>=2 then h:MoveTo(w.Position);commanded=now end
+     if directed and wasAir and h.FloorMaterial~=Enum.Material.Air then h:MoveTo(w.Position);commanded=now
+     elseif not(directed and h.FloorMaterial==Enum.Material.Air)and now-commanded>=2 then h:MoveTo(w.Position);commanded=now end
     end
     finishGlide();desired=nil
     if kind=='Night'or kind=='Jump'or kind=='Jump1'then
@@ -5634,8 +5700,9 @@ return function(H)
   end
   local ok,why=pcall(run)
   desired=nil
-  if glide and owner==generation then local g=glide;glide=nil;local closed,err=pcall(g.finish);if not closed then report.CleanupError=tostring(err);if ok then ok=false;why=err end end end
-  if owner==generation then H.humanoid():Move(Vector3.zero,false)end
+  if glide and current()then local g=glide;glide=nil;local closed,err=pcall(g.finish);if not closed then report.CleanupError=tostring(err);if ok then ok=false;why=err end end end
+  if current()then H.humanoid():Move(Vector3.zero,false)end
+  release()
   if not ok then report.State='blocked';report.Failure=tostring(why);error(why,0)end
   report.State='arrived';report.Arrived=true
  end
@@ -12454,14 +12521,22 @@ local function runWithCharacterRecovery()
     end
 end
 local function makeUI()
-    local h=assert(env.FullHiveAtlasHeadless,"Headless Atlas must be loaded first")
-    assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
-    Report.Headless=true
+    local h=env.FullHiveAtlasHeadless
+    if h then
+        assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
+        Report.Headless=true
+    else
+        -- The official Atlas release owns its UI instead of publishing the
+        -- private headless registry. Feather can still attach to its native
+        -- controls through atlasWindow/atlasAccess.
+        assert(atlasWindow(uiParent()),"Official Atlas window is unavailable")
+        Report.Headless=false
+    end
     if not Config.DryRun then
         createQuietHUD({env=env,player=player,job=game.JobId,heartbeat=game:GetService("RunService").Heartbeat,
             format=loadModule(game.ReplicatedStorage.NumberCommas)})
     end
-    Report.AtlasBaseConfig=h.Native and h.Native.BaseConfig~=nil
+    Report.AtlasBaseConfig=h and h.Native and h.Native.BaseConfig~=nil or false
     env.FullHiveHeadlessControls={Owner=player.UserId,Job=game.JobId,
         Stop=function()env.FullHiveStop=true end,
         Pause=function(value)Report.PauseRequested=value==true;saveSettings()end}

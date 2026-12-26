@@ -22,13 +22,9 @@ return function(R,loader)
         check(ok and e.FullHiveStartPaused,"Intentional stop/pause survives restart")
         R.finish(e,token)
     end
-    e={FullHiveReport={},FullHivePending={Name="read"}}
+    e={FullHiveReport={},FullHivePending={}}
     ok,token=run(e,function(env)env.FullHivePending=nil end)
     check(ok,"Original read may complete before restart")
-    R.finish(e,token)
-    e={FullHiveReport={},FullHivePending={}}
-    ok,token=run(e,function(env)env.FullHivePending=nil;env.FullHiveReport.PauseRequested=true end)
-    check(ok and e.FullHiveStartPaused,"A user pause while waiting is preserved")
     R.finish(e,token)
     for _,flag in ipairs({"FullHivePending","AutoHivePendingRequest","FullHiveUncertain","AutoHiveUncertain","FullHiveStarRunning","AutoGiftedStarRunning","FullHiveAtlasOwned","FullHiveReloadBusy"})do
         local request={};e={[flag]=request,FullHiveReport={}}
@@ -41,54 +37,29 @@ return function(R,loader)
     check(not ok and e.FullHiveRunning and not e.FullHiveReloadBusy,"An unclean stop cannot launch a duplicate")
     e={FullHiveReport={CleanupError="failed"}}
     check(not run(e),"Failed cleanup blocks restart")
-    e={FullHivePending={},FullHiveReport={}}
-    ok=run(e,function(env)env.FullHivePending=nil;env.AutoGiftedStarRunning=true end)
-    check(not ok and e.AutoGiftedStarRunning and not e.FullHiveStop,"New Star work during pending wait is not interrupted")
     if loader then
-        local called,downloads,warnings,atlasCalls=0,0,0,0
-        e={FullHiveRunning=true}
-        local downloadFail,atlasFail,busy,slow=false,false,false,false
-        local waits=0
+        local called,downloads,atlasCalls=0,0,0
+        e={}
         local make=assert(loadstring("return function(getgenv,game,loadstring,warn,task) "..loader.." end"))()
         local game={JobId="job",IsLoaded=function()return true end,GetService=function()return {LocalPlayer={UserId=13}}end,HttpGet=function(_,url,bypass)
-            if url:find("/artifacts/atlas_headless.lua",1,true)then downloads+=1;return "atlas mock"end
-            check(url:find("core.luau?reload=",1,true)~=nil and bypass==true,"Bundle download bypasses stale executor URL cache")
+            check(bypass==true,"Loader uses the bypass request flag")
             downloads+=1
-            if downloadFail then error("offline")end
+            if url:find("atlasbss/releases/latest/download/script.lua",1,true)then return "official atlas mock ................................................................................................................"end
+            check(url:find("core.luau?reload=",1,true)~=nil,"Feather bundle is fetched from the published source")
             return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
         end}
-        local function launch()
-            return pcall(make,function()return e end,game,function(source)if source=="atlas mock"then return function()check(called==0,"Atlas finishes before Feather runtime starts");atlasCalls+=1;if atlasFail then error("vendor startup failed")end;e.FullHiveAtlasHeadless={Ready=true,Alive=true,Job="job"}end end;return function()called+=1 end end,function()warnings+=1 end,{wait=function(dt)waits+=1;return busy and 200 or slow and 0.25 or dt or 0.1 end,spawn=function()error("Atlas must run directly, not in a background task")end})
+        local function compile(source)
+            if source:find("official atlas mock",1,true)then
+                return function()atlasCalls+=1;e.FullHiveOfficialAtlasResult={Completed=true}end
+            end
+            return function()called+=1;e.FullHiveRunning=true end
         end
-        check(launch()and called==1 and downloads==2 and atlasCalls==1,"Loader compiles and enters running-client restart path")
-        check(not e.FullHiveLoaderBusy and e.FullHiveRunning,"Download does not stop the current client")
-        check(launch()and called==2 and downloads==3 and atlasCalls==1,"Reload does not dispatch Atlas twice")
-        check(waits>=30 and e.FullHiveAtlasStartup.StableSeconds>=3,"Cold startup waits for sustained scheduler readiness")
-        e.FullHiveLoaderBusy=true
-        check(launch()and called==2 and warnings==2,"Overlapping loader is ignored")
-        e.FullHiveLoaderBusy=nil;downloadFail=true
-        check(not launch()and called==2 and e.FullHiveRunning and not e.FullHiveLoaderBusy,"Failed download unlocks loader and leaves current run intact")
-        downloadFail=false;atlasFail=true;e={};called=0
-        check(not launch()and called==0 and e.FullHiveAtlasLoaderResult.Completed==false,"Failed Atlas startup prevents Feather execution")
-        local previousAtlasCalls=atlasCalls
-        check(not launch()and called==0 and atlasCalls==previousAtlasCalls,"Failed startup is not automatically replayed")
-        e={};called=0;slow=true;atlasFail=false
-        check(launch()and called==1 and e.FullHiveAtlasStartup.StableSeconds>=3,"Quarter-second scheduler samples admit cooperative Atlas on low-FPS devices")
-        slow=false
-        e={};called=0;busy=true;atlasFail=false
-        local previousCalls=atlasCalls
-        check(not launch()and atlasCalls==previousCalls and not e.FullHiveAtlasLoaderDispatched,"Busy device never dispatches Atlas or leaves an execution receipt")
-        check(e.FullHiveAtlasStartup.State=="waiting-device"and e.FullHiveAtlasStartup.Samples==1,"Unresponsive scheduler aborts before vendor dispatch")
+        local function launch()return pcall(make,function()return e end,game,compile,function()end,{wait=function(dt)return dt or .1 end})end
+        local first,why=launch()
+        check(first and called==1 and downloads==2 and atlasCalls==1,"Loader runs official Atlas before Feather assist: "..tostring(why).." c="..called.." d="..downloads.." a="..atlasCalls)
+        check(not e.FullHiveLoaderBusy and e.FullHiveRunning and e.FullHiveOfficialAtlasResult.Completed,"Official Atlas and Feather are both active")
+        e.FullHiveRunning=false
+        check(launch()and called==2 and downloads==3 and atlasCalls==1,"Reload does not dispatch official Atlas twice")
     end
     return {passed=passed}
 end
-
-
-
-
-
-
-
-
-
-

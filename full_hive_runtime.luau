@@ -3050,14 +3050,22 @@ local function runWithCharacterRecovery()
     end
 end
 local function makeUI()
-    local h=assert(env.FullHiveAtlasHeadless,"Headless Atlas must be loaded first")
-    assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
-    Report.Headless=true
+    local h=env.FullHiveAtlasHeadless
+    if h then
+        assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
+        Report.Headless=true
+    else
+        -- The official Atlas release owns its UI instead of publishing the
+        -- private headless registry. Feather can still attach to its native
+        -- controls through atlasWindow/atlasAccess.
+        assert(atlasWindow(uiParent()),"Official Atlas window is unavailable")
+        Report.Headless=false
+    end
     if not Config.DryRun then
         createQuietHUD({env=env,player=player,job=game.JobId,heartbeat=game:GetService("RunService").Heartbeat,
             format=loadModule(game.ReplicatedStorage.NumberCommas)})
     end
-    Report.AtlasBaseConfig=h.Native and h.Native.BaseConfig~=nil
+    Report.AtlasBaseConfig=h and h.Native and h.Native.BaseConfig~=nil or false
     env.FullHiveHeadlessControls={Owner=player.UserId,Job=game.JobId,
         Stop=function()env.FullHiveStop=true end,
         Pause=function(value)Report.PauseRequested=value==true;saveSettings()end}

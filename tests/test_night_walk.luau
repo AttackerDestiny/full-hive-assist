@@ -56,6 +56,27 @@ return function(pathFactory,walkFactory)
  deps.jump=function()jumped+=1 end;deps.wait=function()t+=.1 end
  local accepted,err=pcall(walkFactory(deps),goal,'Rejected native jump')
  check(not accepted and tostring(err):find('takeoff not observed',1,true)and jumped==1,'An unobserved jump fails once without repeated inputs')
+ pos=Vector3.zero;t=0;jumped=0;h.FloorMaterial='Ground';goal=Vector3.new(6,8,0);local airMoves=0
+ h.Move=function(_,direction)assert(h.FloorMaterial~=Enum.Material.Air or direction.Magnitude==0,'Air steering must retain MoveTo ownership')end
+ h.MoveTo=function(_,point)if h.FloorMaterial==Enum.Material.Air and point.X>goal.X then airMoves+=1 end end
+ deps.jump=function()jumped+=1;when=t;h.FloorMaterial=Enum.Material.Air end
+ deps.find=function()return{{Position=goal,Label='Jump1'}}end
+ deps.wait=function()
+  t+=.1
+  if jumped>0 and t-when>.4 and airMoves>0 then pos=goal;h.FloorMaterial='Ground'end
+ end
+ walkFactory(deps)(goal,'Nearby elevated landing')
+ check(airMoves>0 and jumped==1,'Nearby elevated jump maintains native MoveTo through its landing edge')
+ pos=Vector3.zero;t=0;h.FloorMaterial='Ground';local shortcutCalls=0;local nativeGlider=false
+ char.FindFirstChild=function(_,name)if name=='Glider'and nativeGlider then return{}end end
+ deps.handlers.NativeShortcut=function()shortcutCalls+=1;nativeGlider=true;h.FloorMaterial=Enum.Material.Air end
+ deps.find=function()return{{Position=goal,Label='NativeShortcut'}}end
+ deps.wait=function()t+=.1;if t>.4 then nativeGlider=false end;if t>.6 then pos=goal;h.FloorMaterial='Ground'end end
+ report={};walkFactory(deps)(goal,'Native shortcut landing')
+ check(t>.6 and shortcutCalls==1 and report.ShortcutLandingConfirmed,'Shortcut cannot hand off until native glider removal and actual landing')
+ pos=Vector3.zero;t=0;h.FloorMaterial='Ground';shortcutCalls=0;deps.wait=function()t+=.1 end
+ local closed,why=pcall(walkFactory(deps),goal,'Unclosed native shortcut')
+ check(not closed and tostring(why):find('shortcut close or landing',1,true)and shortcutCalls==1,'Failed native shortcut close never reactivates the shortcut')
  Enum.Material=oldMat
  return{passed=passed}
 end
