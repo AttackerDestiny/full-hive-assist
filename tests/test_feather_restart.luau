@@ -44,22 +44,18 @@ return function(R,loader)
         local game={JobId="job",IsLoaded=function()return true end,GetService=function()return {LocalPlayer={UserId=13}}end,HttpGet=function(_,url,bypass)
             check(bypass==true,"Loader uses the bypass request flag")
             downloads+=1
-            if url:find("atlasbss/releases/latest/download/script.lua",1,true)then return "official atlas mock ................................................................................................................"end
             check(url:find("core.luau?reload=",1,true)~=nil,"Feather bundle is fetched from the published source")
             return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
         end}
         local function compile(source)
-            if source:find("official atlas mock",1,true)then
-                return function()atlasCalls+=1;e.FullHiveOfficialAtlasResult={Completed=true}end
-            end
             return function()called+=1;e.FullHiveRunning=true end
         end
         local function launch()return pcall(make,function()return e end,game,compile,function()end,{wait=function(dt)return dt or .1 end})end
         local first,why=launch()
-        check(first and called==1 and downloads==2 and atlasCalls==1,"Loader runs official Atlas before Feather assist: "..tostring(why).." c="..called.." d="..downloads.." a="..atlasCalls)
-        check(not e.FullHiveLoaderBusy and e.FullHiveRunning and e.FullHiveOfficialAtlasResult.Completed,"Official Atlas and Feather are both active")
+        check(first and called==1 and downloads==1 and atlasCalls==0,"Loader runs only Feather assist: "..tostring(why).." c="..called.." d="..downloads.." a="..atlasCalls)
+        check(not e.FullHiveLoaderBusy and e.FullHiveRunning and e.FullHiveOfficialAtlasResult==nil,"Assist startup never dispatches or fabricates Atlas startup")
         e.FullHiveRunning=false
-        check(launch()and called==2 and downloads==3 and atlasCalls==1,"Reload does not dispatch official Atlas twice")
+        check(launch()and called==2 and downloads==2 and atlasCalls==0,"Reload only downloads the Feather bundle")
     end
     return {passed=passed}
 end
