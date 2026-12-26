@@ -6,4 +6,4 @@ Thirteen focused lifecycle checks cover repeated polling, intervening errors, ne
 
 The pending Clover route correction adds the actual upper ladder approach and requires full 3D arrival within two studs for stair waypoints. Live Yzzz Blue Flower to Clover walking test completed 24 waypoints with four native glider openings/closings and grounded, model-free arrival. The full destination audit remains incomplete; this is not an all-route success claim.
 
-Published-client verification is recorded after deployment. Natural boss/planter cycles are not inferred from the isolated logger checks.
+Published source 8992c4c, loader pin cb57b85. All 14 connected clients verified running 1.8.315 after clean maintenance: Yzzz450, QuackAltear1/5, QuackTest03 and QuackService1/2/3/4/5/6/7/08/9/11. Live Yzzz logger verification called the same work identity 200 times and counted exactly one entry. Natural boss/planter cycles are not inferred from the isolated logger checks.
