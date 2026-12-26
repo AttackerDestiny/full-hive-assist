@@ -90,6 +90,8 @@ try {
     $progressionSources="local createWalkCorridor=(function()`n$corridorSource`nend)()`n"+$progressionSources
     $glideSource=Get-Content -LiteralPath walk_glide.luau -Raw
     $progressionSources="local createWalkGlide=(function()`n$glideSource`nend)()`n"+$progressionSources
+    $followSource=Get-Content -LiteralPath artifacts/atlas_walk_follow.luau -Raw
+    $progressionSources="local createAtlasWalkFollow=(function()`n$followSource`nend)()`n"+$progressionSources
     $walkSource=Get-Content -LiteralPath feather_walk.luau -Raw
     $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw
     $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources

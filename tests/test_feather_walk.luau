@@ -6,6 +6,7 @@ return function(createWalk,Settings)
         local pos=Vector3.new(0,0,0);local target=Vector3.new(10,0,0)
         local cfg={vars={cannon=true},autofarm={}}
         local character={};local h={Health=100,WalkSpeed=20,FloorMaterial="ground"}
+        function h:Move()end
         function h:MoveTo(p)if kind~="stuck"then pos=p end end
         local function finder()if kind=="missing"then return nil end;return {{Position=target,Label=kind=="shortcut"and"Transport"or""}}end
         local function jump()end

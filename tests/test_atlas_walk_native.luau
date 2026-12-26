@@ -6,6 +6,7 @@ return function(create)
         local goal=Vector3.new(10,0,0);local character={};local report={}
         local h={Health=100,WalkSpeed=20,FloorMaterial="ground"}
         local moveAllowed=kind~="stuck"and kind~="replan"and kind~="jitter"
+        function h:Move()end
         function h:MoveTo(p)if moveAllowed then pos=p end end
         local walker=create({cfg={vars={cannon=true}},
             begin=function()end,report=function()return report end,
@@ -27,12 +28,12 @@ return function(create)
         return ok,why,report,searches,calls,t
     end
     local ok,_,r=trial("success");check(ok and r.State=="arrived","Native walker proves arrival")
-    local replanned,_,rr,count=trial("replan");check(replanned and count==2 and rr.RouteAttempt==2,"Blocked exact edge is excluded on bounded retry")
-    local stuck,_,_,attempts,time=trial("stuck");check(not stuck and attempts==3,"Three failed routes stop")
+    local replanned,_,rr,count=trial("replan");check(not replanned and count==1,"Original Atlas follower does not add alternate-route retries")
+    local stuck,_,_,attempts,time=trial("stuck");check(not stuck and attempts==1,"One blocked original route stops")
     check(not trial("missing"),"Missing graph route never reports arrival")
     check(not trial("locked"),"Access failure aborts before walking")
     check(not trial("cancel"),"Atlas stop aborts walking")
     local gummy,_,_,n,dispatches=trial("gummy");check(not gummy and n==1 and dispatches==1,"Gumdrop handler is never retried")
-    local jitter,_,_,tries,_,elapsed=trial("jitter");check(not jitter and tries==3 and elapsed<30,"Jitter cannot reset no-progress timer")
+    local jitter,_,_,tries,_,elapsed=trial("jitter");check(not jitter and tries==1 and elapsed<30,"Jitter cannot reset no-progress timer")
     return {passed=passed}
 end

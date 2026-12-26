@@ -14,12 +14,38 @@ $pathEnd=$source.IndexOf("`nlocal function walkTo(target, timeout, range)",$path
 if($pathStart-lt0-or$pathEnd-lt0){throw 'Native graph boundaries missing'}
 $source=$source.Substring(0,$pathStart)+"local createAtlasGraph=(function()`n$pathFactory`nend)()`nlocal atlasGraph`nlocal function findPath(...)`nif not atlasGraph then`nassert(type(pathNodes)==""table""and type(pathLinks)==""table"",""Native walking graph is not ready"")`natlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()`nlocal s=gameApi:Cache();local h=getHumanoid();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category=""Parachute"",Type=""Glider"",Amount=1},s)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,gravity=workspace.Gravity}`nend)`nend`nreturn atlasGraph(...)`nend`n"+$source.Substring($pathEnd)
 $source=$source.Replace("local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then", "local ok,why=pcall(nativeAtlasWalker,to,stepLabel)`n        if not ok then`n            if why==""Walk superseded""then error(""return"",0)end")
-$source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
+$source=$source.Replace('cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=', 'steer=function(f)return RunService.PreSimulation:Connect(f)end,glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=')
 # Night hops are handled by the normal walker, with real landing proof.
 $nightHandler='(?s)\thandlers\.Night = function\(waypoint\).*?\n\tend(?=\n\n\thandlers\.BluePortal)'
 if(([regex]::Matches($source,$nightHandler)).Count-ne1){throw 'Night jump handler boundary changed'}
 $source=[regex]::Replace($source,$nightHandler,'-- Night platform jumps use the verified walking controller.')
 $source=$source.Replace('if name == "Night Memory Match" or name == "Free Royal Jelly Dispenser" then',"if name == ""Night Memory Match"" then`n                        goTo(position2,name)`n                    elseif name == ""Free Royal Jelly Dispenser"" then")
+$source=[regex]::Replace($source,'(?s)for i = 1, 4 do\s*ok3 = ok3 or pcall\(handlers\["Glue Dispenser"\], position2\)\s*end','ok3=pcall(handlers["Glue Dispenser"],position2)')
+# Conversion must propagate failed travel instead of treating it as another conversion tick.
+$conversionFailure='if not ok2 and not (result == "return" or string.find(result, "invalid key to ''next''", 1, true)) then'
+if(-not $source.Contains($conversionFailure)){throw 'Conversion failure boundary changed'}
+$source=$source.Replace($conversionFailure,'if not ok2 then error(result,0)end'+"`n`t`t`t`t"+$conversionFailure)
+$source=$source.Replace('logger.warn("Failed to press convert button")','error("Hive conversion start not confirmed",0)')
+# Coconut combat uses one collection decision per frame and leaves on low health.
+$crabStart=$source.IndexOf('logger.log("Killing Coconut Crab")')
+$crabEnd=$source.IndexOf('if not (not combat.killcommando',$crabStart)
+if($crabStart-lt0-or$crabEnd-lt0){throw 'Coconut combat boundaries changed'}
+$crab=$source.Substring($crabStart,$crabEnd-$crabStart)
+$crab=$crab.Replace('local constraints = { nowait = true, avoid = v135, skipoverlap = true }','local constraints = { nowait = true, avoid = v135, skipoverlap = true }'+"`n"+'local collected=collectTarget(constraints)')
+$crab=$crab.Replace('not collectTarget(constraints)','not collected')
+$healthNeedle='local ok2, result = pcall(function()'
+$healthGuard=@'
+local health=getHumanoid()
+                            if health.Health>0 and health.Health<=health.MaxHealth*.4 then
+                                state.stopfasttween=nil
+                                goTo(workspace.FlowerZones["Pineapple Patch"].Position,"Leaving Coconut Crab at low health")
+                                toyUse.time.crab=os.clock();v127();return
+                            end
+                            local ok2, result = pcall(function()
+'@
+if(-not $crab.Contains($healthNeedle)){throw 'Coconut health guard boundary changed'}
+$crab=$crab.Replace($healthNeedle,$healthGuard.Trim())
+$source=$source.Substring(0,$crabStart)+$crab+$source.Substring($crabEnd)
 # One native availability gate for every toy, before travel and at activation.
 $toyFactory=[IO.File]::ReadAllText((Join-Path $project 'atlas_toy_admission.luau'))
 $toyCode=@'
@@ -115,7 +141,7 @@ do
 $replacement=$replacement.Replace('__FACTORY__',$factory).Replace('__DECL__',$decl)
 $source=$source.Substring(0,$start)+$replacement+$source.Substring($body)
 $needle='atlasStartupCheckpoint("ui-ready", true)'
-$export='headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.WalkBinding={cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;'+$needle
+$export='headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter,Toys=toyUse};headlessAtlas.WalkBinding={cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;'+$needle
 if(-not $source.Contains($needle)){throw 'Atlas ready boundary missing'}
 $source=$source.Replace($needle,$export)
 # Rendering remains a native engine setting; no overlay Frame is needed.

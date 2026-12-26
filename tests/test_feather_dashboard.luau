@@ -18,6 +18,17 @@ return function(D)
  check(body.honey_per_hour==nil and body.feather_status.hive.hive_power==nil,"unknown stats omitted")
  local json=D.encode(function(v)if type(v)=="string"then return string.format("%q",v)end return tostring(v)end,{features={},feather_status={inventory={},amulets={},hive={bees={}}}})
  check(json:find('"features":{}',1,true)and json:find('"inventory":{}',1,true)and json:find('"amulets":[]',1,true)and json:find('"bees":[]',1,true),"Empty native tables preserve JSON object/array contract")
+ local old={At=100,Level="log",Values={"old"}};local recent={At=100,Level="log",Values={"new"}};local log={old,recent}
+ report.ConsoleSession="new-run";report.StartedAt=100
+ local fresh=D.snapshot({stats=stats,report=report,name="Example",userId=123,console=log,consoleBoundary={Log=log,Entry=old}})
+ check(#fresh.feather_status.progress.console==1 and fresh.feather_status.progress.console[1].message=="new","Re-execution excludes the exact old log boundary even within the same second")
+ check(fresh.feather_status.progress.console_session=="new-run","Console has an explicit run identity")
+ fresh=D.snapshot({stats=stats,report=report,name="Example",userId=123,console={recent},consoleBoundary={Log=log,Entry=old}})
+ check(#fresh.feather_status.progress.console==1,"Fresh Atlas log after rejoin is a new console source")
+ fresh=D.snapshot({stats=stats,report=report,name="Example",userId=123,console={old},consoleBoundary={Log=log,Entry=old}})
+ check(#fresh.feather_status.progress.console==1,"Distinct newly created log tables are not mistaken for a reused old source")
+ fresh=D.snapshot({stats=stats,report=report,name="Example",userId=123,console=log,consoleBoundary={Log=log,Entry=recent}})
+ check(#fresh.feather_status.progress.console==0 and #log==2,"New run publishes an explicit empty console without deleting native logs")
  local now,queued,calls=0,{},0;local config=nil
  local p=D.publisher({now=function()return now end,wallTime=function()return 123 end,config=function()return config end,snapshot=function()return body end,encode=function()return "snapshot"end,spawn=function(fn)queued[#queued+1]=fn end,request=function(req)calls+=1;check(req.Method=="POST","POST only");return{StatusCode=200}end})
  check(not p.step()and p.State=="unconfigured","opt-in")

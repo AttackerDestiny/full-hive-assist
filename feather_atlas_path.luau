@@ -39,11 +39,12 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
-    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Terrain","Leaderboards"})do
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild"})do
         local object=workspace:FindFirstChild(name)
         if object then roots[#roots+1]=object end
     end
-	raycastParams.FilterDescendantsInstances = roots
+	for _,part in ipairs(type(workspace.GetChildren)=="function"and workspace:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
+    raycastParams.FilterDescendantsInstances = roots
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 	raycastParams.RespectCanCollide = true
     local gateParams=RaycastParams.new()
@@ -116,16 +117,33 @@ return function(from, to, useCannon, nodes, links, rejected)
                 end
             end
         end
+        if clear and not steps then
+            local low=workspace:Raycast(first+Vector3.new(0,.5,0),last-first,raycastParams)
+            if low and low.Normal and math.abs(low.Normal.Y)<.05 then clear=false;hit=low end
+        end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
+    local function standingNode(point)
+        local hit=workspace:Raycast(point+Vector3.new(0,4,0),Vector3.new(0,-12,0),raycastParams)
+        if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
+        return point+Vector3.new(0,.5,0)
+    end
     local function attachmentClear(first,last)
         local delta=last-first
         local flat=Vector3.new(delta.X,0,delta.Z)
+        if flat.Magnitude>45 then return false end
         local side=flat.Magnitude>.1 and Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)or Vector3.zero
         for _,offset in ipairs({Vector3.zero,side,side*-1})do
             if workspace:Raycast(first+offset,delta,raycastParams)then return false end
+        end
+        local samples=math.max(1,math.ceil(flat.Magnitude/5))
+        for i=0,samples do
+            local point=first+delta*(i/samples)
+            local floor=workspace:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-12,0),raycastParams)
+            if not floor or not floor.Position or not floor.Normal or floor.Normal.Y<.5
+                or math.abs(floor.Position.Y-(point.Y-3))>4 then return false end
         end
         return true
     end
@@ -136,14 +154,14 @@ return function(from, to, useCannon, nodes, links, rejected)
 		local magnitude2 = (destination - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
-            or not attachmentClear(from,nodePosition+Vector3.new(0,3,0))
-            or workspace:Raycast(from,nodePosition+Vector3.new(0,3,0)-from,gateParams)) then
+            or not attachmentClear(from,standingNode(nodePosition))
+            or workspace:Raycast(from,standingNode(nodePosition)-from,gateParams)) then
 			huge = magnitude
 			startNode = k
 		end
 
-		if math.abs(nodePosition.Y+3-destination.Y)<=6 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
-		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
+		if math.abs(nodePosition.Y+.5-destination.Y)<=6 and attachmentClear(standingNode(nodePosition),destination)
+		    and not workspace:Raycast(standingNode(nodePosition),destination-nodePosition,gateParams)then
 			goals[k]=magnitude2
             if magnitude2<huge2 then huge2=magnitude2;goalNode=k end
 		end
@@ -213,6 +231,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                             or (neighborPosition-currentPosition).Magnitude>18))))
                 and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams)
                 and (link.label~="Night"or nightEdge(currentPosition,neighborPosition))
+                and (not((link.label=="Jump"or link.label=="Jump1")and neighborPosition.Y-currentPosition.Y>5)or nightEdge(currentPosition,neighborPosition))
                 and groundEdge(currentNode,k,link.label) then
 				local baseCost = currentG
 				local newCost

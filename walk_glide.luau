@@ -3,9 +3,10 @@
 return function(H)
     local world=H.world
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Terrain','Leaderboards'})do
+    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Paths','Terrain','Leaderboards','Invisible Walls','Badge Guild'})do
         local root=world:FindFirstChild(name);if root then roots[#roots+1]=root end
     end
+    for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
     params.FilterDescendantsInstances=roots
     local boundScript,boundCharacter,input
     local function request(character)
@@ -42,7 +43,8 @@ return function(H)
         end
         local press=request(character);if not press then return nil end
         local started=H.clock();local lastInput=started;local freefallSince;local sent,closed,observed=false,false,false
-        local airborne=false;local finishing=false
+        local airborne=false;local finishing=false;local handedBack=false
+        local lastTick=H.clock();local lastDirection=flat
         local function owns()return H.character()==character and(not isCurrent or isCurrent())end
         local function gliding()return character:FindFirstChild('Glider')~=nil end
         local function active()return gliding()or H.root():FindFirstChild('SteeringVelocity')~=nil end
@@ -59,7 +61,7 @@ return function(H)
             if not accepted then report.GliderUnavailable=tostring(why);return false end
             h.Jump=true;report.InputMethod='Native jump controller'
             started=H.clock();lastInput=started;freefallSince=nil
-            sent,closed,observed,airborne=false,false,false,false
+            sent,closed,observed,airborne,handedBack=false,false,false,false,false
             report.GliderState='jumping';report.GlideJumps=(report.GlideJumps or 0)+1
             return true
         end
@@ -78,23 +80,31 @@ return function(H)
                 local deadline=H.clock()+5
                 while owns()and(active()or h.FloorMaterial==Enum.Material.Air)do
                     assert(H.clock()<deadline,'Native glider close or landing not confirmed')
+                    local d=target-H.root().Position;d=Vector3.new(d.X,0,d.Z)
+                    if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
                     if H.wait then H.wait()else task.wait()end
                 end
+                if not owns()then return end
+                h:MoveTo(target)
                 report.GliderState='closed';report.GlideLandingConfirmed=true
             end,
             tick=function()
                 if not owns()then return end
                 local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
+                local now=H.clock();local sample=math.clamp(now-lastTick,0,.5);lastTick=now
+                local crossed=(d.X*lastDirection.X+d.Z*lastDirection.Z)<=0;lastDirection=d
                 if sent and not closed and active()then
                     if not observed then observed=true;report.GlideOpenings=(report.GlideOpenings or 0)+1 end
                     report.Method='Walk + Glider';report.GliderState='gliding'
                     -- Native Glider speed is 70; close before a turn/interaction to avoid overshoot.
-                    if d.Magnitude<=8 then close()end
+                    if crossed or d.Magnitude<=math.max(8,70*(sample+.12))then close()end
                 end
                 if h.FloorMaterial==Enum.Material.Air then airborne=true end
-                if not finishing and airborne and h.FloorMaterial~=Enum.Material.Air and not active()and h.Jump~=true
-                    and d.Magnitude>=math.max(26,h.WalkSpeed*math.sqrt(2*height/world.Gravity)+12)then
-                    takeoff();return
+                if not finishing and airborne and h.FloorMaterial~=Enum.Material.Air and not active()and h.Jump~=true and not handedBack then
+                    handedBack=true
+                    if d.Magnitude>=math.max(26,h.WalkSpeed*math.sqrt(2*height/world.Gravity)+12)then takeoff()
+                    else report.GliderState='walking';h:MoveTo(target);report.GlideWalkHandoffs=(report.GlideWalkHandoffs or 0)+1 end
+                    return true
                 end
                 if h:GetState()==Enum.HumanoidStateType.Freefall then freefallSince=freefallSince or H.clock()else freefallSince=nil end
                 if not sent and freefallSince and H.clock()-freefallSince>=.22 and H.clock()-started<2
@@ -106,3 +116,4 @@ return function(H)
         }
     end
 end
+

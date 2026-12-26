@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.312"
+local SCRIPT_VERSION = "1.8.313"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -244,6 +244,9 @@ FeatherRestart.finish(env,restartToken)
 env.FullHiveVersion = SCRIPT_VERSION
 env.FullHivePreviousReport = env.FullHiveReport
 local Report = {Version=SCRIPT_VERSION, Phase="starting", Actions=0, RoyalJellyUsed=0, DryRun=Config.DryRun,StartedAt=os.time()}
+Report.ConsoleSession=game.JobId..":"..game:GetService("HttpService"):GenerateGUID(false)
+local consoleAtStart=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log
+local dashboardConsoleBoundary={Log=consoleAtStart,Entry=consoleAtStart and consoleAtStart[#consoleAtStart]}
 Report.MovementMode=Config.MovementMode
 Report.PauseRequested=savedPreferences.AssistEnabled==false
 if env.FullHiveStartPaused~=nil then Report.PauseRequested=env.FullHiveStartPaused==true end
@@ -869,7 +872,7 @@ local function move(part,pickup)
         Distance=(target-r.Position).Magnitude,Arrived=false}
     do
         if not featherWalk then
-            featherWalk=createFeatherWalk({clear=createWalkCorridor(workspace),
+            featherWalk=createFeatherWalk({steer=function(f)return game:GetService("RunService").PreSimulation:Connect(f)end,clear=createWalkCorridor(workspace),
                 glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
@@ -908,7 +911,7 @@ local function move(part,pickup)
                         end
                     end
                     return blocked
-                end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath)
+                end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow)
         end
         local ok,why=pcall(featherWalk,target,Report.Movement)
         local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -3118,13 +3121,14 @@ local function startDashboardPublisher()
             local elapsed=state and type(state.start)=="number"and os.clock()-state.start
             local rate=elapsed and elapsed>0 and type(state.honeyatstart)=="number"and (Cache:Get().Honey-state.honeyatstart)*3600/elapsed or nil
             return FeatherDashboard.snapshot({stats=Cache:Get(),types=Types,report=Report,name=player.Name,userId=player.UserId,
-                console=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log,paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
+                console=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log,consoleBoundary=dashboardConsoleBoundary,paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
                 features={assist=Config.AssistEnabled~=false,material_farm=Config.SuperMaterialFarm,planters=Config.AutoPlanters,hide_tokens=Config.HideTokens,movement="Walk"}})
         end})
     Report.Dashboard=dashboardPublisher
     env.FullHiveDashboardExport=function()
         local s=Cache:Get()
-        return FeatherDashboard.snapshot({stats=s,types=Types,report=Report,name=player.Name,userId=player.UserId})
+        return FeatherDashboard.snapshot({stats=s,types=Types,report=Report,name=player.Name,userId=player.UserId,
+            console=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log,consoleBoundary=dashboardConsoleBoundary})
     end
     dashboardThread=task.spawn(function()
         while env.FullHiveRunning and not env.FullHiveStop do dashboardPublisher.step();task.wait(5)end

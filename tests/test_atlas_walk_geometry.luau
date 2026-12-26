@@ -4,6 +4,7 @@ return function(factory)
     env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function(_,name)if name=="Toys"then return toys end end,
         Raycast=function(_,p,d,params)
             if params.FilterDescendantsInstances[1]~=map then return end
+            if d.Y==-12 and d.X==0 and d.Z==0 then return{Position=p+Vector3.new(0,-4,0),Normal={Y=1}}end
             if toyWall and table.find(params.FilterDescendantsInstances,toys)and p.X==0 and d.X==0 and d.Z>0 then
                 return {Normal={Y=0},Instance={Parent=true,CanCollide=true}}
             end
@@ -43,7 +44,13 @@ return function(factory)
         n={Vector3.new(0,54,0),Vector3.new(10,54,0),Vector3.new(11,54,0)}
         p=assert(factory(n,{{[2]={label=""}},{[3]={label=""}},{}},cfg)(Vector3.new(0,57,0),n[3],false))
         assert(p.Destination.Y==58,"A shop interaction volume projects to the interior floor, never the roof above it")
-        return {passed=6}
+                local oldCast=env.workspace.Raycast
+        env.workspace.Raycast=function(_,origin,direction,params)
+            if direction.Y==-12 then return nil end
+            return oldCast(env.workspace,origin,direction,params)
+        end
+        assert(not factory(n,{{[2]={label=""}},{[3]={label=""}},{}},cfg)(Vector3.new(0,57,0),n[3],false),"A visible attachment cannot walk across unsupported air")
+        return {passed=7}
     end)
     env.workspace=old;assert(ok,result);return result
 end

@@ -3,6 +3,7 @@ return function(factory)
     local gates={};local blocked=false
     env.workspace={Map={},Decorations={},Gates=gates,FindFirstChild=function()end,
         Raycast=function(_,from,delta,params)
+            if delta.Y==-12 and delta.X==0 and delta.Z==0 then return{Position=from+Vector3.new(0,-4,0),Normal={Y=1}}end
             if blocked and params.FilterDescendantsInstances[1]==gates then return {}end
         end}
     local ok,result=pcall(function()

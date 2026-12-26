@@ -49,12 +49,20 @@ function D.snapshot(H)
  if finite(H.pollenCapacity)then progress.pollen_capacity=math.floor(H.pollenCapacity)end
  if finite(s.PlaytimeAtLoad)then progress.playtime_seconds=math.floor(s.PlaytimeAtLoad)end
  local console={}
- for _,entry in ipairs(H.console or{})do
+ local first=1
+ local boundary=H.consoleBoundary
+ if type(boundary)=="table"and boundary.Log==H.console and boundary.Entry then
+  for i,entry in ipairs(H.console or{})do if entry==boundary.Entry then first=i+1;break end end
+ end
+ for i=first,#(H.console or{})do
+  local entry=H.console[i]
   local values={};for i,v in ipairs(entry.Values or{})do if i>8 then break end;if type(v)=="string"or type(v)=="number"or type(v)=="boolean"then values[#values+1]=tostring(v)end end
   console[#console+1]={at=entry.At,level=tostring(entry.Level or"log"),message=table.concat(values," "):sub(1,500)}
   if #console>=50 then break end
  end
  progress.console=console
+ progress.console_session=text(r.ConsoleSession)
+ progress.console_started_at=finite(r.StartedAt)and r.StartedAt or nil
  local features={};for key,v in pairs(H.features or{})do if type(v)=="boolean"or type(v)=="string"or finite(v)then features[key]=v end end
  local pg=r.Progression or{};local status=pg.Status or{}
  local materials={};for _,v in ipairs(status.materials or{})do

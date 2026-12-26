@@ -4106,11 +4106,12 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
     -- Dispensers, shops and hive frames are collidable route geometry too.
-    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Terrain","Leaderboards"})do
+    for _,name in ipairs({"Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild"})do
         local object=workspace:FindFirstChild(name)
         if object then roots[#roots+1]=object end
     end
-	raycastParams.FilterDescendantsInstances = roots
+	for _,part in ipairs(type(workspace.GetChildren)=="function"and workspace:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
+    raycastParams.FilterDescendantsInstances = roots
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 	raycastParams.RespectCanCollide = true
     local gateParams=RaycastParams.new()
@@ -4183,16 +4184,33 @@ return function(from, to, useCannon, nodes, links, rejected)
                 end
             end
         end
+        if clear and not steps then
+            local low=workspace:Raycast(first+Vector3.new(0,.5,0),last-first,raycastParams)
+            if low and low.Normal and math.abs(low.Normal.Y)<.05 then clear=false;hit=low end
+        end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
     end
 
+    local function standingNode(point)
+        local hit=workspace:Raycast(point+Vector3.new(0,4,0),Vector3.new(0,-12,0),raycastParams)
+        if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
+        return point+Vector3.new(0,.5,0)
+    end
     local function attachmentClear(first,last)
         local delta=last-first
         local flat=Vector3.new(delta.X,0,delta.Z)
+        if flat.Magnitude>45 then return false end
         local side=flat.Magnitude>.1 and Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)or Vector3.zero
         for _,offset in ipairs({Vector3.zero,side,side*-1})do
             if workspace:Raycast(first+offset,delta,raycastParams)then return false end
+        end
+        local samples=math.max(1,math.ceil(flat.Magnitude/5))
+        for i=0,samples do
+            local point=first+delta*(i/samples)
+            local floor=workspace:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-12,0),raycastParams)
+            if not floor or not floor.Position or not floor.Normal or floor.Normal.Y<.5
+                or math.abs(floor.Position.Y-(point.Y-3))>4 then return false end
         end
         return true
     end
@@ -4203,14 +4221,14 @@ return function(from, to, useCannon, nodes, links, rejected)
 		local magnitude2 = (destination - nodePosition).Magnitude
 
 		if not (rejected and rejected.Starts[k]) and not (not (magnitude < huge) or not (magnitude < 100)
-            or not attachmentClear(from,nodePosition+Vector3.new(0,3,0))
-            or workspace:Raycast(from,nodePosition+Vector3.new(0,3,0)-from,gateParams)) then
+            or not attachmentClear(from,standingNode(nodePosition))
+            or workspace:Raycast(from,standingNode(nodePosition)-from,gateParams)) then
 			huge = magnitude
 			startNode = k
 		end
 
-		if math.abs(nodePosition.Y+3-destination.Y)<=6 and attachmentClear(nodePosition+Vector3.new(0,3,0),destination)
-		    and not workspace:Raycast(nodePosition+Vector3.new(0,3,0),destination-nodePosition,gateParams)then
+		if math.abs(nodePosition.Y+.5-destination.Y)<=6 and attachmentClear(standingNode(nodePosition),destination)
+		    and not workspace:Raycast(standingNode(nodePosition),destination-nodePosition,gateParams)then
 			goals[k]=magnitude2
             if magnitude2<huge2 then huge2=magnitude2;goalNode=k end
 		end
@@ -4280,6 +4298,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                             or (neighborPosition-currentPosition).Magnitude>18))))
                 and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams)
                 and (link.label~="Night"or nightEdge(currentPosition,neighborPosition))
+                and (not((link.label=="Jump"or link.label=="Jump1")and neighborPosition.Y-currentPosition.Y>5)or nightEdge(currentPosition,neighborPosition))
                 and groundEdge(currentNode,k,link.label) then
 				local baseCost = currentG
 				local newCost
@@ -4478,10 +4497,11 @@ return function(world,closed)
   local delta=to-from;local flat=Vector3.new(delta.X,0,delta.Z)
   if flat.Magnitude<.1 or flat.Magnitude>90 then return false end
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Platforms","Terrain","Leaderboards"})do
+  local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild"})do
    local object=world:FindFirstChild(name);if object then roots[#roots+1]=object end
   end
-  params.FilterDescendantsInstances=roots
+  for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
+    params.FilterDescendantsInstances=roots
   local side=Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)
   for _,offset in ipairs({Vector3.zero,side,side*-1})do
    if world:Raycast(from+offset,to-from,params)then return false end
@@ -4511,9 +4531,10 @@ end)()
 return function(H)
     local world=H.world
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.RespectCanCollide=true
-    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Terrain','Leaderboards'})do
+    local roots={};for _,name in ipairs({'Map','Decorations','Gates','Toys','Shops','HivePlatforms','Platforms','Paths','Terrain','Leaderboards','Invisible Walls','Badge Guild'})do
         local root=world:FindFirstChild(name);if root then roots[#roots+1]=root end
     end
+    for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
     params.FilterDescendantsInstances=roots
     local boundScript,boundCharacter,input
     local function request(character)
@@ -4550,7 +4571,8 @@ return function(H)
         end
         local press=request(character);if not press then return nil end
         local started=H.clock();local lastInput=started;local freefallSince;local sent,closed,observed=false,false,false
-        local airborne=false;local finishing=false
+        local airborne=false;local finishing=false;local handedBack=false
+        local lastTick=H.clock();local lastDirection=flat
         local function owns()return H.character()==character and(not isCurrent or isCurrent())end
         local function gliding()return character:FindFirstChild('Glider')~=nil end
         local function active()return gliding()or H.root():FindFirstChild('SteeringVelocity')~=nil end
@@ -4567,7 +4589,7 @@ return function(H)
             if not accepted then report.GliderUnavailable=tostring(why);return false end
             h.Jump=true;report.InputMethod='Native jump controller'
             started=H.clock();lastInput=started;freefallSince=nil
-            sent,closed,observed,airborne=false,false,false,false
+            sent,closed,observed,airborne,handedBack=false,false,false,false,false
             report.GliderState='jumping';report.GlideJumps=(report.GlideJumps or 0)+1
             return true
         end
@@ -4586,23 +4608,31 @@ return function(H)
                 local deadline=H.clock()+5
                 while owns()and(active()or h.FloorMaterial==Enum.Material.Air)do
                     assert(H.clock()<deadline,'Native glider close or landing not confirmed')
+                    local d=target-H.root().Position;d=Vector3.new(d.X,0,d.Z)
+                    if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
                     if H.wait then H.wait()else task.wait()end
                 end
+                if not owns()then return end
+                h:MoveTo(target)
                 report.GliderState='closed';report.GlideLandingConfirmed=true
             end,
             tick=function()
                 if not owns()then return end
                 local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
+                local now=H.clock();local sample=math.clamp(now-lastTick,0,.5);lastTick=now
+                local crossed=(d.X*lastDirection.X+d.Z*lastDirection.Z)<=0;lastDirection=d
                 if sent and not closed and active()then
                     if not observed then observed=true;report.GlideOpenings=(report.GlideOpenings or 0)+1 end
                     report.Method='Walk + Glider';report.GliderState='gliding'
                     -- Native Glider speed is 70; close before a turn/interaction to avoid overshoot.
-                    if d.Magnitude<=8 then close()end
+                    if crossed or d.Magnitude<=math.max(8,70*(sample+.12))then close()end
                 end
                 if h.FloorMaterial==Enum.Material.Air then airborne=true end
-                if not finishing and airborne and h.FloorMaterial~=Enum.Material.Air and not active()and h.Jump~=true
-                    and d.Magnitude>=math.max(26,h.WalkSpeed*math.sqrt(2*height/world.Gravity)+12)then
-                    takeoff();return
+                if not finishing and airborne and h.FloorMaterial~=Enum.Material.Air and not active()and h.Jump~=true and not handedBack then
+                    handedBack=true
+                    if d.Magnitude>=math.max(26,h.WalkSpeed*math.sqrt(2*height/world.Gravity)+12)then takeoff()
+                    else report.GliderState='walking';h:MoveTo(target);report.GlideWalkHandoffs=(report.GlideWalkHandoffs or 0)+1 end
+                    return true
                 end
                 if h:GetState()==Enum.HumanoidStateType.Freefall then freefallSince=freefallSince or H.clock()else freefallSince=nil end
                 if not sent and freefallSince and H.clock()-freefallSince>=.22 and H.clock()-started<2
@@ -4615,162 +4645,106 @@ return function(H)
     end
 end
 
+
 end)()
     local nativeWalkGlide=createWalkGlide({world=workspace,player=localPlayer,character=function()return localPlayer.Character end,root=getRootPart,humanoid=getHumanoid,clock=os.clock,clear=nativeClearCorridor,canGlide=function()return gameApi:Cache().EquippedParachute=="Glider"end})
     local createNativeAtlasWalker=(function()
--- Native Atlas transport. Does not acquire Feather leases or dispatch item/shop actions.
+-- Atlas's original waypoint-following flow, with native glide input and arrival proof.
+-- No alternate-route retry loop or character reset on a missing route.
 return function(H)
-    local generation=0
-    return function(target,label)
-        generation+=1;local owner=generation
-        local function check()assert(owner==generation,"Walk superseded");H.check()end
-        H.begin()
-        local report=H.report(target,label)
-        local routeStarted=H.clock()
-        local b={find=H.find,cfg=H.cfg,handlers=H.handlers,jump=H.jump}
-        local rejected={Edges={},Starts={}};local current;local glide
-        local function follow()
-        local path=b.find(H.root().Position,target,b.cfg.vars.cannon==true,nil,nil,rejected)
-        if (type(path)~="table"or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
-        assert(type(path)=="table"and #path>0,"No accessible Atlas walking route")
-        -- Validate the complete route before moving, then each segment again.
-        local from=H.root().Position
-        for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
-        report.State="walking";report.Method=path.Navmesh and "Walk navigation"or"Walk";report.Waypoints=#path
-        local character=H.character();local started=routeStarted
-        local function flatDistance(p)
-            local r=H.root().Position
-            return (Vector3.new(p.X,r.Y,p.Z)-r).Magnitude
-        end
-        local skipUntil=0
-        for index,w in ipairs(path)do
-            if index<skipUntil then continue end
-            if H.clear and(w.Label==nil or w.Label=="")and not w.Steps then
-                local far=index
-                for n=index+1,math.min(#path,index+10)do
-                    local candidate=path[n]
-                    if candidate.Steps or(candidate.Label~=nil and candidate.Label~="")then break end
-                    if math.abs(candidate.Position.Y-w.Position.Y)>2 then break end
-                    if H.clear(H.root().Position,candidate.Position+Vector3.new(0,3,0))then far=n end
-                end
-                if far>index then report.Smoothed=(report.Smoothed or 0)+far-index;skipUntil=far+1;w=path[far]end
-            end
-            current=w
-            check();assert(H.character()==character,"Character changed during walking")
-            assert(H.clock()-started<180,"Walking route timed out")
-            H.gate(H.root().Position,w.Position,w.Label)
-            report.Waypoint=index;report.Shortcut=w.Label;report.WaypointTarget=tostring(w.Position)
-            local label=w.Label or ""
-            if label~=""and label~="Jump"and label~="Jump1"and label~="Night"then
-                -- Keep native Gummy entry single-dispatch; never retry its item handler.
-                assert(type(b.handlers[label])=="function","Atlas shortcut handler unavailable: "..label)
-                if label=="Glue Dispenser"then
-                    H.call(b.handlers[label],w.Position)
-                    continue
-                else
-                    local ok,why=pcall(H.call,b.handlers[label],w.Position)
-                    if not ok then
-                        check()
-                        assert(H.character()==character and H.humanoid().Health>0,"Character changed during walking")
-                        if why=="return"then error("Walking waypoint blocked: "..label,0)end
-                        error(why,0)
-                    end
-                    -- Native handlers complete their own landing/approach sequence.
-                    continue
-                end
-            end
-            local h=H.humanoid();local begin=H.clock();local last=H.root().Position;local progress=begin
-            local best=(H.root().Position-w.Position).Magnitude
-            local limit=math.min(45,8+(last-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
-            if label=="Jump"or label=="Jump1"or label=="Night"then
-                local landed=H.clock()
-                while H.clock()-landed<4 do
-                    check()
-                    local state=h:GetState()
-                    if not h.Jump and state~=Enum.HumanoidStateType.Freefall
-                        and state~=Enum.HumanoidStateType.Landed and not character:FindFirstChild("Glider")then break end
-                    H.wait()
-                end
-                if flatDistance(w.Position)>4 or math.abs(H.root().Position.Y-w.Position.Y)>2 then
-                    -- Commit the forward destination before takeoff; never jump toward the previous waypoint.
-                    local delta=w.Position-H.root().Position
-                    local forward=Vector3.new(delta.X,0,delta.Z)
-                    if forward.Magnitude>.1 then h:Move(forward*(1/forward.Magnitude),false)end
-                    h:MoveTo(w.Position)
-                    -- Let physics consume the new direction before requesting takeoff.
-                    H.wait()
-                    H.check()
-                    assert(H.character()==character and h.Health>0,"Character changed before jumping")
-                    h:MoveTo(w.Position)
-                    b.jump()
-                end
-                begin=H.clock();progress=begin
-            end
-            local commanded=H.clock()
-            local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
-            h:MoveTo(w.Position)
-            if H.glide and label=="" and not w.Steps then glide=H.glide(w.Position,report,function()return owner==generation end)end
-            local sampled=H.root().Position
-            local function reached()
-                local now=H.root().Position
-                local radius=w.Steps and 2 or 4
-                if label=="Night"then
-                    return flatDistance(w.Position)<=2.5 and math.abs(now.Y-w.Position.Y)<=3
-                        and h.FloorMaterial~=Enum.Material.Air
-                end
-                if flatDistance(w.Position)<=radius and math.abs(now.Y-w.Position.Y)<=6 then return true end
-                -- At low FPS, test the actual travelled segment, not just its final sample.
-                -- Stairs and labelled jumps still require the exact ordinary arrival check.
-                local travel=now-sampled
-                local length2=travel.X*travel.X+travel.Z*travel.Z
-                local crossed=false
-                if label==""and not w.Steps and length2>0 and math.abs(now.Y-sampled.Y)<=3 then
-                    local offset=w.Position-sampled
-                    local alpha=math.clamp((offset.X*travel.X+offset.Z*travel.Z)/length2,0,1)
-                    local closest=sampled+travel*alpha
-                    local dx,dz=closest.X-w.Position.X,closest.Z-w.Position.Z
-                    crossed=dx*dx+dz*dz<=radius*radius and math.abs(closest.Y-w.Position.Y)<=6
-                end
-                sampled=now
-                return crossed
-            end
-            while not reached() do
-                check();assert(H.character()==character and h.Health>0,"Character changed during walking")
-                assert(H.clock()-begin<limit and H.clock()-started<180,"Walking waypoint timed out")
-                local now=H.root().Position
-                local remaining=(now-w.Position).Magnitude
-                if remaining<best-0.25 then best=remaining;progress=H.clock()end
-                assert(H.clock()-progress<stallLimit,"Walking waypoint blocked")
-                H.wait()
-                check()
-                if glide then glide.tick()end
-                if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
-            end
-            if glide then local finishingGlide=glide;glide=nil;finishingGlide.finish()end
-        end
-        local arrival=path.Destination or target
-        assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
-        end
-        for attempt=1,3 do
-            report.RouteAttempt=attempt
-            local ok,why=pcall(follow)
-            if glide then if owner==generation then glide.finish()end;glide=nil end
-            if ok then report.Arrived=true;report.State="arrived";return end
-            local blocked=tostring(why):find("Walking waypoint blocked",1,true)
-                or tostring(why):find("Walking waypoint timed out",1,true)
-            if not blocked or attempt==3 or not current then report.State="blocked";report.Failure=tostring(why);error(why,0)end
-            if current.FromId and current.ToId then
-                rejected.Edges[current.FromId]=rejected.Edges[current.FromId]or{}
-                rejected.Edges[current.FromId][current.ToId]=true
-            elseif current.StartId then rejected.Starts[current.StartId]=true
-            elseif current.NavmeshId then error(why,0)
-            else error(why,0)end
-            report.BlockedSegments=report.BlockedSegments or{}
-            report.BlockedSegments[#report.BlockedSegments+1]={FromId=current.FromId,ToId=current.ToId,StartId=current.StartId,
-                Target=tostring(current.Position),Position=tostring(H.root().Position),Reason=tostring(why)}
-            report.ReplannedAfter=tostring(why)
-        end
+ local generation=0
+ return function(target,label)
+  generation+=1;local owner=generation;local glide;local desired;local steering
+  local function check()assert(owner==generation,'Walk superseded');H.check()end
+  H.begin();local report=H.report(target,label);local started=H.clock()
+  if H.steer then steering=H.steer(function()
+   if owner~=generation or not desired or not glide or report.GliderState=="walking"or report.GliderState=="closed"then return end
+   report.SteeringFrames=(report.SteeringFrames or 0)+1
+   local d=desired-H.root().Position;d=Vector3.new(d.X,0,d.Z)
+   if d.Magnitude>.1 then H.humanoid():Move(d*(1/d.Magnitude),false)end
+  end)end
+  local function run()
+   local path=H.find(H.root().Position,target,H.cfg.vars.cannon==true)
+   if(type(path)~='table'or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
+   assert(type(path)=='table'and #path>0,'No accessible Atlas walking route')
+   local from=H.root().Position
+   for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
+   report.Method='Walk';report.State='walking';report.Waypoints=#path;report.RouteAttempt=1;report.Follower='Atlas original'
+   local character=H.character();local skip=0
+   local function flat(p)local r=H.root().Position;return(Vector3.new(p.X,r.Y,p.Z)-r).Magnitude end
+   local function finishGlide()if glide then local g=glide;glide=nil;g.finish()end end
+   for i,w in ipairs(path)do
+    if i<skip then continue end
+    check();assert(H.character()==character,'Character changed during walking');assert(H.clock()-started<180,'Walking route timed out')
+    local kind=w.Label or''
+    if kind==''and not w.Steps and H.glide and H.clear then
+     -- Glide only through a straight, clear run of the original route's waypoints.
+     local far=i;local origin=H.root().Position;local direction=w.Position-origin;direction=Vector3.new(direction.X,0,direction.Z)
+     for n=i+1,math.min(#path,i+10)do
+      local v=path[n];if v.Steps or(v.Label~=nil and v.Label~='')or math.abs(v.Position.Y-w.Position.Y)>2 then break end
+      local d=v.Position-origin;d=Vector3.new(d.X,0,d.Z)
+      if direction.Magnitude>4 and d.Magnitude>0 and direction:Dot(d)/(direction.Magnitude*d.Magnitude)<.98 then break end
+      if H.clear(origin,v.Position+Vector3.new(0,3,0))then far=n end
+     end
+     local v=path[far];glide=H.glide(v.Position,report,function()return owner==generation end)
+     if glide then report.GlideWaypoints=(report.GlideWaypoints or 0)+far-i;skip=far+1;w=v end
     end
+    kind=w.Label or'';H.gate(H.root().Position,w.Position,kind)
+    report.Waypoint=i;report.Shortcut=kind;report.WaypointTarget=tostring(w.Position)
+    if kind~=''and kind~='Jump'and kind~='Jump1'and kind~='Night'then
+     finishGlide();desired=nil;H.humanoid():Move(Vector3.zero,false);assert(type(H.handlers[kind])=='function','Atlas shortcut handler unavailable: '..kind)
+     H.call(H.handlers[kind],w.Position);check()
+     continue
+    end
+    local h=H.humanoid();local begin=H.clock();local limit=math.min(45,8+(H.root().Position-w.Position).Magnitude/math.max(h.WalkSpeed,1)*2)
+    if kind=='Jump'or kind=='Jump1'or kind=='Night'then
+     local untilTime=H.clock()+4
+     while h.FloorMaterial==Enum.Material.Air do check();assert(H.clock()<untilTime,'Jump landing not confirmed');H.wait()end
+     if flat(w.Position)>4 or H.root().Position.Y<w.Position.Y-2 then
+      local d=w.Position-H.root().Position;d=Vector3.new(d.X,0,d.Z)
+      if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
+      h:MoveTo(w.Position);H.wait();check();H.jump()
+     end
+    end
+    h:MoveTo(w.Position);desired=w.Position
+    local previous=H.root().Position;local stuck=0;local stationarySamples=0;local last=H.clock();local commanded=last
+    local function arrived()
+     if kind=='Night'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
+     if w.Steps then return (H.root().Position-w.Position).Magnitude<=4 end
+     return flat(w.Position)<=4
+    end
+    while not arrived()do
+     local direction=w.Position-H.root().Position;direction=Vector3.new(direction.X,0,direction.Z)
+     if glide and report.GliderState~="walking"and report.GliderState~="closed"and not H.steer and direction.Magnitude>.1 then h:Move(direction*(1/direction.Magnitude),false)end
+     H.wait();check();assert(H.character()==character and h.Health>0,'Character changed during walking')
+     local now=H.clock();assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
+     if glide and glide.tick()then stuck=0;stationarySamples=0;previous=H.root().Position;last=now;commanded=now end
+     local position=H.root().Position
+     if(position-previous).Magnitude<.1 and h.FloorMaterial~=Enum.Material.Air and not h.Jump then stuck+=now-last;stationarySamples+=1 else stuck=0;stationarySamples=0 end
+     if stuck>math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5) and stationarySamples>=3 then
+      report.BlockedPhysics={MoveDirection=tostring(h.MoveDirection),Speed=h.WalkSpeed,Anchored=H.root().Anchored,Velocity=tostring(H.root().AssemblyLinearVelocity),PlatformStand=h.PlatformStand,
+       State=type(h.GetState)=='function'and tostring(h:GetState())or nil,Desired=tostring(desired),Frames=report.SteeringFrames}
+      error('Native Atlas walking blocked')
+     end
+     previous=position;last=now
+     if now-commanded>=2 then h:MoveTo(w.Position);commanded=now end
+    end
+    finishGlide();desired=nil
+   end
+   H.humanoid():Move(Vector3.zero,false)
+   local landingUntil=H.clock()+5
+   while H.humanoid().FloorMaterial==Enum.Material.Air do
+    check();assert(H.clock()<landingUntil,'Final native landing not confirmed');H.wait()
+   end
+   assert((H.root().Position-(path.Destination or target)).Magnitude<=7,'Walking destination not reached')
+  end
+  local ok,why=pcall(run)
+  desired=nil;if steering then steering:Disconnect();steering=nil end
+  if glide and owner==generation then local g=glide;glide=nil;local closed,err=pcall(g.finish);if not closed then report.CleanupError=tostring(err);if ok then ok=false;why=err end end end
+  if owner==generation then H.humanoid():Move(Vector3.zero,false)end
+  if not ok then report.State='blocked';report.Failure=tostring(why);error(why,0)end
+  report.State='arrived';report.Arrived=true
+ end
 end
 
 end)()
@@ -4830,7 +4804,7 @@ end
         end
         if not nativeAtlasWalker then
             nativeAtlasWalker=createNativeAtlasWalker({
-                glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
+                steer=function(f)return RunService.PreSimulation:Connect(f)end,glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
                 begin=function()
                     if getHumanoid().Health<=0 then error("return",0)end
                     waitForLanding();state.break1=nil
@@ -5274,20 +5248,30 @@ end)()
             waitForLanding()
             getHumanoid():MoveTo(getRootPart().Position)
             disableJumpRequests() -- One jump to expose the native portal prompt.
-            local translated=require(ReplicatedStorage.Translate)("The Gummy Bee wants Gumdrops")
-            local ready=false;local now=os.clock()
+            local ready=false;local now=os.clock();local contactSince
+            local contactParams=OverlapParams.new()
+            contactParams.FilterType=Enum.RaycastFilterType.Include
+            contactParams.FilterDescendantsInstances={localPlayer.Character}
             while os.clock()-now<10 do
-                local root=getRootPart();local h=getHumanoid()
-                local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
-                if h.Health>0 and (root.Position-model.Position).Magnitude<model.Size.Magnitude/2+8 then
-                    local alerts=gameGui:FindFirstChild("Alerts")
-                    for _,v in ipairs(alerts and alerts:GetChildren()or{})do
-                        if v:IsA("TextLabel")and v.Visible and v.Text==translated and v.TextTransparency<1 then ready=true end
+                local root=getRootPart();local h=getHumanoid();local contact=false
+                if h.Health>0 and model.CanTouch then
+                    for _,part in ipairs(workspace:GetPartsInPart(model,contactParams))do
+                        if part.Parent==localPlayer.Character then contact=true;break end
+                    end
+                    if not contact then
+                        local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
+                        local hit=workspace:Raycast(root.Position,Vector3.new(0,-(h.HipHeight+root.Size.Y/2+.6),0),params)
+                        contact=hit~=nil and h.FloorMaterial~=Enum.Material.Air
                     end
                 end
-                if ready then break end;RunService.Heartbeat:Wait()
+                if contact then
+                    contactSince=contactSince or os.clock()
+                    if os.clock()-contactSince>=.1 then ready=true;break end
+                else contactSince=nil end
+                h:MoveTo(model.Position)
+                RunService.Heartbeat:Wait()
             end
-            if not ready then logger.warn("Gummy portal prompt not ready; no Gumdrop used");error("return",0)end
+            if not ready then logger.warn("Gummy statue contact not confirmed; no Gumdrop used");error("return",0)end
             local before=gameApi:Cache({"Eggs","Gumdrops"})
             if type(before)~="number"or before<1 then error("return",0)end
             local receipt={Owner=localPlayer.UserId,Job=game.JobId,Before=before,State="sent",At=os.time()}
@@ -51985,9 +51969,7 @@ end)()
 				if name == "Glue Dispenser" then
 					ok3 = nil
 
-					for i = 1, 4 do
-						ok3 = ok3 or pcall(handlers["Glue Dispenser"], position2)
-					end
+					ok3=pcall(handlers["Glue Dispenser"],position2)
 
 					if not ok3 then
 						toySelf.time[name] = os.clock()
@@ -52425,9 +52407,7 @@ end)()
 					if name == "Glue Dispenser" then
 						ok3 = nil
 
-						for i = 1, 4 do
-							ok3 = ok3 or pcall(handlers["Glue Dispenser"], position2)
-						end
+						ok3=pcall(handlers["Glue Dispenser"],position2)
 
 						if not ok3 then
 							toySelf.time[name] = os.clock()
@@ -53722,12 +53702,13 @@ end)()
 						end
 
 						if input:pressActivateButton() ~= "Stop Making Honey" then
-							logger.warn("Failed to press convert button")
+							error("Hive conversion start not confirmed",0)
 							logger.warn("Debug:", input:pressActivateButton())
 						end
 					end
 				end)
 
+				if not ok2 then error(result,0)end
 				if not ok2 and not (result == "return" or string.find(result, "invalid key to 'next'", 1, true)) then
 					task.wait()
 					logger.warn(result)
@@ -55727,7 +55708,13 @@ do
 								break
 							end
 
-							local ok2, result = pcall(function()
+							local health=getHumanoid()
+                            if health.Health>0 and health.Health<=health.MaxHealth*.4 then
+                                state.stopcollectionBusy=nil
+                                goTo(workspace.FlowerZones["Pineapple Patch"].Position,"Leaving Coconut Crab at low health")
+                                toyUse.time.crab=os.clock();v127();return
+                            end
+                            local ok2, result = pcall(function()
 								goToField()
 								local coconutCrab = cfg.combat.stingers and cfg.combat.wlstingers and cfg.combat.wlstingers["Coconut Crab"]
 								local coconutCrab2 = cfg.combat.starsaw and cfg.combat.wlstarsaw and cfg.combat.wlstarsaw["Coconut Crab"]
@@ -55757,12 +55744,13 @@ do
 								end
 
 								local constraints = { nowait = true, avoid = v135, skipoverlap = true }
+local collected=collectTarget(constraints)
 
-								if not (not collectTarget(constraints) and (not target2 or not (distanceTo(target2, true) < 4))) then
+								if not (not collected and (not target2 or not (distanceTo(target2, true) < 4))) then
 									v133 = nil
 								end
 
-								if (not v133 or os.clock() - nextMoveTime > 2) and not collectTarget(constraints) then
+								if (not v133 or os.clock() - nextMoveTime > 2) and not collected then
 									local target = randomFieldPosition(constraints, nil, true)
 
 									if not target then
@@ -64796,7 +64784,7 @@ Are you sure you want to enable it?]])
 				end, "detected", "rares", { Multiple = true })
 
 				detectedFolder.Toggle(true, true)
-                headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter};headlessAtlas.WalkBinding={cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;atlasStartupCheckpoint("ui-ready", true)
+                headlessAtlas.Native={Config=cfg,BaseConfig=atlasBaseConfig,State=state,Controls=controls,Tracked=tracked,TokenFilter=tokenFilter,Toys=toyUse};headlessAtlas.WalkBinding={cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests};headlessAtlas.Travel=goTo;headlessAtlas.Ready=true;atlasStartupCheckpoint("ui-ready", true)
 			end
 
 			return

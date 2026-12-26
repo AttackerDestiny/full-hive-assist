@@ -7719,20 +7719,30 @@ end
             waitForLanding()
             getHumanoid():MoveTo(getRootPart().Position)
             disableJumpRequests() -- One jump to expose the native portal prompt.
-            local translated=require(ReplicatedStorage.Translate)("The Gummy Bee wants Gumdrops")
-            local ready=false;local now=os.clock()
+            local ready=false;local now=os.clock();local contactSince
+            local contactParams=OverlapParams.new()
+            contactParams.FilterType=Enum.RaycastFilterType.Include
+            contactParams.FilterDescendantsInstances={localPlayer.Character}
             while os.clock()-now<10 do
-                local root=getRootPart();local h=getHumanoid()
-                local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
-                if h.Health>0 and (root.Position-model.Position).Magnitude<model.Size.Magnitude/2+8 then
-                    local alerts=gameGui:FindFirstChild("Alerts")
-                    for _,v in ipairs(alerts and alerts:GetChildren()or{})do
-                        if v:IsA("TextLabel")and v.Visible and v.Text==translated and v.TextTransparency<1 then ready=true end
+                local root=getRootPart();local h=getHumanoid();local contact=false
+                if h.Health>0 and model.CanTouch then
+                    for _,part in ipairs(workspace:GetPartsInPart(model,contactParams))do
+                        if part.Parent==localPlayer.Character then contact=true;break end
+                    end
+                    if not contact then
+                        local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
+                        local hit=workspace:Raycast(root.Position,Vector3.new(0,-(h.HipHeight+root.Size.Y/2+.6),0),params)
+                        contact=hit~=nil and h.FloorMaterial~=Enum.Material.Air
                     end
                 end
-                if ready then break end;RunService.Heartbeat:Wait()
+                if contact then
+                    contactSince=contactSince or os.clock()
+                    if os.clock()-contactSince>=.1 then ready=true;break end
+                else contactSince=nil end
+                h:MoveTo(model.Position)
+                RunService.Heartbeat:Wait()
             end
-            if not ready then logger.warn("Gummy portal prompt not ready; no Gumdrop used");error("return",0)end
+            if not ready then logger.warn("Gummy statue contact not confirmed; no Gumdrop used");error("return",0)end
             local before=gameApi:Cache({"Eggs","Gumdrops"})
             if type(before)~="number"or before<1 then error("return",0)end
             local receipt={Owner=localPlayer.UserId,Job=game.JobId,Before=before,State="sent",At=os.time()}
