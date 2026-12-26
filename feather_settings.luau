@@ -1,6 +1,6 @@
 -- Account-scoped preferences/passive planter checkpoints; request receipts are never serialized.
 local S={}
-local booleans={UltraFPS=true,UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true,AutoPlanters=true}
+local booleans={UltraFPS=true,UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true}
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end

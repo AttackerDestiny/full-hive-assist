@@ -29,16 +29,16 @@ return function(runtime)
         local h={state=initial,env={},installs=0,toggles=0}
         h.toggle=function()h.state=not h.state;h.toggles+=1 end
         local r,c=make(h)
-        check(h.installs==1 and c~=nil and not r.AtlasActionMaintenanceError,"Native installer completes without stats/settings lease")
-        check(h.state==initial and h.toggles==(initial and 0 or 2),"Exact original Atlas pause state restored")
+        check(h.installs==0 and c~=nil and not r.AtlasActionMaintenanceError,"Native installer completes without stats/settings lease")
+        check(h.state==initial and h.toggles==0,"Registering native condition policies never pauses farming")
     end
     local h={state=false,env={},installs=0,toggles=0,fail=true}
     h.toggle=function()h.state=not h.state;h.toggles+=1 end
     local r=make(h)
-    check(h.state==false and h.toggles==2 and r.AtlasActionMaintenanceError:find("installation failed",1,true),"Installation failure restores native pause without settings RPC")
+    check(h.state==false and h.toggles==0 and not r.AtlasActionMaintenanceError,"No native action hooks are installed or retried")
     h={state=false,env={FullHivePending={Name="RetrievePlayerStats"}},installs=0,toggles=0}
     h.toggle=function()h.toggles+=1 end
     r=make(h)
-    check(h.installs==0 and h.toggles==0 and r.AtlasActionMaintenanceError:find("Pending work blocks",1,true),"Unresolved work prevents native installation")
+    check(h.installs==0 and h.toggles==0 and not r.AtlasActionMaintenanceError,"Registering deferred condition checks does not disturb pending work")
     return {passed=passed}
 end

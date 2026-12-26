@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.320"
+local SCRIPT_VERSION = "1.8.321"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -180,7 +180,7 @@ local Config = {DryRun=false, PollSeconds=3, NearDistance=16,MovementMode="Walk"
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=true,AssistEnabled=true}
+    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=false,AssistEnabled=true}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
@@ -190,9 +190,9 @@ local savedPreferences=settingsStore.load()
 env.FullHiveRebuildMilestone=env.FullHiveRebuildMilestone or settingsStore.loadRebuild()
 local hideTokensVisuals
 local fpsVisuals
-for k,v in pairs(savedPreferences) do if k~="AssistEnabled" then Config[k]=v end end
+for k,v in pairs(savedPreferences) do if k~="AssistEnabled"and k~="AutoPlanters"then Config[k]=v end end
 for k,v in pairs(env.FullHiveConfig or {}) do
-    if k~="StartupDelaySeconds"and k~="Speed"then
+    if k~="StartupDelaySeconds"and k~="Speed"and k~="AutoPlanters"then
         assert(Config[k] ~= nil, "Unknown config: "..k)
         Config[k]=v
     end
@@ -280,7 +280,7 @@ env.FullHiveReport = Report
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local player, Events, Cache, Types, EggTypes
 local progression,atlasFarmOnly
-local background,shopFloor,planterWorker,atlasConditions
+local background,shopFloor,atlasConditions
 local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
@@ -817,7 +817,8 @@ local function acquire()
         Report.AtlasControlError=tostring(button)
         error(ATLAS_UNAVAILABLE,0)
     end
-    previousAtlas=readAtlasState(cell) or (atlasState ~= nil and atlasState or Config.AtlasInitiallyStopped)
+    previousAtlas=readAtlasState(cell)
+    assert(type(previousAtlas)=="boolean","Native Atlas pause state must be verified before assist travel")
     previousSettings={}
     for _,k in ipairs({"RollToGifted","RollToLegendary","RollToMythic","RollToMutation"}) do
         previousSettings[k]=(Cache:Get().Settings or {})[k]==true
@@ -860,7 +861,7 @@ local function move(part,pickup)
             error(MOVEMENT_TIMEOUT,0)
         end
     end
-    Report.Activity=part.Name=="FeatherPlanterApproach"and"Moving to your planter"or pickup and "Moving to a treasure token"
+    Report.Activity=pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
         or "Moving to "..part.Name
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
@@ -894,23 +895,23 @@ local function move(part,pickup)
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
                 capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
-                functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
-                nativeBinding=function()
-                    local patch=env.AtlasNativeWalkPatch
-                    if patch and patch.State=="installed"and patch.Owner==player.UserId and patch.Job==game.JobId
-                        and patch.Anchor and patch.Anchor.Parent~=nil then return patch.FeatherBinding end
+                data=createFeatherWalkData,
+                shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
+                jump=function()
+                    local controls=player.PlayerScripts:FindFirstChild("Controls")
+                    assert(controls and type(getsenv)=="function","Native jump input unavailable")
+                    local press=getsenv(controls).onJumpRequest
+                    assert(type(press)=="function","Native jump controller unavailable")
+                    return atlasAccess(press)
                 end,
-                name=function(f)
-                    local m=env.AtlasNativePlannerMaintenance
-                    if m and m.State=="installed"and m.Owner==player.UserId and m.Job==game.JobId and f==m.Target then return "findPath"end
-                    return debug.info(f,"n")
-                end,
-                values=function(f)
-                    local m=env.AtlasNativePlannerMaintenance
-                    if m and m.State=="installed"and m.Owner==player.UserId and m.Job==game.JobId and f==m.Target then
-                        return atlasValues(m.Original)
+                drop=function(target)
+                    local h=player.Character:FindFirstChildOfClass("Humanoid")
+                    h:MoveTo(target)
+                    local deadline=os.clock()+8
+                    while (root().Position-target).Magnitude>5 or h.FloorMaterial==Enum.Material.Air do
+                        pauseCheckpoint();assert(os.clock()<deadline,"Native descent landing not confirmed")
+                        game:GetService("RunService").Heartbeat:Wait()
                     end
-                    return atlasValues(f)
                 end,
                 alive=function(cfg)return (atlasWindow(uiParent())~=nil)and type(cfg.vars)=="table"end,
                 root=root,character=function()return player.Character end,
@@ -1004,7 +1005,7 @@ end
 local function release()
     Report.RollLeaseHeld=false
     if cleanupMove then cleanupMove(); cleanupMove=nil end
-    local shouldRestore=leased or Report.AtlasPaused==true or atlasState==true or env.FullHiveAtlasOwned==true
+    local shouldRestore=leased or env.FullHiveAtlasOwned==true
     if not shouldRestore then return end
     local errors={}
     local hadLease=leased
@@ -1015,8 +1016,8 @@ local function release()
         if not settingsOk then errors[#errors+1]=settingsErr==STATS_READ_TIMEOUT
             and "Player stats read timed out during settings cleanup; pending read retained"or tostring(settingsErr)end
     end
-    local ok,err=pcall(setAtlas,false)
-    if not ok then errors[#errors+1]=tostring(err) end
+    local ok,err=pcall(setAtlas,previousAtlas==true)
+    if not ok then errors[#errors+1]=tostring(err)else env.FullHiveAtlasOwned=false end
     env.FullHiveStop=stop
     leased=false
     if #errors>0 then Report.CleanupError=table.concat(errors,"; "); warn("[Full Hive] Cleanup: "..Report.CleanupError) end
@@ -1464,7 +1465,8 @@ local function initializeProgression()
     end
     local function buildFacts(s,includeRoute)
         local facts,catalog=makeFacts(s,includeRoute)
-        facts.featherPlanters=Config.AutoPlanters==true
+        facts.featherPlanters=false
+        facts.disablePlanters=true
         local cells,capacity=scan(s)
         facts.discoveryPreparation=MythicDiscovery.unlocked(StarState.read(s),s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types))
         if background and (s.Eggs.Gold or 0)>0 then
@@ -1747,25 +1749,6 @@ local function initializeProgression()
             Report.MaterialFarm=env.FullHiveMaterialFarm.item
         end,
     })
-    env.FullHivePlanterState=env.FullHivePlanterState or {Owner=player.UserId,LastFields=settingsStore.loadPlanterHistory(),Degradation={}}
-    planterWorker=createPlanterAdapter({env=env,report=Report,player=player,policy=PlanterPolicy,runtime=createPlanterRuntime,
-        ages=createPlanterAges,loadAges=settingsStore.loadPlanterAges,saveAges=settingsStore.savePlanterAges,
-        rewardHistory=function()return settingsStore.loadAtlasCausticHistory(player.Name)end,
-        load=loadModule,reqs=Reqs,events=Events,buildFacts=buildFacts,nectarSeconds=nectarSeconds,
-        catalogForPlanters=function(f,c)
-            local eligible={gear={}}
-            -- Preparation may precede purchase eligibility; this catalog never buys gear.
-            for _,id in ipairs(PlanterPolicy.order)do eligible.gear[id]=c.gear[id]end
-            return eligible
-        end,
-        access=atlasAccess,atlasRow=atlasNamedToggleRaw,setAtlas=setAtlasNamedToggle,coconutAllowed=coconutAllowed,
-        enabled=function()return Config.AutoPlanters==true and not env.FullHiveStop and not Report.PauseRequested end,
-        dryRun=function()return Config.DryRun end,
-        blocked=function()return basicLock~=nil or Report.CoconutSupplyRunning==true end,
-        clock=os.clock,wait=task.wait,refresh=refresh,cached=function()return Cache:Get()end,
-        acquire=acquire,release=release,move=move,root=root,check=checkStop,assertPaused=assertAtlasPaused,
-        land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
-        saveHistory=settingsStore.savePlanterHistory})
     if createBackground then
         local legacyCrabSwitch=createAtlasSwitchControl({
             anchor=function()return select(1,atlasToggle())end,
@@ -1858,35 +1841,6 @@ local function ensureRollTask(p)
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
 end
 local function initializeAtlasConditions()
-    if not Config.DryRun and not Report.PauseRequested and not env.FeatherAtlasActionMaintenance then
-        local installButton,installCell,installCallback,installBefore,installPaused
-        local installed,why=pcall(function()
-            checkStop()
-            assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
-                and not env.AutoHiveUncertain and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
-                "Pending work blocks native action maintenance")
-            installButton,installCell,installCallback=atlasControl(2)
-            installBefore=readAtlasState(installCell)
-            assert(type(installBefore)=="boolean"and type(installCallback)=="function","Native installation pause is unreadable")
-            if not installBefore then
-                atlasAccess(installCallback);installPaused=true
-                assert(readAtlasState(installCell)==true,"Atlas did not pause for native installation")
-            end
-            return atlasAccess(createAtlasActions,{env=env,player=player,job=game.JobId,patch=env.AtlasNativeWalkPatch,
-                cache=Cache,rs=RS,runService=game:GetService("RunService"),gui=loadModule(RS.ScreenInfo):GetScreenGui(),
-                tables=function()return filtergc("table",{Keys={"SetupSecureCall","ClientStatCache","Toys","Hives"}},false)end,
-                values=atlasValues,name=function(f)return debug.info(f,"n")end,hook=hookfunction,warn=warn,time=os.time,clock=os.clock,
-                claims=function()return filtergc("function",{Constants={"Auto Quest: Claiming"},IgnoreExecutor=false},false)end},nativeGummyFactory)
-        end)
-        if installPaused then
-            local restored,cleanup=pcall(function()
-                if readAtlasState(installCell)==true then atlasAccess(installCallback)end
-                assert(readAtlasState(installCell)==installBefore,"Native installation pause was not restored")
-            end)
-            assert(restored,cleanup)
-        end
-        if not installed then Report.AtlasActionMaintenanceError=tostring(why)end
-    end
     atlasConditions=createAtlasConditions({policy=AtlasConditionPolicy,types=Types,clock=os.clock,time=os.time,
         access=atlasAccess,named=atlasNamedToggleRaw,values=atlasValues,connections=getconnections,
         anchor=function()return atlasToggleRaw()end,
@@ -2753,7 +2707,6 @@ local function run()
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if travelCheck()then s=refresh();continue end
         if hiveLandingCheck()then s=refresh();continue end
-        if planterWorker and planterWorker.step(s)then s=refresh();continue end
         if background then
             local leveling,why=background.fullHiveLevel(s)
             if leveling then
@@ -2915,7 +2868,6 @@ local function run()
     Report.Phase=env.FullHiveStop and "stopped" or "limit-reached"
 end
 local function runWithCharacterRecovery()
-    local movementRetries={}
     local statsRecoveryUsed=false
     local statsRecoveryGeneration=-1
     while true do
@@ -3005,40 +2957,27 @@ local function runWithCharacterRecovery()
         assert(not env.FullHiveAtlasOwned,"Atlas release failed during character recovery")
         if movementTimeout then
             assert(not Report.CleanupError,"Movement cleanup failed")
-            local arrived=Report.LastMovementArrival
-            if arrived then movementRetries[arrived]=nil end
             Report.LastMovementArrival=nil
-            local movement=Report.Movement or {}
-            local destination=movement.Destination or "destination"
-            local attempts=math.min(4,(movementRetries[destination] or 0)+1)
-            movementRetries[destination]=attempts
-            local delay=({2,10,30,60})[attempts]
+            local movement=Report.Movement or{}
+            local destination=movement.Destination or"destination"
             Report.MovementRecoveries=(Report.MovementRecoveries or 0)+1
-            Report.LastMovementFailure=Report.Movement
-            local retryShop=destination=="Workspace.Badge Guild.Walls.Floor" and "Badge Guild"
-                or destination=="Workspace.Map.Buildings.Ticket Bee Shop.Floor" and "Ticket Tent"
-                or destination=="Workspace.Shops.Mountaintop.FloorPart" and "Mountaintop shop"
-                or destination=="Workspace.Toys.Blender.Platform" and "Blender"
-                or destination=="Workspace.Map.Ground.BlueHQShopFloor" and "Blue HQ"
-                or destination=="Workspace.Shops.ProShop.Terrain" and "Pro Shop"
-            local waitForNewOrigin=movement.RoutesExhausted and retryShop
+            Report.LastMovementFailure=movement
             Report.Phase="waiting-movement"
-            Report.Activity=waitForNewOrigin and ("Waiting for a new approach to the "..retryShop)
-                or string.format("Travel blocked at %s. Retrying in %ds",destination:match("[^.]+$") or destination,delay)
-            local originalRoot=waitForNewOrigin and characterRoot()
+            Report.Activity="Atlas farming; assist travel to "..(destination:match("[^.]+$")or destination).." needs a new approach"
+            -- The failed trip is over. Atlas owns normal farming again. A new
+            -- approach must actually be observed; elapsed time never retries it.
+            local originalRoot=characterRoot()
             local origin=originalRoot and originalRoot.Position
-            local seconds=0
             repeat
                 checkStop()
                 if Report.PauseRequested then break end
                 assert(not env.FullHivePending and not env.AutoHivePendingRequest
                     and not env.FullHiveUncertain and not env.AutoHiveUncertain
                     and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
-                    "Workflow changed during travel recovery; pending state preserved")
-                task.wait(1)
-                seconds+=1
-                local current=origin and characterRoot()
-            until seconds>=delay and (not current or current~=originalRoot or (current.Position-origin).Magnitude>=32)
+                    "Workflow changed after travel failure; pending state preserved")
+                task.wait(.25)
+                local current=characterRoot()
+            until not current or current~=originalRoot or not origin or(current.Position-origin).Magnitude>=32
         else
             Report.RespawnRecoveries=(Report.RespawnRecoveries or 0)+1
             Report.Phase="waiting-character"; Report.Activity="Waiting for the character to respawn"
@@ -3105,7 +3044,6 @@ local function readUIStatus()
     end
     return {
         giftedTypes=giftedTypes,
-        planters=Report.Planters,
         mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
@@ -3211,11 +3149,6 @@ local function makeUI()
         setTickets=setBlenderTickets,
         materialFarmEnabled=function() return Config.SuperMaterialFarm end,
         setMaterialFarm=setSuperMaterialFarm,
-        plantersEnabled=function()return Config.AutoPlanters end,
-        setPlanters=function(value)
-            Config.AutoPlanters=value==true
-            saveSettings()
-        end,
         hideTokensEnabled=function()return Config.HideTokens end,
         setHideTokens=function(value)
             Config.HideTokens=value==true
@@ -3266,11 +3199,7 @@ local function startMaterialFarmBackground()
                 if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
             end
             Report.MaterialFarmBackgroundAt=os.time()
-            if planterWorker then
-                local observed,why=pcall(planterWorker.observe,Cache:Get())
-                Report.PlanterMonitorError=not observed and tostring(why)or nil
-            end
-            if not Report.PauseRequested and not Report.CoconutSupplyRunning and not Report.PlanterJobRunning and progression and not postStarRebuild(Cache:Get())
+            if not Report.PauseRequested and not Report.CoconutSupplyRunning and progression and not postStarRebuild(Cache:Get())
                 and (Config.SuperMaterialFarm or env.FullHiveMaterialFarm.previous) then
                 materialFarmBusy=true
                 local worked,why=pcall(function() progression.materials(Cache:Get()) end)
@@ -3299,7 +3228,7 @@ local function startDashboardPublisher()
             local rate=elapsed and elapsed>0 and type(state.honeyatstart)=="number"and (Cache:Get().Honey-state.honeyatstart)*3600/elapsed or nil
             return FeatherDashboard.snapshot({stats=Cache:Get(),types=Types,report=Report,name=player.Name,userId=player.UserId,
                 console=nil,consoleBoundary=dashboardConsoleBoundary,paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
-                features={assist=Config.AssistEnabled~=false,material_farm=Config.SuperMaterialFarm,planters=Config.AutoPlanters,hide_tokens=Config.HideTokens,movement="Walk"}})
+                features={assist=Config.AssistEnabled~=false,material_farm=Config.SuperMaterialFarm,planters=false,hide_tokens=Config.HideTokens,movement="Walk"}})
         end})
     Report.Dashboard=dashboardPublisher
     env.FullHiveDashboardExport=function()
@@ -3324,7 +3253,6 @@ end,function(e) return tostring(e) end)
 if dashboardPublisher then dashboardPublisher.stop()end
 if dashboardThread then pcall(task.cancel,dashboardThread)end
 release()
-if planterWorker and not env.FullHiveReloadBusy then pcall(planterWorker.restore)end
 if hideTokensVisuals then pcall(hideTokensVisuals.destroy)end
 if fpsVisuals then pcall(fpsVisuals.destroy)end
 if materialFarmThread then pcall(task.cancel,materialFarmThread);materialFarmBusy=false end

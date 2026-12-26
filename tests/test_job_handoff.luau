@@ -11,6 +11,6 @@ return function(source,runtime)
  place='Blender';env.FullHiveUncertain={};check(f()and released==3,'Unresolved mutation never starts another machine action')
  env.FullHiveUncertain=nil;report.PauseRequested=true;check(f()and released==4,'Human pause releases work lease')
  local release=assert(runtime:match('(local function release%(%).-)\nlocal function releaseIdle'))
- check(release:find('finishSettingsCleanup,previousSettings',1,true)<release:find('pcall(setAtlas,false)',1,true),'Settings cleanup precedes Atlas resume')
+ check(release:find('finishSettingsCleanup,previousSettings',1,true)<release:find('pcall(setAtlas,previousAtlas==true)',1,true),'Settings cleanup precedes Atlas resume')
  return {passed=n}
 end

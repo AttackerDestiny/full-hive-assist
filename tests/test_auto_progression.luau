@@ -3,6 +3,9 @@
 return function(P,workerSource,BlenderReceipt)
     local passed=0
     local function check(value,message) assert(value,message);passed+=1 end
+    for _,id in ipairs({'Plastic Planter','Candy Planter','Red Clay Planter','Blue Clay Planter','TackyPlanter','Pesticide Planter'})do
+        check(not P.gearPrerequisite({disablePlanters=true},id),'Atlas-owned planters are not purchased or reserved by Feather: '..id)
+    end
     local function copy(t) local r={};for k,v in pairs(t) do r[k]=type(v)=="table" and copy(v) or v end;return r end
     check(table.find(P.stages[6].gear,"Crimson Guard")==table.find(P.stages[6].gear,"Coconut Canister")+1,
         "Crimson Guard follows Coconut Canister directly in the route")

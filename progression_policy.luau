@@ -39,6 +39,7 @@ P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diam
 P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
+    if facts.disablePlanters and id:find("Planter",1,true)then return false,"Planters are managed by Atlas"end
     if id=="Glider"and(type(facts.occupied)~="number"or facts.occupied<25)then return false,"Requires 25 bees for Mountain Top Shop"end
     if id=="Plastic Planter"and facts.featherPlanters~=true then return false,"Enable Feather planter management"end
     if facts.featherPlanters==true then

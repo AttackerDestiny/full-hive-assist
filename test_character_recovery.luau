@@ -81,20 +81,20 @@ return function(runtime)
         {wait=function()
             waits+=1
             check(releases==runs and not env.FullHiveAtlasOwned,"Atlas is resumed before each movement recovery wait")
-            if failure=="guild-exhausted" or failure=="blue-exhausted" then r.Position=Vector3.new(waits*10,0,0) end
+            r.Position=Vector3.new(waits*40,0,0) -- Atlas produces an actual new approach.
         end})
         token=sentinel;local ok,err=pcall(loop)
         if failure=="once"then
-            check(ok and runs==2 and waits==2,"One unsent movement timeout can recover after a short wait")
+            check(ok and runs==2 and waits==1,"Failed travel resumes only after an actual new approach")
             check(report.LastMovementFailure==report.Movement and report.MovementRecoveries==1,"Movement failure evidence survives")
         elseif failure=="twice"then
-            check(ok and runs==3 and releases==2 and waits==12,"Repeated travel failures recover with increasing delays")
+            check(ok and runs==3 and releases==2 and waits==2,"Elapsed time does not schedule travel; each new approach is observed")
             check(report.MovementRecoveries==2,"Both movement failures are recorded")
         elseif failure=="exhausted" then
-            check(ok and runs==2 and releases==1 and waits==2,
+            check(ok and runs==2 and releases==1 and waits==1,
                 "Exhausted approaches resume Atlas and replan without replaying")
         elseif failure=="guild-exhausted" or failure=="blue-exhausted" then
-            check(ok and runs==2 and releases==1 and waits==4,
+            check(ok and runs==2 and releases==1 and waits==1,
                 "Exhausted Guild and Blue HQ routes wait for Atlas to move before trying from a new origin")
         elseif failure=="stop"or failure=="release-failure"then
             check(not ok and runs==1 and releases==1 and waits==0,"Stop or failed Atlas release blocks recovery")

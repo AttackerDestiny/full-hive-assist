@@ -36,10 +36,6 @@ try {
     if(-not $nativeGummy.Success){throw 'Native Gummy handler missing'}
     $materialFarm = Get-Content -LiteralPath material_farm.luau -Raw
     $settingsSource = Get-Content -LiteralPath feather_settings.luau -Raw
-    $planterPolicy = Get-Content -LiteralPath planter_policy.luau -Raw
-    $planterRuntime = Get-Content -LiteralPath planter_runtime.luau -Raw
-    $planterAdapter = Get-Content -LiteralPath planter_adapter.luau -Raw
-    $planterAge = Get-Content -LiteralPath planter_age.luau -Raw
     $nativeFpsSource=Get-Content -LiteralPath feather_native_fps.luau -Raw
     $fpsSource=Get-Content -LiteralPath feather_fps.luau -Raw
     $tokenVisibilitySource = Get-Content -LiteralPath feather_token_visibility.luau -Raw
@@ -92,6 +88,8 @@ try {
     $progressionSources="local createWalkGlide=(function()`n$glideSource`nend)()`n"+$progressionSources
     $followSource=Get-Content -LiteralPath artifacts/atlas_walk_follow.luau -Raw
     $progressionSources="local createAtlasWalkFollow=(function()`n$followSource`nend)()`n"+$progressionSources
+    $walkData=Get-Content -LiteralPath feather_walk_data.luau -Raw
+    $progressionSources="local createFeatherWalkData=(function()`n$walkData`nend)()`n"+$progressionSources
     $walkSource=Get-Content -LiteralPath feather_walk.luau -Raw
     $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw
     $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources
@@ -103,7 +101,6 @@ try {
     $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources
     $progressionSources="local MaterialFarm = (function()`n$materialFarm`nend)()`n"+$progressionSources
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
-    $progressionSources="local PlanterPolicy = (function()`n$planterPolicy`nend)()`nlocal createPlanterRuntime = (function()`n$planterRuntime`nend)()`nlocal createPlanterAges = (function()`n$planterAge`nend)()`nlocal createPlanterAdapter = (function()`n$planterAdapter`nend)()`n"+$progressionSources
     $progressionSources="local NativeFeatherFPS=(function()`n$nativeFpsSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherFPS=(function()`n$fpsSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources

@@ -35,5 +35,18 @@ return function(createWalk,Settings)
     local store=Settings.new({userId=1,read=function()return"data"end,decode=function()return decoded end})
     check(store.load().MovementMode=="Walk","Walk preference loads")
     decoded.values.MovementMode="invalid";check(store.load().MovementMode==nil,"Invalid saved mode ignored")
+    do
+        local nodes,links={},{};local loads,travels=0,0;local jumpEnabled=true
+        local jump=function()end
+        local walk=createWalk({data=function()loads+=1;return nodes,links end,
+            shortcuts=function()return jumpEnabled end,jump=jump,drop=function()end,
+            alive=function(c)return type(c.vars)=='table'end,
+            functions=function()error('Official Atlas private function discovery must not run')end},
+            function(n,l,cfg)check(n==nodes and l==links and cfg.vars.cannon==false,'Assist uses supplied walking data without cannon/teleport handlers');return function()end end,
+            function(H)check(H.jump==jump,'Actual native jump input is retained');return function()travels+=1;check(H.cfg.vars.jumpshortcuts==jumpEnabled,'Walking admission reflects current native jump capability')end end)
+        walk(Vector3.zero,{})
+        jumpEnabled=false;walk(Vector3.zero,{})
+        check(loads==1 and travels==2,'Official Atlas walking data is bound once without private-function searches')
+    end
     return {passed=passed}
 end
