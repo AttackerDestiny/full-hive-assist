@@ -23,5 +23,35 @@ return function(create)
     check(changes==1 and report.Controls.enabled.Observed==true,'Confirmed unchanged controls are idempotent')
     anchor={};now+=11;step({})
     check(lookups==2 and opened==0,'A genuinely replaced native UI invalidates its old binding diagnostic')
+    do
+        local labels,callbacks,captures={},{},{}
+        local native={viciousmax=12,windymax=12,mondochicktime=15}
+        for _,d in ipairs({{'viciousmax',12,'Max Level'},{'windymax',25,'Max Level'},{'mondochicktime',15,'Time To Kill Mondo Chick At (minutes)'}})do
+            local f={AbsoluteSize={X=200},AbsolutePosition={X=0,Y=0}}
+            local b={Parent=f,MouseButton1Down={}};function b:IsA(c)return c=='TextButton'end
+            local v={Text=tostring(native[d[1]])};local indicator={}
+            function f:FindFirstChild(k)return k=='Button'and b or k=='Value'and v or k=='Indicator'and indicator end
+            local down=function()end;local drag=function()error('Already-confirmed native value must not be rewritten')end
+            local capsule={[1]=f,[2]=1,[3]=d[2],[5]=indicator,[8]=v,[9]=native,[10]=d[1]}
+            labels[#labels+1]={Text='   '..d[3],Parent=f}
+            callbacks[b.MouseButton1Down]={{Function=down}};captures[down]={drag};captures[drag]={capsule}
+        end
+        local root={};function root:QueryDescendants()return labels end
+        local result
+        local nativeStep=create({clock=function()return 0 end,time=function()return 0 end,
+            blocked=function()return false end,jumpPower=function()return 75 end,types={},
+            roots=function()return{root}end,connections=function(sig)return callbacks[sig]end,
+            values=function(fn)return captures[fn]end,access=function(f)return f()end,wait=function()end,
+            report=function(v)result=v end,policy={facts=function()return{}end,plan=function()return{
+                {tab='Combat',key='viciousmax',label='Max Level',kind='slider',value=12},
+                {tab='Combat',key='windymax',label='Max Level',kind='slider',value=12},
+                {tab='Combat',key='mondochicktime',label='Time To Kill Mondo Chick At (minutes)',kind='slider',value=15}}
+            end}})
+        nativeStep({})
+        for _,key in ipairs({'viciousmax','windymax','mondochicktime'})do
+            check(result.Controls[key].Observed==native[key]and not result.Controls[key].Error,
+                'Official Atlas VM slider binds exact config key and owned widgets: '..key)
+        end
+    end
     return{passed=n}
 end

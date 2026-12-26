@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.319"
+local SCRIPT_VERSION = "1.8.320"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -39,6 +39,7 @@ local function atlasWindow(root)
         if window.Name=="Window" and window:FindFirstChild("TabButtons") then return window end
     end
 end
+local atlasTabRegistryCache
 local function atlasTabs(root)
     local window=atlasWindow(root)
     local tabs=window and window:FindFirstChild("TabButtons")
@@ -54,6 +55,30 @@ local function atlasTabs(root)
                         end
                     end
                 end
+            end
+        end
+    end
+    -- Atlas detaches inactive tab canvases. Its native uiParts registry owns
+    -- those exact canvases even while Home is selected; no tab clicks are needed.
+    if window and type(filtergc)=="function"then
+        local parts=atlasTabRegistryCache
+        local function belongs(t)
+            if type(t)~="table"then return false end
+            for _,v in pairs(t)do
+                if typeof(v)=="Instance"and v:IsA("ScrollingFrame")and v.Name=="Tab"and v.Parent==window then return true end
+            end
+            return false
+        end
+        if not belongs(parts)then
+            parts=nil
+            for _,t in ipairs(filtergc("table",{Keys={"Home","Combat","Config","slider"}},false))do
+                if belongs(t)then assert(not parts or parts==t,"Ambiguous native Atlas tab registry");parts=t end
+            end
+            atlasTabRegistryCache=parts
+        end
+        for _,v in pairs(parts or{})do
+            if typeof(v)=="Instance"and v:IsA("ScrollingFrame")and v.Name=="Tab"and not seen[v]then
+                seen[v]=true;roots[#roots+1]=v
             end
         end
     end

@@ -14,8 +14,19 @@ return function(H)
                 if button and button:IsA("TextButton")and value then
                     for _,c in ipairs(H.connections(button.MouseButton1Down))do if type(c.Function)=="function"then
                         for _,fn in pairs(H.values(c.Function))do if type(fn)=="function"then
-                            local cell,key
+                            local cell,key,minValue,maxValue
                             for _,v in pairs(H.values(fn))do
+                                -- Official Atlas keeps this drag callback's exact
+                                -- native captures together in its VM constant array.
+                                -- Match all three owned widgets before interpreting it.
+                                if type(v)=="table"and rawget(v,1)==frame
+                                    and rawget(v,5)==frame:FindFirstChild("Indicator")and rawget(v,8)==value
+                                    and rawget(v,10)==d.key and type(rawget(v,9))=="table"
+                                    and type(rawget(rawget(v,9),d.key))=="number"
+                                    and type(rawget(v,2))=="number"and type(rawget(v,3))=="number"then
+                                    assert(not cell or cell==rawget(v,9),"Ambiguous native slider captures")
+                                    cell=rawget(v,9);key=true;minValue=rawget(v,2);maxValue=rawget(v,3)
+                                end
                                 if v==d.key then key=true end
                                 if type(v)=="table"and type(rawget(v,d.key))=="number"then
                                     assert(not cell or cell==v,"Ambiguous slider state");cell=v
@@ -23,7 +34,7 @@ return function(H)
                             end
                             if cell and key then
                                 assert(not found or found.Callback==fn,"Ambiguous native slider: "..d.key)
-                                found={Cell=cell,Key=d.key,Callback=fn,Button=button,Frame=frame,Value=value,Slider=true}
+                                found={Cell=cell,Key=d.key,Callback=fn,Button=button,Frame=frame,Value=value,Slider=true,Min=minValue,Max=maxValue}
                             end
                         end end
                     end end
@@ -67,10 +78,12 @@ return function(H)
                 if before~=d.value then
                     if row.Headless then row.Set(d.value)
                     elseif row.Slider then
-                        local max=d.key=="windymax"and 25 or d.key=="mondochicktime"and 15 or 12
+                        local min=row.Min or 1
+                        local max=row.Max or(d.key=="windymax"and 25 or d.key=="mondochicktime"and 15 or 12)
+                        assert(d.value>=min and d.value<=max and max>min,"Native slider bounds do not cover desired value")
                         local frame=row.Frame
                         assert(frame.AbsoluteSize.X>0,"Slider is not laid out")
-                        local x=frame.AbsolutePosition.X+(d.value-1+0.001)/(max-1)*frame.AbsoluteSize.X
+                        local x=frame.AbsolutePosition.X+math.clamp((d.value-min+0.001)/(max-min),0,1)*frame.AbsoluteSize.X
                         row.Callback({Position=Vector2.new(x,frame.AbsolutePosition.Y)})
                     else row.Callback()end
                 end
