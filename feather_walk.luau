@@ -61,7 +61,7 @@ return function(H,createPath)
             if index<skipUntil then continue end
             if H.clear and(w.Label==nil or w.Label=="")and not w.Steps then
                 local far=index
-                for n=index+1,math.min(#path,index+4)do
+                for n=index+1,math.min(#path,index+10)do
                     local candidate=path[n]
                     if candidate.Steps or(candidate.Label~=nil and candidate.Label~="")then break end
                     if math.abs(candidate.Position.Y-w.Position.Y)>2 then break end
@@ -159,14 +159,14 @@ return function(H,createPath)
                 if glide then glide.tick()end
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
-            if glide then glide.finish();glide=nil end
+            if glide then local finishingGlide=glide;glide=nil;finishingGlide.finish()end
         end
         assert((H.root().Position-target).Magnitude<=7,"Walking destination not reached")
         end
         for attempt=1,3 do
             report.RouteAttempt=attempt
             local ok,why=pcall(follow)
-            if glide then glide.finish();glide=nil end
+            if glide then local finishingGlide=glide;glide=nil;finishingGlide.finish()end
             if ok then return end
             local blocked=tostring(why):find("Walking waypoint blocked",1,true)
                 or tostring(why):find("Walking waypoint timed out",1,true)
@@ -176,6 +176,9 @@ return function(H,createPath)
                 rejected.Edges[current.FromId][current.ToId]=true
             elseif current.StartId then rejected.Starts[current.StartId]=true
             else error(why,0)end
+            report.BlockedSegments=report.BlockedSegments or{}
+            report.BlockedSegments[#report.BlockedSegments+1]={FromId=current.FromId,ToId=current.ToId,StartId=current.StartId,
+                Target=tostring(current.Position),Position=tostring(H.root().Position),Reason=tostring(why)}
             report.ReplannedAfter=tostring(why)
         end
     end

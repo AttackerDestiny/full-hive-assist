@@ -1,0 +1,9 @@
+# Verification 312 — consistent native jump/glide and close proof
+
+Glide travel now uses supported clear corridors up to90 studs and looks farther ahead through ordinary waypoints without skipping labelled transitions. A continuous travel segment can start another legitimate jump/glide cycle only after actual landing and native glider removal. Every glide uses the existing Controls.onJumpRequest handler and normal Humanoid jump/direction inputs. No position, velocity, WalkSpeed, jump-power or collision property is written, and no glider/force object is created.
+
+Glider cleanup no longer treats a toggle request as a confirmed close. It waits for the native Glider model and SteeringVelocity to disappear and for ground contact. Unknown closure fails without repeated input; superseded native route ownership cannot close a newer route's glider. Body clearance samples the complete jump-height corridor, rather than only its endpoints and apex, to reject intermediate branches/ceilings. Diagnostics retain the specific blocked segment when an existing bounded replan is used.
+
+Live Yzzz45055-stud test: native opening and closing observed, landing confirmed, GlideLandingConfirmed=true and GliderState=closed. WalkSpeed32.889999 stayed unchanged, JumpPower75 unchanged, rootCanCollide=true unchanged, prior Atlas/Feather pause restored. An initial85-destination audit confirmed clean arrivals at Pepper Patch, Extreme Memory Match, Spirit Bear, Petal Shop, RedHQ and Riley Bee before Yzzz left the server. Spirit Bear used one existing bounded replan; the audit was interrupted and is not a claim that all85 routes passed. Final route audit remains in progress.
+
+Offline regression:11,594 checks passed, including asynchronous model removal, no-repeat failed close, grounded-only cycling and original movement/receipt/access suites. Public deployment and final live route coverage are recorded after verification.

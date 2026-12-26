@@ -294,7 +294,7 @@ return function(H)
             if index<skipUntil then continue end
             if H.clear and(w.Label==nil or w.Label=="")and not w.Steps then
                 local far=index
-                for n=index+1,math.min(#path,index+4)do
+                for n=index+1,math.min(#path,index+10)do
                     local candidate=path[n]
                     if candidate.Steps or(candidate.Label~=nil and candidate.Label~="")then break end
                     if math.abs(candidate.Position.Y-w.Position.Y)>2 then break end
@@ -356,7 +356,7 @@ return function(H)
             local commanded=H.clock()
             local stallLimit=math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5)
             h:MoveTo(w.Position)
-            if H.glide and label=="" and not w.Steps then glide=H.glide(w.Position,report)end
+            if H.glide and label=="" and not w.Steps then glide=H.glide(w.Position,report,function()return owner==generation end)end
             local sampled=H.root().Position
             local function reached()
                 local now=H.root().Position
@@ -393,7 +393,7 @@ return function(H)
                 if glide then glide.tick()end
                 if H.clock()-commanded>=2 then h:MoveTo(w.Position);commanded=H.clock()end
             end
-            if glide then glide.finish();glide=nil end
+            if glide then local finishingGlide=glide;glide=nil;finishingGlide.finish()end
         end
         local arrival=path.Destination or target
         assert((H.root().Position-arrival).Magnitude<=7,"Walking destination not reached")
@@ -412,6 +412,9 @@ return function(H)
             elseif current.StartId then rejected.Starts[current.StartId]=true
             elseif current.NavmeshId then error(why,0)
             else error(why,0)end
+            report.BlockedSegments=report.BlockedSegments or{}
+            report.BlockedSegments[#report.BlockedSegments+1]={FromId=current.FromId,ToId=current.ToId,StartId=current.StartId,
+                Target=tostring(current.Position),Position=tostring(H.root().Position),Reason=tostring(why)}
             report.ReplannedAfter=tostring(why)
         end
     end
