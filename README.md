@@ -1,3 +1,5 @@
+> Current startup: run Atlas separately, then run Feather. Feather loader v1.4.29 downloads only the assist bundle and never loads Atlas. Application version remains v1.8.322. Older release notes below describe historical behavior.
+
 Movement: [Tween and Atlas waypoint Walk modes](WALK_MOVEMENT.md) are available in Controls. Saved per account; the shared movement boundary covers Feather destinations and preserves action access/proximity checks.
 
 December19 / v1.8.254: Feather supports the grouped UI controls and field-token map in [Atlas 1.2](https://github.com/AttackerDestiny/ball2/blob/main/ball2.lua), alongside the existing Atlas1.0 bindings. Native pause/resume, managed spender controls, Field1, Fireflies, Coconut Crab and token-data integration were adapted. Tested on Uggy; existing pause/preferences and item receipts are preserved.
