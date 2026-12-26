@@ -17,5 +17,8 @@ describe('Feather data contracts',()=>{
  it('ignores nested non-feature values',()=>expect(features({a:true,b:{key:'secret'}})).toEqual({a:true}));
  it('validates the ingestion contract',()=>{expect(validateBody({name:'Example',honey:20,feather_status:{amulets:[]}}).name).toBe('Example');for(const body of [{name:''},{name:'X',honey:NaN},{name:'X',honey:2**54},{name:'X',features:{x:[]}},{name:'X',feather_status:{amulets:{}}}])expect(()=>validateBody(body)).toThrow();});
  it('has actual normal and gifted game PNGs for all46 bee types',()=>{expect(Object.keys(nativeBees)).toHaveLength(46);for(const entry of Object.values(nativeBees)){expect(entry.normal).toMatch(/_native\.png$/);expect(entry.gifted).toMatch(/_gifted\.png$/);}});
+ it('preserves console run identity and accepts an empty new-run log',()=>{const s=normalizeSnapshot({hive:{},progress:{console_session:'run-2',console_started_at:123,console:[]}});expect(s.progress.console_session).toBe('run-2');expect(s.progress.console_started_at).toBe(123);expect(s.progress.console).toEqual([]);});
+ it('excludes logs older than the reported session start',()=>{const s=normalizeSnapshot({progress:{console_started_at:100,console:[{at:99,message:'old'},{at:100,message:'new'},{at:101,message:'current'}]}});expect(s.progress.console?.map(l=>l.message)).toEqual(['new','current']);});
+ it('retains legacy console logs without a session boundary',()=>{const s=normalizeSnapshot({progress:{console:[{at:99,message:'legacy'}]}});expect(s.progress.console?.map(l=>l.message)).toEqual(['legacy']);});
  it('uses standard SHA-256 key hashing',async()=>expect(await sha256('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'));
 });
