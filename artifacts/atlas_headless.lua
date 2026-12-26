@@ -2179,11 +2179,43 @@ return function(H)
         for _,fn in ipairs(lifecycle)do fn()end
     end
     function screen:FindFirstChild()return nil end
-    local function log(level,...)
+    local lastLog
+    local function append(level,...)
         R.Log[#R.Log+1]={Level=level,At=H.time(),Values={...}}
         if #R.Log>50 then table.remove(R.Log,1)end
     end
+    local function signature(level,...)
+        local parts={level}
+        for _,value in ipairs({...})do parts[#parts+1]=tostring(value)end
+        return table.concat(parts,"\0")
+    end
+    local function log(level,...)
+        local key=signature(level,...)
+        if key==lastLog then return false end
+        lastLog=key;append(level,...);return true
+    end
     local logger={}
+    local work={}
+    local function clear(category,owner)
+        local active=work[category]
+        if active and(owner==nil or active.Owner==owner)then
+            if active.Connection then active.Connection:Disconnect()end
+            work[category]=nil
+        end
+    end
+    function logger.work(category,owner,...)
+        assert(owner~=nil,"Work log requires a lifecycle identity")
+        local active=work[category]
+        if active and active.Owner==owner then return false end
+        clear(category)
+        active={Owner=owner};work[category]=active
+        if typeof(owner)=="Instance"then
+            active.Connection=owner.Destroying:Connect(function()clear(category,owner)end)
+        end
+        lastLog=signature("log",...);append("log",...);return true
+    end
+    logger.workEnd=clear
+    lifecycle[#lifecycle+1]=function()for category in pairs(work)do clear(category)end end
     logger.toggle=function()end
     for _,name in ipairs({"log","warn","error","debug","table","print"})do logger[name]=function(...)log(name,...)end end
     local function passive()
@@ -4336,6 +4368,12 @@ return function(from, to, useCannon, nodes, links, rejected)
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
 			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
                 Steps=geometry and geometry.steps==true })
+            -- Native Clover ladder upper node lies outside the rung face. Approach
+            -- the real rung centre before stepping onto the top, using MoveTo only.
+            local point=nodePositions[parent]
+            if math.abs(point.X-108)<.1 and math.abs(point.Y-31)<.1 and math.abs(point.Z-189)<.1 then
+                table.insert(pathPoints,1,{Position=Vector3.new(102.8,35,185),Label="",Steps=true})
+            end
 			parent = cameFromEntry.parent
 		end
 	end
@@ -4718,7 +4756,7 @@ return function(H)
     local previous=H.root().Position;local stuck=0;local stationarySamples=0;local last=H.clock();local commanded=last
     local function arrived()
      if kind=='Night'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
-     if w.Steps then return (H.root().Position-w.Position).Magnitude<=4 end
+     if w.Steps then return (H.root().Position-w.Position).Magnitude<=2 end
      return flat(w.Position)<=4
     end
     while not arrived()do
@@ -51972,7 +52010,7 @@ end)()
 				end
 
 				reportStatus(3)
-				logger.log("Travelling to", name)
+				logger.work("toy:"..name,tostring((gameApi:Cache().ToyTimes or{})[name]or "unused"),"Travelling to",name)
 
 				if name == "Glue Dispenser" then
 					ok3 = nil
@@ -52010,7 +52048,7 @@ end)()
 					return
 				end
 				if not toyAdmission.inspect(name,false)then return end
-                    logger.log("Activating", name)
+                    -- Poll/activate silently after the initial work announcement.
 				if not input:pressActivateButton() then
 					logger.warn("Failed to activate", name)
 					toySelf.time[name] = os.clock()
@@ -52410,7 +52448,7 @@ end)()
 					end
 
 					reportStatus(3)
-					logger.log("Travelling to", name)
+					logger.work("toy:"..name,tostring((gameApi:Cache().ToyTimes or{})[name]or "unused"),"Travelling to",name)
 
 					if name == "Glue Dispenser" then
 						ok3 = nil
@@ -52448,7 +52486,7 @@ end)()
                         return
                     end
                     if not toyAdmission.inspect(name,false)then return end
-                    logger.log("Activating", name)
+                    -- Poll/activate silently after the initial work announcement.
                     if not input:pressActivateButton() then
 						logger.warn("Failed to activate", name)
 						toySelf.time[name] = os.clock()
@@ -53626,15 +53664,15 @@ end)()
 			local ok = not cfg.convert.convertHiveBalloon or not getHiveBalloon()
 
 			if ok then
-				logger.log("Converting honey")
+				logger.work("conversion",state.conversions or 0,"Converting honey")
 			elseif not cfg.convert.alwaysConvertBalloon then
 				if (buffs.Balloon and buffs.Balloon.Percent.Size.Y.Scale * 60 or 0) <= cfg.convert.convertHiveBalloonAt or not (not cfg.convert.convert6xBubbleBloat or not buffs.BubbleBloat or not (buffs.BubbleBloat.Size.Y.Scale > 0.8)) then
-					logger.log("Converting hive balloon")
+					logger.work("conversion",state.conversions or 0,"Converting hive balloon")
 				else
-					logger.log("Converting honey")
+					logger.work("conversion",state.conversions or 0,"Converting honey")
 				end
 			else
-				logger.log("Converting hive balloon")
+				logger.work("conversion",state.conversions or 0,"Converting hive balloon")
 			end
 
 			while not (not cfg.convert.convertHoney and not cfg.convert.convertHiveBalloon or not shouldConvert(nil, true)) do
@@ -53967,7 +54005,7 @@ farmPuffshroom = function(v119)
 		end
 
 		if not cfg.convert.convertHoney and not cfg.convert.convertHiveBalloon or not shouldConvert(true) then
-			logger.log(puffRarity, "Puffshroom (lvl:", puffLevel .. "): Found in", field.Name)
+			logger.work("puffshroom",puffshroom,puffRarity, "Puffshroom (lvl:", puffLevel .. "): Found in", field.Name)
 			setField(field.Name)
 
 			if not (not cfg.convert.autoHoneyMask and not cfg.combat.demonmask or not (false or cfg.convert.defaultMask ~= "Demon Mask")) then
@@ -54785,7 +54823,7 @@ do
 		elseif sprout then
 			local stats = discord.stats
 			stats["Total Sprouts"] = stats["Total Sprouts"] + 1
-			logger.log("Sprout: Found in", sproutField.Name, "(" .. sproutType .. ")")
+			logger.work("sprout",sprout,"Sprout: Found in", sproutField.Name, "(" .. sproutType .. ")")
 			setField(sproutField.Name)
 			local now = os.clock()
 
@@ -55184,7 +55222,7 @@ do
 		setField("Mountain Top Field")
 
 		if not v126 then
-			logger.log("Killing Mondo Chick")
+			logger.work("mondo",mondo,"Killing Mondo Chick")
 		end
 
 		local exitTo = nil
@@ -55948,7 +55986,7 @@ local collected=collectTarget(constraints)
 
 							reportStatus(3)
 							setField(field.Name)
-							logger.log((v131 == "giftedvicious" and "Gifted " or "") .. "Vicious Bee (lvl", v132 .. "): Found in", field.Name)
+							logger.work("vicious",k,(v131 == "giftedvicious" and "Gifted " or "") .. "Vicious Bee (lvl", v132 .. "): Found in", field.Name)
 							goToField()
 							task.wait(0.2)
 
@@ -56016,7 +56054,7 @@ local collected=collectTarget(constraints)
 						tracked.windy[k] = nil
 					elseif not (not availableFields[field2.Name] or not ((field2.Name ~= "Coconut Field" or mobCooldown(monsterSpawners.CoconutCrab)) and v130(field2, k.Position))) then
 						reportStatus(3)
-						logger.log("Windy Bee: Found in", field2.Name)
+						logger.work("windy",k,"Windy Bee: Found in", field2.Name)
 						setField(field2.Name)
 						goToField()
 						local now = os.clock()
@@ -56121,7 +56159,7 @@ local collected=collectTarget(constraints)
 											if not v130(field) then
 												break
 											end
-											logger.log("Windy Bee: Found in", field.Name)
+											logger.work("windy",k,"Windy Bee: Found in", field.Name)
 											local stats2 = discord.stats
 											stats2["Total Windy Kills"] = stats2["Total Windy Kills"] + 1
 										end
@@ -56699,15 +56737,6 @@ local collected=collectTarget(constraints)
 					v132.text = text
 					v132.texttime = os.clock()
 					logger.log(text)
-				else
-					local texttime = v132.texttime
-
-					if os.clock() - texttime > 30 then
-						v132.text = text
-						v132.texttime = os.clock()
-						logger.log(text)
-						return
-					end
 				end
 			end,
 		}

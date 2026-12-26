@@ -46,6 +46,19 @@ local health=getHumanoid()
 if(-not $crab.Contains($healthNeedle)){throw 'Coconut health guard boundary changed'}
 $crab=$crab.Replace($healthNeedle,$healthGuard.Trim())
 $source=$source.Substring(0,$crabStart)+$crab+$source.Substring($crabEnd)
+# Announce one actual event/work identity, then leave all polling silent.
+$source=$source.Replace('logger.log((v131 == "giftedvicious" and "Gifted " or "") .. "Vicious Bee (lvl",','logger.work("vicious",k,(v131 == "giftedvicious" and "Gifted " or "") .. "Vicious Bee (lvl",')
+$source=$source.Replace('logger.log("Windy Bee: Found in",','logger.work("windy",k,"Windy Bee: Found in",')
+$source=$source.Replace('logger.log("Sprout: Found in",','logger.work("sprout",sprout,"Sprout: Found in",')
+$source=$source.Replace('logger.log(puffRarity, "Puffshroom (lvl:",','logger.work("puffshroom",puffshroom,puffRarity, "Puffshroom (lvl:",')
+$source=$source.Replace('logger.log("Killing Mondo Chick")','logger.work("mondo",mondo,"Killing Mondo Chick")')
+$source=$source.Replace('logger.log("Travelling to", name)','logger.work("toy:"..name,tostring((gameApi:Cache().ToyTimes or{})[name]or "unused"),"Travelling to",name)')
+$source=$source.Replace('logger.log("Activating", name)','-- Poll/activate silently after the initial work announcement.')
+$source=$source.Replace('logger.log("Converting honey")','logger.work("conversion",state.conversions or 0,"Converting honey")')
+$source=$source.Replace('logger.log("Converting hive balloon")','logger.work("conversion",state.conversions or 0,"Converting hive balloon")')
+$questRepeat='(?s)\s*else\s*local texttime = v132.texttime\s*if os.clock\(\) - texttime > 30 then.*?\n\s*end(?=\n\s*end\n\s*end,)'
+if(([regex]::Matches($source,$questRepeat)).Count-ne1){throw 'Quest periodic log boundary changed'}
+$source=[regex]::Replace($source,$questRepeat,'')
 # One native availability gate for every toy, before travel and at activation.
 $toyFactory=[IO.File]::ReadAllText((Join-Path $project 'atlas_toy_admission.luau'))
 $toyCode=@'

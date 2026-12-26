@@ -269,6 +269,12 @@ return function(from, to, useCannon, nodes, links, rejected)
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
 			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label, FromId=cameFromEntry.parent, ToId=parent,
                 Steps=geometry and geometry.steps==true })
+            -- Native Clover ladder upper node lies outside the rung face. Approach
+            -- the real rung centre before stepping onto the top, using MoveTo only.
+            local point=nodePositions[parent]
+            if math.abs(point.X-108)<.1 and math.abs(point.Y-31)<.1 and math.abs(point.Z-189)<.1 then
+                table.insert(pathPoints,1,{Position=Vector3.new(102.8,35,185),Label="",Steps=true})
+            end
 			parent = cameFromEntry.parent
 		end
 	end

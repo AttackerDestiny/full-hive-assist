@@ -53,7 +53,7 @@ return function(H)
     local previous=H.root().Position;local stuck=0;local stationarySamples=0;local last=H.clock();local commanded=last
     local function arrived()
      if kind=='Night'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
-     if w.Steps then return (H.root().Position-w.Position).Magnitude<=4 end
+     if w.Steps then return (H.root().Position-w.Position).Magnitude<=2 end
      return flat(w.Position)<=4
     end
     while not arrived()do

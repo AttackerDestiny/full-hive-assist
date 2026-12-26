@@ -32,6 +32,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_native_fps.luau')+')()(compile('+(Literal 'feather_native_fps.luau')+')());total+=r.passed;print("nativeFPS",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_fps.luau')+')()(compile('+(Literal 'feather_fps.luau')+')());total+=r.passed;print("fpsVisuals",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_base_config.luau')+')()('+(Literal 'artifacts/atlas_headless.lua')+');total+=r.passed;print("atlasBaseConfig",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_work_logging.luau')+')()(compile('+(Literal 'atlas_headless_controls.luau')+')());total+=r.passed;print("workLogging",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_headless.luau')+')()(compile('+(Literal 'atlas_headless_controls.luau')+')(),compile('+(Literal 'atlas_v12_control.luau')+')(),'+(Literal 'artifacts/atlas_headless.lua')+',runtime);total+=r.passed;print("headless",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_hive_level_runtime.luau')+')();local r=t('+(Literal 'background_runtime.luau')+',compile('+(Literal 'hive_level_policy.luau')+')());total+=r.passed;print("hiveLevelRuntime",r.passed)end'+"`n"
     $code+='do local t=compile('+(Literal 'tests/test_hive_level_policy.luau')+')();local r=t(compile('+(Literal 'hive_level_policy.luau')+')());total+=r.passed;print("hiveLevel15",r.passed)end'+"`n"

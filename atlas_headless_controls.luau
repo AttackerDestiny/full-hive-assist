@@ -13,11 +13,43 @@ return function(H)
         for _,fn in ipairs(lifecycle)do fn()end
     end
     function screen:FindFirstChild()return nil end
-    local function log(level,...)
+    local lastLog
+    local function append(level,...)
         R.Log[#R.Log+1]={Level=level,At=H.time(),Values={...}}
         if #R.Log>50 then table.remove(R.Log,1)end
     end
+    local function signature(level,...)
+        local parts={level}
+        for _,value in ipairs({...})do parts[#parts+1]=tostring(value)end
+        return table.concat(parts,"\0")
+    end
+    local function log(level,...)
+        local key=signature(level,...)
+        if key==lastLog then return false end
+        lastLog=key;append(level,...);return true
+    end
     local logger={}
+    local work={}
+    local function clear(category,owner)
+        local active=work[category]
+        if active and(owner==nil or active.Owner==owner)then
+            if active.Connection then active.Connection:Disconnect()end
+            work[category]=nil
+        end
+    end
+    function logger.work(category,owner,...)
+        assert(owner~=nil,"Work log requires a lifecycle identity")
+        local active=work[category]
+        if active and active.Owner==owner then return false end
+        clear(category)
+        active={Owner=owner};work[category]=active
+        if typeof(owner)=="Instance"then
+            active.Connection=owner.Destroying:Connect(function()clear(category,owner)end)
+        end
+        lastLog=signature("log",...);append("log",...);return true
+    end
+    logger.workEnd=clear
+    lifecycle[#lifecycle+1]=function()for category in pairs(work)do clear(category)end end
     logger.toggle=function()end
     for _,name in ipairs({"log","warn","error","debug","table","print"})do logger[name]=function(...)log(name,...)end end
     local function passive()
