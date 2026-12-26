@@ -261,7 +261,7 @@ return function(runtime)
     end
     do
         local source=assert(runtime:match("(local function hiveLandingCheck%(%).-)\nlocal function run%(%)"))
-        local make=assert(loadstring("return function(env,Report,root,move,release,task) local player={UserId=7};local game={JobId='test'};local Config={};local function checkStop()end;local function near()end;local function hiveFloor()return 'verified-pad'end;"..source.." return hiveLandingCheck end"))()
+        local make=assert(loadstring("return function(env,Report,root,move,release,task) local player={UserId=7,Character={FindFirstChildOfClass=function()return{FloorMaterial='ground'}end,FindFirstChild=function()end}};local Enum={Material={Air='air'}};local game={JobId='test'};local Config={};local function checkStop()end;local function near()end;local function hiveFloor()return 'verified-pad'end;"..source.." return hiveLandingCheck end"))()
         local function fixture(flag)
             local request={State='requested',Owner=7,Job='test'};local e={FullHiveLandingCheck=request}
             if flag then e[flag]={}end
