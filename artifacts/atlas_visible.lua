@@ -1095,6 +1095,9 @@ end
 local threads = { list = {} }
 local connections = { list = {} }
 
+local startPaused=getgenv().WallahiStartPaused
+getgenv().WallahiStartPaused=nil
+if type(startPaused)=="boolean"then state.stop=startPaused end
 local createVisibleNativeCall=(function()
 -- A yielding native call must remain a Lua function, not a C-closure boundary.
 return function(H)

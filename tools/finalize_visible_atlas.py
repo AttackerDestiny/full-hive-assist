@@ -12,7 +12,10 @@ s=s.replace('atlasStartupRequire(','wallahiStartupRequire(')
 # Preserve the native identity/task ownership, but remove the yielding C wrapper.
 a=s.index('gameApi.SetupSecureCall = function()');b=s.index('-- Select a live, accessible tracked planter',a)
 secure=(ROOT/'atlas_secure_call.luau').read_text(encoding='utf-8')
-code="""local createVisibleNativeCall=(function()
+code="""local startPaused=getgenv().WallahiStartPaused
+getgenv().WallahiStartPaused=nil
+if type(startPaused)=="boolean"then state.stop=startPaused end
+local createVisibleNativeCall=(function()
 __FACTORY__
 end)()
 gameApi.SetupSecureCall=function()
