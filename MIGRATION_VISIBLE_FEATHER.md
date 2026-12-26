@@ -8,3 +8,9 @@ Feather retains the visible WindUI window, settings, route and hive views. Nativ
 Production start.luau loads official Atlas and the published Feather core. It never loads artifacts/atlas_headless.lua. The runtime does not depend on the headless registry, and the build excludes feather_quiet_hud.luau. Archived headless artifacts remain reference files only.
 
 Verification: Luau compilation and 11,675 isolated checks passed before deployment. Natural route coverage and live item outcomes are not inferred from these checks.
+
+## Live verification
+
+Yzzz450, server 43396325-477b-4144-9a95-e46ab1083ef1: native MCP read confirmed FullHiveVersion 1.8.318, FullHiveRunning true, FullHiveStatus.Enabled true, FeatherRenderer WindUI, FeatherVersion 1.8.318, and official Atlas Completed true. No runtime error was returned. Maintenance record remains loading while the assist runs synchronously; active version and UI were independently verified.
+
+The other four sessions in the initial inventory timed out and disconnected before deployment. The final inventory contained only this Yzzz session; other accounts are not claimed updated. No persistent reconnect watcher was installed.
