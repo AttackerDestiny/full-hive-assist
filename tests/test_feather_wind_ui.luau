@@ -87,13 +87,7 @@ return function(adapter)
     check(window.selected=="Stats","Route can return to Stats")
     registered["Controls/Button/Re-execute script"].config.Callback()
     check(restarts==1 and stop==0,"Reload button dispatches only the safe restart callback")
-    local speedRow=registered["Controls/Slider/Tween speed"]
-    check(speedRow.config.Value.Min==1 and speedRow.config.Value.Max==40 and speedRow.config.Value.Default==6,"Tween speed slider bounds")
-    speedRow.config.Callback(27)
-    check(registered.speed==27,"Tween speed dispatches to runtime")
-    local movement=registered["Controls/Dropdown/Movement mode"]
-    check(movement.config.Value=="Walk"and #movement.config.Values==2,"Movement selector shows saved mode and two choices")
-    movement.config.Callback("Tween");check(registered.movement=="Tween","Movement selection dispatches to runtime")
+    check(not registered["Controls/Slider/Tween speed"] and not registered["Controls/Dropdown/Movement mode"],"Visible UI cannot reenable removed movement hacks")
     local stopRow=registered["Controls/Toggle/Assist enabled"]
     local farmRow=registered["Controls/Toggle/Super Material Farm"]
     check(farmRow and farmRow.config.Value==false,"Material farm defaults off")

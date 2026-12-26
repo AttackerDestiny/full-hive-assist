@@ -1,7 +1,7 @@
 -- Exercises the actual runtime helpers in isolation; no game mutations/remotes.
 return function(runtime)
     local helpers=assert(runtime:match("(local CHARACTER_UNAVAILABLE = {}.-)\nlocal function distance"),"Character helpers missing")
-    local recovery=assert(runtime:match("(local function runWithCharacterRecovery%(%)%s.-)\nlocal function makeUI"),"Recovery loop missing")
+    local recovery=assert(runtime:match("(local function runWithCharacterRecovery%(%)%s.-)\nlocal makeUI="),"Recovery loop missing")
     local factory=assert(loadstring("return function(player,env,Report,run,release,checkStop,task)\nlocal STATS_READ_TIMEOUT={}\nlocal PAUSE_REQUESTED={}\nlocal lastTimedStatsRead,recoveredStatsRead;local game={JobId='job'};player.UserId=player.UserId or 1;\n"..helpers.."\n"..recovery..
         "\nreturn runWithCharacterRecovery,root,characterRoot,CHARACTER_UNAVAILABLE,MOVEMENT_TIMEOUT,STATS_READ_TIMEOUT,PAUSE_REQUESTED,function(r)lastTimedStatsRead=r end,function()return recoveredStatsRead end\nend"))()
     local checked=0

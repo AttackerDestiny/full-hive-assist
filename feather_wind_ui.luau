@@ -358,11 +358,7 @@ function UI.mount(parent,overlay,version,callbacks)
                 if callbacks.reexecute then callbacks.reexecute() end
                 restarting=false
             end})
-        controls:Dropdown({Title="Movement mode",Desc="Walk uses Atlas waypoint paths and enabled shortcuts.",
-            Values={"Tween","Walk"},Value=callbacks.movementMode and callbacks.movementMode()or"Walk",
-            Callback=callbacks.setMovementMode})
-        controls:Slider({Title="Tween speed",Desc="1 = 10 studs/second; 6 = 60; 40 = 400. Updates active movement.",
-            Step=1,Value={Min=1,Max=40,Default=callbacks.tweenSpeed()},Callback=callbacks.setTweenSpeed})
+        controls:Paragraph({Title="Movement",Desc="Native walking with Atlas waypoint paths and enabled shortcuts."})
         local status=overview:Paragraph({Title="Starting",Desc="Preparing progression..."})
         local hive=overview:Paragraph({Title="Hive",Desc="Waiting for hive data..."})
         local jellyGoal=overview:Paragraph({Title="Jelly rolling",Desc="Waiting for a hive plan"})

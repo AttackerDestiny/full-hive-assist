@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.317"
+local SCRIPT_VERSION = "1.8.318"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -103,12 +103,6 @@ end
 local atlasV12=createAtlasV12Control({attached=function(part)
     for _,tab in ipairs(atlasTabs(uiParent()))do if part:IsDescendantOf(tab)then return true end end
     return false
-end,headless=function()
-    local h=env.FullHiveAtlasHeadless
-    if h then
-        assert(h.Owner==game.Players.LocalPlayer.UserId and h.Job==game.JobId and h.Alive and h.Ready,"Headless Atlas is not ready for this session")
-        return h
-    end
 end,root=uiParent,clock=os.clock,wait=task.wait,values=atlasValues,
     call=function(callback)return atlasAccess(callback)end,
     connections=function(signal)return getconnections(signal)end,
@@ -245,7 +239,7 @@ env.FullHiveVersion = SCRIPT_VERSION
 env.FullHivePreviousReport = env.FullHiveReport
 local Report = {Version=SCRIPT_VERSION, Phase="starting", Actions=0, RoyalJellyUsed=0, DryRun=Config.DryRun,StartedAt=os.time()}
 Report.ConsoleSession=game.JobId..":"..game:GetService("HttpService"):GenerateGUID(false)
-local consoleAtStart=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log
+local consoleAtStart=nil
 local dashboardConsoleBoundary={Log=consoleAtStart,Entry=consoleAtStart and consoleAtStart[#consoleAtStart]}
 Report.MovementMode=Config.MovementMode
 Report.PauseRequested=savedPreferences.AssistEnabled==false
@@ -712,8 +706,6 @@ local function syncHideTokens()
                 end,
                 animator=function()return require(assert(game.ReplicatedStorage:FindFirstChild("CollectiblesAnimator"),"CollectiblesAnimator unavailable"))end,
                 bridge=function()
-                    local h=env.FullHiveAtlasHeadless
-                    if h and h.Ready and h.Alive then return h.Native.TokenFilter,h.Native.Tracked end
                     local nativeFilter,nativeTracked,detected=atlasAccess(atlasV12Tokens)
                     if detected then return nativeFilter,nativeTracked end
                     local found,row=pcall(atlasAccess,atlasNamedToggleRaw,"Hide Tokens","tokens")
@@ -879,8 +871,6 @@ local function move(part,pickup)
                 capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
                 functions=function()return filtergc("function",{Constants={"No path found"},IgnoreExecutor=false},false)end,
                 nativeBinding=function()
-                    local native=env.FullHiveAtlasHeadless
-                    if native and native.Ready and native.WalkBinding then return native.WalkBinding end
                     local patch=env.AtlasNativeWalkPatch
                     if patch and patch.State=="installed"and patch.Owner==player.UserId and patch.Job==game.JobId
                         and patch.Anchor and patch.Anchor.Parent~=nil then return patch.FeatherBinding end
@@ -897,7 +887,7 @@ local function move(part,pickup)
                     end
                     return atlasValues(f)
                 end,
-                alive=function(cfg)return (env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Ready or atlasWindow(uiParent())~=nil)and type(cfg.vars)=="table"end,
+                alive=function(cfg)return (atlasWindow(uiParent())~=nil)and type(cfg.vars)=="table"end,
                 root=root,character=function()return player.Character end,
                 humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,
                 check=pauseCheckpoint,clock=os.clock,wait=function()game:GetService("RunService").Heartbeat:Wait()end,
@@ -1651,8 +1641,6 @@ local function initializeProgression()
         spec=coconutSpec,allowed=coconutAllowed,acquire=acquire,release=release,move=move,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
         tracker=function()
-            local h=env.FullHiveAtlasHeadless
-            if h and h.Ready and h.Alive then return h.Native.Tracked end
             local hook=env.FullHiveTokenVisualHook
             local owner=hook and hook.Owner
             if owner and owner.Enabled and owner.Tracked then return owner.Tracked end
@@ -1845,7 +1833,7 @@ local function ensureRollTask(p)
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
 end
 local function initializeAtlasConditions()
-    if not env.FullHiveAtlasHeadless and not Config.DryRun and not Report.PauseRequested and not env.FeatherAtlasActionMaintenance then
+    if not Config.DryRun and not Report.PauseRequested and not env.FeatherAtlasActionMaintenance then
         local installButton,installCell,installCallback,installBefore,installPaused
         local installed,why=pcall(function()
             checkStop()
@@ -3049,27 +3037,194 @@ local function runWithCharacterRecovery()
         Report.Activity="Refreshing hive data before continuing"
     end
 end
-local function makeUI()
-    local h=env.FullHiveAtlasHeadless
-    if h then
-        assert(h.Ready and h.Alive and h.Owner==player.UserId and h.Job==game.JobId,"Headless Atlas session is not ready")
-        Report.Headless=true
-    else
-        -- The official Atlas release owns its UI instead of publishing the
-        -- private headless registry. Feather can still attach to its native
-        -- controls through atlasWindow/atlasAccess.
-        assert(atlasWindow(uiParent()),"Official Atlas window is unavailable")
-        Report.Headless=false
-    end
-    if not Config.DryRun then
-        createQuietHUD({env=env,player=player,job=game.JobId,heartbeat=game:GetService("RunService").Heartbeat,
-            format=loadModule(game.ReplicatedStorage.NumberCommas)})
-    end
-    Report.AtlasBaseConfig=h and h.Native and h.Native.BaseConfig~=nil or false
-    env.FullHiveHeadlessControls={Owner=player.UserId,Job=game.JobId,
-        Stop=function()env.FullHiveStop=true end,
-        Pause=function(value)Report.PauseRequested=value==true;saveSettings()end}
+local makeUI=(function()
+local function makeStatusGui()
+    local pg=waitForChild(player,"PlayerGui")
+    local old=pg:FindFirstChild("FullHiveStatus"); if old then old:Destroy() end
+    local parent=uiParent()
+    old=parent:FindFirstChild("FullHiveStatus"); if old then old:Destroy() end
+    local gui=Instance.new("ScreenGui"); gui.Name="FullHiveStatus"; gui.ResetOnSpawn=false; gui.DisplayOrder=10000; gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; gui.Parent=parent
+    return gui,parent
 end
+local function readUIStatus()
+    local c=Report.Counts or {}
+    local progress=Report.Stage=="early" and string.format("Baby %d/4 | Music %d/4 | Shy %d/3",c.Baby or 0,c.Music or 0,c.Shy or 0)
+        or string.format("Actions %d | Jelly used %d",Report.Actions,Report.RoyalJellyUsed)
+    local active=Report.ActiveTarget
+    if active then
+        progress=string.format("Slot (%d,%d) | %s",active.X,active.Y,
+            Report.CollectorFallback and (active.Reason=="gifted-collector-fallback" and "100-jelly gifted recovery" or "100-jelly collector recovery") or active.Reason)
+    end
+    local pg=Report.Progression or {}
+    local status=pg.Status or {}
+    local title=pg.Gear and ("Target: "..pg.Gear) or pg.AllMaterialDeferred and "Waiting for material drops or unlocks"
+        or pg.DeferredRequirementGear and next(pg.DeferredRequirementGear)and "Waiting for gear unlocks"or"Gear route complete"
+    local lines={title}
+    lines[#lines+1]=status.label or pg.Reason or pg.Action or "Inspecting gear"
+    if pg.Gear then
+        local requirements=FeatherWindUI.describeGear(pg,true):match("^[^\n]*\n(.*)$")
+        if requirements then lines[#lines+1]=requirements end
+    end
+    if pg.FundsRequired and(pg.MissingRJ or pg.RequiredTickets)then
+        local function money(n)
+            if n>=1000000000 then return string.format("%.2fB",n/1000000000) end
+            if n>=1000000 then return string.format("%.1fM",n/1000000) end
+            return tostring(math.floor(n))
+        end
+        local missing=pg.RequiredTickets and(pg.RequiredTickets.." tickets")or(pg.MissingRJ.." jelly")
+        lines[#lines+1]="Need "..missing.." | Honey "..money(pg.Honey or 0).."/"..money(pg.FundsRequired)
+    end
+    local blender=Report.Blender
+    if blender and blender.Recipe then
+        lines[#lines+1]="Blender: "..blender.Recipe.." x"..tostring(blender.Count).." | "
+            ..(blender.Complete and "ready to collect" or math.ceil(blender.RemainingSeconds or 0).."s left")
+    end
+    local bg=Report.Background or {}
+    local slots=tostring(Report.Slots or "?").." slots"
+    local jelly=tostring(Report.RoyalJelly or 0).." jelly"
+    local refill=(Report.QuotaInventoryOnly or Report.DiscoveryOwnedJelly)and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
+    local giftedTypes=Report.DiscoveredGiftedTypes
+    local uiStats={}
+    if Cache and Types then
+        local ok,stats=pcall(function()return Cache:Get()end)
+        if ok then uiStats=stats;if giftedTypes==nil then giftedTypes=FeatherWindUI.giftedDiscoveryCount(stats,Types)end end
+    end
+    return {
+        giftedTypes=giftedTypes,
+        planters=Report.Planters,
+        mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease),
+        phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
+        activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
+            or (env.FullHiveStarRunning and env.AutoGiftedStarReport and
+                (env.AutoGiftedStarReport.Error or env.AutoGiftedStarReport.Activity or env.AutoGiftedStarReport.Phase))
+            or (Report.PauseRequested and Report.Phase~="paused" and env.FullHiveRunning and "Pausing after the current action...")
+            or Report.Activity or Report.Phase),
+        progress=progress,gear=table.concat(lines,"\n"),
+        gearTarget=FeatherWindUI.describeGear(pg),
+        gearQueues=FeatherWindUI.describeQueues(pg),
+        materialFarm=FeatherWindUI.describeMaterialFarm(Report.SuperMaterialFarm,
+            Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
+        hideTokensEnabled=Config.HideTokens,
+        hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
+        jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
+        nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
+        background="Amulets: "..tostring(bg.Amulet or "Inspecting")
+            .."\nFireflies: "..tostring(bg.Fireflies or "Inspecting Sparkles quests")
+            .."\nQuest assist: "..tostring(bg.Quest or "Inspecting")
+            .."\nVicious: "..tostring(bg.Vicious or "Waiting for Mother Bear completion")
+            .."\nAtlas Coconut Crab: "..tostring(bg.CoconutCrab or "Waiting for Vicious level 12"),
+        slots=slots,jelly=jelly,refill=refill,metrics=slots.."  |  "..jelly.."  |  "..refill,
+        finished=not env.FullHiveRunning,
+        enabled=not Report.PauseRequested and env.FullHiveRunning,
+    }
+end
+local function watchUI(gui,render,isVisible)
+    task.spawn(function()
+        while gui.Parent do
+            if not isVisible or isVisible() or not env.FullHiveRunning then
+                local state=readUIStatus()
+                render(state)
+                if state.finished then break end
+            end
+            task.wait(0.75)
+        end
+    end)
+end
+local function setAssistEnabled(enabled)
+    if env.FullHiveRunning and not env.FullHiveStop then
+        Report.PauseRequested=not enabled
+        saveSettings()
+    end
+end
+local function setBlenderTickets(enabled)
+    Config.UseBlenderTickets=enabled
+    env.FullHiveConfig=env.FullHiveConfig or {}
+    env.FullHiveConfig.UseBlenderTickets=enabled
+    saveSettings()
+end
+local function setSuperMaterialFarm(enabled)
+    Config.SuperMaterialFarm=enabled==true
+    env.FullHiveConfig=env.FullHiveConfig or {}
+    env.FullHiveConfig.SuperMaterialFarm=Config.SuperMaterialFarm
+    saveSettings()
+    if not enabled and materialFarm and not materialFarmBusy then materialFarm.restore() end
+end
+local function hiveSnapshot()
+    if not Cache or not Types then return nil end
+    return Cache:Get(),Types,Report.ActiveTarget
+end
+local function makeUI()
+    local gui,parent=makeStatusGui()
+    local openHive,openRoute
+    local function routeSnapshot()
+        if not progression or not Cache then return nil end
+        local route=progression.route(Cache:Get());route.hiveStage=Report.Stage
+        return route
+    end
+    local wind,windError=FeatherWindUI.mount(parent,gui,SCRIPT_VERSION,{
+        unload=function()
+            if Report.UnloadRequested then return end
+            Report.UnloadRequested=true
+            Report.UnloadStatus="Unloading safely; waiting for current work and cleanup"
+            env.FullHiveStop=true
+            task.spawn(function()
+                while env.FullHiveRunning do task.wait(0.1) end
+                if env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
+                    or env.FullHiveStarRunning or env.AutoGiftedStarRunning or env.FullHiveAtlasOwned or Report.CleanupError then
+                    Report.UnloadStatus="Unload blocked by unresolved work or cleanup; UI retained for review"
+                    Report.UnloadRequested=false
+                    return
+                end
+                gui:Destroy()
+            end)
+        end,
+        routeSnapshot=routeSnapshot,
+        viewRoute=function()if openRoute then openRoute()end end,
+        reexecute=function()
+            task.spawn(function()
+                local ok,why=pcall(function()
+                    assert(not env.FullHiveReloadBusy,"A restart is already in progress")
+                    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/main/start.luau?reload="..tostring(os.time()),true)
+                    assert(compile(source))()
+                end)
+                if not ok then Report.RestartError=tostring(why);warn("[Feather restart] "..tostring(why)) end
+            end)
+        end,
+        viewHive=function() if openHive then openHive() end end,
+        assistEnabled=function() return not Report.PauseRequested end,
+        setAssistEnabled=setAssistEnabled,
+        ticketsEnabled=function() return Config.UseBlenderTickets end,
+        setTickets=setBlenderTickets,
+        materialFarmEnabled=function() return Config.SuperMaterialFarm end,
+        setMaterialFarm=setSuperMaterialFarm,
+        plantersEnabled=function()return Config.AutoPlanters end,
+        setPlanters=function(value)
+            Config.AutoPlanters=value==true
+            saveSettings()
+        end,
+        hideTokensEnabled=function()return Config.HideTokens end,
+        setHideTokens=function(value)
+            Config.HideTokens=value==true
+            env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.HideTokens=Config.HideTokens
+            saveSettings();syncHideTokens()
+        end,
+    })
+    if wind then
+        gui:SetAttribute("FeatherRenderer","WindUI")
+        openHive=createHiveView(gui,wind.showWindow,nil,hiveSnapshot)
+        openRoute=createRouteDashboard.mount(gui,wind.showWindow,routeSnapshot,FeatherWindUI.describeRouteGear,wind.openRouteList)
+        FeatherWindUI.mountToggle(parent,gui,wind.syncVisibility)
+        watchUI(gui,wind.render,wind.isVisible)
+    else
+        Report.UIWarning=windError
+        gui:SetAttribute("FeatherRenderer","Unavailable")
+        warn("[Full Hive] WindUI unavailable: "..windError)
+        FeatherWindUI.mountToggle(parent,gui)
+    end
+    gui:SetAttribute("FeatherVersion",SCRIPT_VERSION)
+end
+return makeUI
+end)()
 local function startMaterialFarmBackground()
     materialFarmThread=task.spawn(function()
         local setIdentity=setthreadidentity or setidentity
@@ -3124,19 +3279,19 @@ local function startDashboardPublisher()
         encode=function(v)return FeatherDashboard.encode(function(x)return http:JSONEncode(x)end,v)end,config=function()return env.FullHiveDashboard end,
         snapshot=function()
             local core=player:FindFirstChild("CoreStats");local pollen=core and core:FindFirstChild("Pollen")
-            local native=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Native
+            local native=nil
             local state=native and native.State
             local elapsed=state and type(state.start)=="number"and os.clock()-state.start
             local rate=elapsed and elapsed>0 and type(state.honeyatstart)=="number"and (Cache:Get().Honey-state.honeyatstart)*3600/elapsed or nil
             return FeatherDashboard.snapshot({stats=Cache:Get(),types=Types,report=Report,name=player.Name,userId=player.UserId,
-                console=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log,consoleBoundary=dashboardConsoleBoundary,paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
+                console=nil,consoleBoundary=dashboardConsoleBoundary,paused=Report.PauseRequested==true or env.FullHiveStop==true,pollen=pollen and pollen.Value,honeyPerHour=rate,
                 features={assist=Config.AssistEnabled~=false,material_farm=Config.SuperMaterialFarm,planters=Config.AutoPlanters,hide_tokens=Config.HideTokens,movement="Walk"}})
         end})
     Report.Dashboard=dashboardPublisher
     env.FullHiveDashboardExport=function()
         local s=Cache:Get()
         return FeatherDashboard.snapshot({stats=s,types=Types,report=Report,name=player.Name,userId=player.UserId,
-            console=env.FullHiveAtlasHeadless and env.FullHiveAtlasHeadless.Log,consoleBoundary=dashboardConsoleBoundary})
+            console=nil,consoleBoundary=dashboardConsoleBoundary})
     end
     dashboardThread=task.spawn(function()
         while env.FullHiveRunning and not env.FullHiveStop do dashboardPublisher.step();task.wait(5)end
