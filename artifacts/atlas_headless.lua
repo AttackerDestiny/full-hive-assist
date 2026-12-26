@@ -5335,6 +5335,38 @@ end)()
 		task.wait(0.2)
 	end
 
+	local confirmGummyContact=(function()
+-- Observe real statue contact; a collidable part need not overlap the character.
+return function(H)
+ local character=H.character()
+ local touchedAt
+ local function own(part)
+  return part and part:IsDescendantOf(character)
+ end
+ local connection=H.model.Touched:Connect(function(part)
+  if own(part)then touchedAt=H.clock()end
+ end)
+ local ok,ready=pcall(function()
+  H.move();H.jump()
+  local deadline=H.clock()+10
+  while H.clock()<deadline do
+   assert(H.character()==character and H.healthy(),'Gummy approach character changed')
+   if H.model.CanTouch then
+    for _,part in ipairs(H.model:GetTouchingParts())do
+     if own(part)then touchedAt=H.clock();break end
+    end
+    if touchedAt and H.clock()-touchedAt<1 then return true end
+   end
+   H.wait()
+  end
+  return false
+ end)
+ connection:Disconnect()
+ if not ok then error(ready,0)end
+ return ready
+end
+
+end)()
 	handlers["Glue Dispenser"] = function(target)
 		if distanceTo(target) > 500 then
             local env=(getgenv and getgenv())or _G
@@ -5348,31 +5380,11 @@ end)()
             assert(portalFloor and portalFloor.Normal.Y>.65,"Gummy portal supporting floor unavailable")
             goTo(portalFloor.Position+Vector3.new(0,3,0),"Gummy Bee portal")
             waitForLanding()
-            getHumanoid():MoveTo(getRootPart().Position)
-            disableJumpRequests() -- One jump to expose the native portal prompt.
-            local ready=false;local now=os.clock();local contactSince
-            local contactParams=OverlapParams.new()
-            contactParams.FilterType=Enum.RaycastFilterType.Include
-            contactParams.FilterDescendantsInstances={localPlayer.Character}
-            while os.clock()-now<10 do
-                local root=getRootPart();local h=getHumanoid();local contact=false
-                if h.Health>0 and model.CanTouch then
-                    for _,part in ipairs(workspace:GetPartsInPart(model,contactParams))do
-                        if part.Parent==localPlayer.Character then contact=true;break end
-                    end
-                    if not contact then
-                        local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={model}
-                        local hit=workspace:Raycast(root.Position,Vector3.new(0,-(h.HipHeight+root.Size.Y/2+.6),0),params)
-                        contact=hit~=nil and h.FloorMaterial~=Enum.Material.Air
-                    end
-                end
-                if contact then
-                    contactSince=contactSince or os.clock()
-                    if os.clock()-contactSince>=.1 then ready=true;break end
-                else contactSince=nil end
-                h:MoveTo(model.Position)
-                RunService.Heartbeat:Wait()
-            end
+            local ready=confirmGummyContact({model=model,character=function()return localPlayer.Character end,
+                healthy=function()return getHumanoid().Health>0 end,clock=os.clock,
+                move=function()getHumanoid():MoveTo(model.Position)end,jump=disableJumpRequests,
+                wait=function()RunService.Heartbeat:Wait()end})
+            local now
             if not ready then logger.warn("Gummy statue contact not confirmed; no Gumdrop used");error("return",0)end
             local before=gameApi:Cache({"Eggs","Gumdrops"})
             if type(before)~="number"or before<1 then error("return",0)end

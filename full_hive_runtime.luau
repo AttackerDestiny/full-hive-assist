@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.316"
+local SCRIPT_VERSION = "1.8.317"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3157,6 +3157,7 @@ if not ok then
     if not stoppedByUser then Report.Error=err; warn("[Full Hive] "..err) end
 end
 env.FullHiveRunning=false
+
 
 
 

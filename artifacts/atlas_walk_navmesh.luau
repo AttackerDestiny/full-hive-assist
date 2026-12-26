@@ -10,17 +10,22 @@ return function(H)
         if not ok or path.Status~=Enum.PathStatus.Success then return nil end
         local waypoints=path:GetWaypoints()
         if #waypoints==0 or #waypoints>400 then return nil end
-        local result={Navmesh=true}
+        local standingTarget=to+Vector3.new(0,3,0)
+        local result={Navmesh=true,Destination=standingTarget}
         local previous=from
+        local previousFloor=from-Vector3.new(0,3,0)
         for index,w in ipairs(waypoints)do
-            if w.Action==Enum.PathWaypointAction.Jump and w.Position.Y-previous.Y>height+2 then return nil end
-            H.gate(previous,w.Position)
-            result[#result+1]={Position=w.Position,Label=w.Action==Enum.PathWaypointAction.Jump and "Jump"or "",
+            if w.Action==Enum.PathWaypointAction.Jump and w.Position.Y-previousFloor.Y>height+2 then return nil end
+            -- Roblox navigation returns points on the floor, whereas the follower
+            -- validates the standing Humanoid root, including after a jump.
+            local standing=w.Position+Vector3.new(0,3,0)
+            H.gate(previous,standing)
+            result[#result+1]={Position=standing,Label=w.Action==Enum.PathWaypointAction.Jump and "Jump"or "",
                 NavmeshId=index}
-            previous=w.Position
+            previous=standing;previousFloor=w.Position
         end
-        H.gate(previous,to)
-        result[#result+1]={Position=to,Label=""}
+        H.gate(previous,standingTarget)
+        result[#result+1]={Position=standingTarget,Label=""}
         return result
     end
 end

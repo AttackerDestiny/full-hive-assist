@@ -26,6 +26,21 @@ $conversionFailure='if not ok2 and not (result == "return" or string.find(result
 if(-not $source.Contains($conversionFailure)){throw 'Conversion failure boundary changed'}
 $source=$source.Replace($conversionFailure,'if not ok2 then error(result,0)end'+"`n`t`t`t`t"+$conversionFailure)
 $source=$source.Replace('logger.warn("Failed to press convert button")','error("Hive conversion start not confirmed",0)')
+# Gummy's native server effect accepts a recent physical touch, not penetration
+# into its collidable volume. Attach before the one jump and release on all exits.
+$gummyContactFactory=[IO.File]::ReadAllText((Join-Path $project 'gummy_contact.luau'))
+$source=$source.Replace('handlers["Glue Dispenser"] = function(target)',"local confirmGummyContact=(function()`n$gummyContactFactory`nend)()`n`thandlers[""Glue Dispenser""] = function(target)")
+$gummyContactStart=$source.IndexOf('            getHumanoid():MoveTo(getRootPart().Position)', $source.IndexOf('local confirmGummyContact='))
+$gummyContactEnd=$source.IndexOf('            if not ready then logger.warn("Gummy statue contact not confirmed;', $gummyContactStart)
+if($gummyContactStart-lt0-or$gummyContactEnd-lt0){throw 'Gummy contact boundaries missing'}
+$gummyContact=@'
+            local ready=confirmGummyContact({model=model,character=function()return localPlayer.Character end,
+                healthy=function()return getHumanoid().Health>0 end,clock=os.clock,
+                move=function()getHumanoid():MoveTo(model.Position)end,jump=disableJumpRequests,
+                wait=function()RunService.Heartbeat:Wait()end})
+            local now
+'@
+$source=$source.Substring(0,$gummyContactStart)+$gummyContact+"`n"+$source.Substring($gummyContactEnd)
 # Coconut combat uses one collection decision per frame and leaves on low health.
 $crabStart=$source.IndexOf('logger.log("Killing Coconut Crab")')
 $crabEnd=$source.IndexOf('if not (not combat.killcommando',$crabStart)
