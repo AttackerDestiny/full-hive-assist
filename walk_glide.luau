@@ -43,7 +43,7 @@ return function(H)
         end
         local press=request(character);if not press then return nil end
         local started=H.clock();local lastInput=started;local freefallSince;local sent,closed,observed=false,false,false
-        local airborne=false;local finishing=false;local handedBack=false
+        local airborne=false;local finishing=false;local handedBack=false;local aligning=false
         local lastTick=H.clock();local lastDirection=flat
         local function owns()return H.character()==character and(not isCurrent or isCurrent())end
         local function gliding()return character:FindFirstChild('Glider')~=nil end
@@ -57,6 +57,12 @@ return function(H)
             local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
             -- Every flight starts from actual ground, never an air-jump or movement force.
             h:Move(d*(1/d.Magnitude),false);h:MoveTo(target)
+            local facing=H.root().CFrame.LookVector
+            local alignment=(facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)
+            if alignment<.98 then
+                aligning=true;started=H.clock();report.GliderState='aligning';return true
+            end
+            aligning=false
             local accepted,why=pcall(press)
             if not accepted then report.GliderUnavailable=tostring(why);return false end
             h.Jump=true;report.InputMethod='Native jump controller'
@@ -81,7 +87,7 @@ return function(H)
                 while owns()and(active()or h.FloorMaterial==Enum.Material.Air)do
                     assert(H.clock()<deadline,'Native glider close or landing not confirmed')
                     local d=target-H.root().Position;d=Vector3.new(d.X,0,d.Z)
-                    if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
+                    h:MoveTo(target)
                     if H.wait then H.wait()else task.wait()end
                 end
                 if not owns()then return end
@@ -91,6 +97,14 @@ return function(H)
             tick=function()
                 if not owns()then return end
                 local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
+                if aligning then
+                    h:MoveTo(target)
+                    if d.Magnitude<20 then aligning=false;report.GliderState='walking';h:MoveTo(target);return true end
+                    assert(H.clock()-started<2,'Native heading did not align for glide')
+                    local facing=H.root().CFrame.LookVector
+                    if (facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)>=.98 then takeoff()end
+                    return
+                end
                 local now=H.clock();local sample=math.clamp(now-lastTick,0,.5);lastTick=now
                 local crossed=(d.X*lastDirection.X+d.Z*lastDirection.Z)<=0;lastDirection=d
                 if sent and not closed and active()then

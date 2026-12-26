@@ -4571,7 +4571,7 @@ return function(H)
         end
         local press=request(character);if not press then return nil end
         local started=H.clock();local lastInput=started;local freefallSince;local sent,closed,observed=false,false,false
-        local airborne=false;local finishing=false;local handedBack=false
+        local airborne=false;local finishing=false;local handedBack=false;local aligning=false
         local lastTick=H.clock();local lastDirection=flat
         local function owns()return H.character()==character and(not isCurrent or isCurrent())end
         local function gliding()return character:FindFirstChild('Glider')~=nil end
@@ -4585,6 +4585,12 @@ return function(H)
             local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
             -- Every flight starts from actual ground, never an air-jump or movement force.
             h:Move(d*(1/d.Magnitude),false);h:MoveTo(target)
+            local facing=H.root().CFrame.LookVector
+            local alignment=(facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)
+            if alignment<.98 then
+                aligning=true;started=H.clock();report.GliderState='aligning';return true
+            end
+            aligning=false
             local accepted,why=pcall(press)
             if not accepted then report.GliderUnavailable=tostring(why);return false end
             h.Jump=true;report.InputMethod='Native jump controller'
@@ -4609,7 +4615,7 @@ return function(H)
                 while owns()and(active()or h.FloorMaterial==Enum.Material.Air)do
                     assert(H.clock()<deadline,'Native glider close or landing not confirmed')
                     local d=target-H.root().Position;d=Vector3.new(d.X,0,d.Z)
-                    if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
+                    h:MoveTo(target)
                     if H.wait then H.wait()else task.wait()end
                 end
                 if not owns()then return end
@@ -4619,6 +4625,14 @@ return function(H)
             tick=function()
                 if not owns()then return end
                 local p=H.root().Position;local d=Vector3.new(target.X-p.X,0,target.Z-p.Z)
+                if aligning then
+                    h:MoveTo(target)
+                    if d.Magnitude<20 then aligning=false;report.GliderState='walking';h:MoveTo(target);return true end
+                    assert(H.clock()-started<2,'Native heading did not align for glide')
+                    local facing=H.root().CFrame.LookVector
+                    if (facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)>=.98 then takeoff()end
+                    return
+                end
                 local now=H.clock();local sample=math.clamp(now-lastTick,0,.5);lastTick=now
                 local crossed=(d.X*lastDirection.X+d.Z*lastDirection.Z)<=0;lastDirection=d
                 if sent and not closed and active()then
@@ -4654,15 +4668,9 @@ end)()
 return function(H)
  local generation=0
  return function(target,label)
-  generation+=1;local owner=generation;local glide;local desired;local steering
+  generation+=1;local owner=generation;local glide;local desired
   local function check()assert(owner==generation,'Walk superseded');H.check()end
   H.begin();local report=H.report(target,label);local started=H.clock()
-  if H.steer then steering=H.steer(function()
-   if owner~=generation or not desired or not glide or report.GliderState=="walking"or report.GliderState=="closed"then return end
-   report.SteeringFrames=(report.SteeringFrames or 0)+1
-   local d=desired-H.root().Position;d=Vector3.new(d.X,0,d.Z)
-   if d.Magnitude>.1 then H.humanoid():Move(d*(1/d.Magnitude),false)end
-  end)end
   local function run()
    local path=H.find(H.root().Position,target,H.cfg.vars.cannon==true)
    if(type(path)~='table'or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
@@ -4715,7 +4723,7 @@ return function(H)
     end
     while not arrived()do
      local direction=w.Position-H.root().Position;direction=Vector3.new(direction.X,0,direction.Z)
-     if glide and report.GliderState~="walking"and report.GliderState~="closed"and not H.steer and direction.Magnitude>.1 then h:Move(direction*(1/direction.Magnitude),false)end
+     if glide then h:MoveTo(w.Position)end
      H.wait();check();assert(H.character()==character and h.Health>0,'Character changed during walking')
      local now=H.clock();assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
      if glide and glide.tick()then stuck=0;stationarySamples=0;previous=H.root().Position;last=now;commanded=now end
@@ -4739,7 +4747,7 @@ return function(H)
    assert((H.root().Position-(path.Destination or target)).Magnitude<=7,'Walking destination not reached')
   end
   local ok,why=pcall(run)
-  desired=nil;if steering then steering:Disconnect();steering=nil end
+  desired=nil
   if glide and owner==generation then local g=glide;glide=nil;local closed,err=pcall(g.finish);if not closed then report.CleanupError=tostring(err);if ok then ok=false;why=err end end end
   if owner==generation then H.humanoid():Move(Vector3.zero,false)end
   if not ok then report.State='blocked';report.Failure=tostring(why);error(why,0)end
@@ -4804,7 +4812,7 @@ end
         end
         if not nativeAtlasWalker then
             nativeAtlasWalker=createNativeAtlasWalker({
-                steer=function(f)return RunService.PreSimulation:Connect(f)end,glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
+                glide=nativeWalkGlide,clear=nativeClearCorridor,cfg=cfg,find=findPath,handlers=handlers,jump=disableJumpRequests,fallback=function(from,to)return nativeAtlasNavmesh(from,to)end,
                 begin=function()
                     if getHumanoid().Health<=0 then error("return",0)end
                     waitForLanding();state.break1=nil

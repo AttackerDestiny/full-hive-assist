@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.313"
+local SCRIPT_VERSION = "1.8.314"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -872,7 +872,7 @@ local function move(part,pickup)
         Distance=(target-r.Position).Magnitude,Arrived=false}
     do
         if not featherWalk then
-            featherWalk=createFeatherWalk({steer=function(f)return game:GetService("RunService").PreSimulation:Connect(f)end,clear=createWalkCorridor(workspace),
+            featherWalk=createFeatherWalk({clear=createWalkCorridor(workspace),
                 glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),

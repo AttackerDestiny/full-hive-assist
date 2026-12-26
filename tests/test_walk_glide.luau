@@ -4,19 +4,19 @@ return function(factory)
  local passed=0;local function check(v,m)assert(v,m);passed+=1 end
  local function fixture(options)
   options=options or{};local now,presses=0,0;local open=false;local state='Running';local closingAt;local waits=0
-  local pos=Vector3.new(0,3,0);local velocity=Vector3.zero
+  local pos=Vector3.new(0,3,0);local velocity=Vector3.zero;local facing=options.facing or Vector3.new(1,0,0)
   local h={FloorMaterial='Ground',AutoRotate=true,UseJumpPower=true,JumpPower=60,WalkSpeed=20,Health=100}
   function h:GetState()return state end
   function h:Move()end;function h:MoveTo()end
   local character={FindFirstChild=function(_,name)return name=='Glider'and open and{}or nil end}
   local world={Gravity=200,FindFirstChild=function()return{}end,Raycast=function()return options.ceiling and{}or nil end}
   local report={};local create=factory({world=world,canGlide=function()return not options.missing end,
-   character=function()return character end,root=function()return{Position=pos,AssemblyLinearVelocity=velocity,FindFirstChild=function()return nil end}end,
+   character=function()return character end,root=function()return{Position=pos,CFrame={LookVector=facing},AssemblyLinearVelocity=velocity,FindFirstChild=function()return nil end}end,
    humanoid=function()return h end,clock=function()return now end,clear=function()return not options.blocked end,
    wait=function()now+=.1;waits+=1;h.FloorMaterial='Ground';if closingAt and now-closingAt>.3 and not options.neverClose then open=false end end,
    request=function()presses+=1;if state=='Freefall'then if open and(options.delayedClose or options.neverClose)then closingAt=now else open=not open end else h.Jump=true end end})
   local control=create(Vector3.new(options.distance or 40,0,0),report)
-  return {control=control,report=report,h=h,waits=function()return waits end,presses=function()return presses end,open=function()return open end,
+  return {control=control,report=report,h=h,face=function(v)facing=v end,waits=function()return waits end,presses=function()return presses end,open=function()return open end,
    step=function(t,x,y,vy)now=t;pos=Vector3.new(x,y,0);velocity=Vector3.new(0,vy,0);state='Freefall';h.FloorMaterial='Air';if control then control.tick()end end,
    land=function(t,x)now=t;pos=Vector3.new(x,3,0);state='Running';h.FloorMaterial='Ground';h.Jump=false;open=false;if control then control.tick()end end}
  end
@@ -41,6 +41,10 @@ return function(factory)
  f=fixture({distance=80});f.step(.1,2,7,4);f.step(.4,12,12,0);f.step(.6,35,10,-24)
  check(f.report.GlideJumps==1,'No repeated takeoff while airborne')
  f.land(.9,38);check(f.report.GlideJumps==2,'Long clear travel repeats its native jump/glide cycle only after landing')
+ f=fixture({facing=Vector3.new(0,0,1)})
+ check(f.presses()==0 and not f.h.Jump,'Wrong heading walks and turns before any jump input')
+ f.face(Vector3.new(1,0,0));f.step(.1,2,3,0)
+ check(f.presses()==1 and f.h.Jump,'Native heading alignment admits the first jump without rotation writes')
  Enum.Material=oldMaterial;Enum.HumanoidStateType.Freefall=oldFreefall
  return{passed=passed}
 end
