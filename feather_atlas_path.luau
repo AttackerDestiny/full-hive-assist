@@ -34,7 +34,14 @@ return function(from, to, useCannon, nodes, links, rejected)
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
-    local goals={}
+    local goals={};local regionGoals={}
+    local function interactionPoint(point)
+        local part=cfg.goalPart
+        if not part or not part.Parent then return false end
+        local p=part.CFrame:PointToObjectSpace(point);local half=part.Size*0.5
+        return math.abs(p.X)<=math.max(0,half.X-1.5)and math.abs(p.Z)<=math.max(0,half.Z-1.5)
+            and math.abs(p.Y)<=half.Y+6
+    end
     local attachmentStarted=os.clock()
 	local raycastParams = RaycastParams.new()
 	local roots = { workspace.Map, workspace.Decorations, workspace.Gates }
@@ -218,8 +225,11 @@ return function(from, to, useCannon, nodes, links, rejected)
 			startNode = k
 		end
 
-		if math.abs(nodePosition.Y+.5-destination.Y)<=6 and attachmentClear(standingNode(nodePosition),destination)
-		    and not workspace:Raycast(standingNode(nodePosition),destination-nodePosition,gateParams)then
+        local standing=standingNode(nodePosition)
+        local inRegion=interactionPoint(standing)and attachmentClear(standing,standing)
+		if inRegion or math.abs(nodePosition.Y+.5-destination.Y)<=6 and attachmentClear(standing,destination)
+		    and not workspace:Raycast(standing,destination-standing,gateParams)then
+            if inRegion then regionGoals[k]=standing end
 			goals[k]=magnitude2
             if magnitude2<huge2 then huge2=magnitude2;goalNode=k end
 		end
@@ -315,7 +325,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	if not bestGoal then return end
-    local pathPoints = {Destination=destination}
+    local finalDestination=regionGoals[bestGoal]or destination
+    local pathPoints = {Destination=finalDestination}
 	local parent = bestGoal
 
 	while true do
@@ -343,8 +354,9 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	table.insert(pathPoints, 1, { Position = standingNode(nodePositions[startNode]), Label = "", StartId=startNode })
-	table.insert(pathPoints, { Position = destination, Label = "" })
+	table.insert(pathPoints, { Position = finalDestination, Label = "" })
 	return pathPoints
 end
 
 end
+

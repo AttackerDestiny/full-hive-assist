@@ -54,7 +54,7 @@ return function(H)
       local v=path[n];if v.Steps or(v.Label~=nil and v.Label~='')or math.abs(v.Position.Y-w.Position.Y)>2 then break end
       local d=v.Position-origin;d=Vector3.new(d.X,0,d.Z)
       if direction.Magnitude>4 and d.Magnitude>0 and direction:Dot(d)/(direction.Magnitude*d.Magnitude)<.98 then break end
-      if H.clear(origin,v.Position+Vector3.new(0,3,0))then far=n end
+      if H.clear(origin,v.Position)then far=n end
      end
      local v=path[far];glide=H.glide(v.Position,report,current)
      if glide then report.GlideWaypoints=(report.GlideWaypoints or 0)+far-i;skip=far+1;w=v end
@@ -107,7 +107,12 @@ return function(H)
     local function arrived()
      if kind=='Night'or kind=='Jump'or kind=='Jump1'then return flat(w.Position)<=2.5 and math.abs(H.root().Position.Y-w.Position.Y)<=3 and h.FloorMaterial~=Enum.Material.Air end
      if w.Steps then return (H.root().Position-w.Position).Magnitude<=2 end
-     return flat(w.Position)<=5
+     if flat(w.Position)>5 then return false end
+     -- The five-stud tolerance must not cut a corner into a shop machine.
+     -- Only hand over early when the next leg is clear from the ACTUAL root.
+     local nextPoint=path[math.max(i+1,skip)]
+     if nextPoint and H.clear and flat(w.Position)>1.25 and not H.clear(H.root().Position,nextPoint.Position)then return false end
+     return true
     end
     while not arrived()do
      local direction=w.Position-H.root().Position;direction=Vector3.new(direction.X,0,direction.Z)

@@ -36,5 +36,19 @@ return function(create)
     check(not trial("cancel"),"Atlas stop aborts walking")
     local gummy,_,_,n,dispatches=trial("gummy");check(not gummy and n==1 and dispatches==1,"Gumdrop handler is never retried")
     local jitter,_,_,tries,_,elapsed=trial("jitter");check(not jitter and tries==1 and elapsed<30,"Jitter cannot reset no-progress timer")
+    do
+        local t=0;local position=Vector3.zero;local nextCommandAt
+        local corner=Vector3.new(10,0,0);local goal=Vector3.new(10,0,10);local character={};local h={Health=100,WalkSpeed=20,FloorMaterial="ground"}
+        function h:Move()end
+        function h:MoveTo(target)
+            if target==corner then position=Vector3.new(5.3,0,0)else nextCommandAt=position;position=target end
+        end
+        local walker=create({cfg={vars={}},begin=function()end,report=function()return{}end,
+            root=function()return{Position=position}end,humanoid=function()return h end,character=function()return character end,
+            clock=function()return t end,wait=function()t+=.1;position=corner end,check=function()end,gate=function()end,
+            clear=function(from,to)return to~=goal or from==corner end,
+            find=function()return{{Position=corner,Label=""},{Position=goal,Label=""}}end})
+        walker(goal);check(nextCommandAt==corner,"An obstructed corner cannot advance at the old five-stud tolerance")
+    end
     return {passed=passed}
 end

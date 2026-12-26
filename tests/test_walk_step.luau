@@ -13,7 +13,11 @@ return function(factory)
   assert(factory(nodes,links,cfg)(Vector3.new(0,3,0),nodes[3],false),'Measured sub-stud doorstep is a native step')
   height=2
   assert(not factory(nodes,links,cfg)(Vector3.new(0,3,0),nodes[3],false),'A two-stud vertical obstacle remains blocked')
+  height=0
+  cfg.goalPart={Parent=true,Size=Vector3.new(200,1,100),CFrame={PointToObjectSpace=function(_,point)return point-Vector3.new(150,0,0)end}}
+  local region=assert(factory(nodes,links,cfg)(Vector3.new(0,3,0),Vector3.new(150,3,0),false))
+  assert(region.Destination.X==100,'A large native shop floor uses a reachable point in the interaction volume, not its blocked centre')
  end)
- env.workspace=old;assert(ok,why);return{passed=2}
+ env.workspace=old;assert(ok,why);return{passed=3}
 end
 

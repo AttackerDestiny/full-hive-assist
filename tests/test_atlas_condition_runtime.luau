@@ -53,5 +53,14 @@ return function(create)
                 'Official Atlas VM slider binds exact config key and owned widgets: '..key)
         end
     end
+    do
+        local value=true;local calls=0;local observed
+        local controller=create({clock=function()return 0 end,time=function()return 0 end,blocked=function()return false end,
+            jumpPower=function()return 75 end,types={},access=function(f)return f()end,wait=function()end,
+            policy={facts=function()return{}end,plan=function()return{{tab="Toys",label="Auto Night Memory Match",key="night",value=false}}end},
+            report=function(v)observed=v end,named=function()return{Button={Parent=true},NativeDirect=true,
+                Read=function()return value end,Set=function(v)value=v;calls+=1 end}end})
+        controller({});check(value==false and calls==1 and observed.Controls.night.Observed==false,"Visible native setters verify false without fabricated config cells")
+    end
     return{passed=n}
 end

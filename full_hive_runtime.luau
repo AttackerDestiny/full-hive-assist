@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.323"
+local SCRIPT_VERSION = "1.8.324"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -616,6 +616,9 @@ local function atlasControl(timeout)
     error("Atlas Stop Everything was not ready: "..tostring(lastError),0)
 end
 local function atlasNamedToggleRaw(labelText,key)
+    local visible=env and env.WallahiVisibleControls
+    local direct=visible and visible.Rows and visible.Rows[labelText..":"..key]
+    if direct and direct.Button and direct.Button.Parent then return direct end
     if atlasV12 then
         local native,why,detected=atlasV12.named(labelText,key)
         if detected then return (assert(native,why))end
@@ -667,12 +670,44 @@ local function atlasNamedToggleRaw(labelText,key)
             end
         end
     end
+    if #matches==0 then
+        -- Visible native Atlas also supports a plain closure state. The exact
+        -- unique labelled checkbox is authoritative; invoke its real callback
+        -- once and verify the resulting checkbox, without selecting any tab.
+        local buttons={};local scanned={}
+        for _,root in ipairs(roots)do for _,label in ipairs(descendants(root,"TextLabel"))do
+            local button=label.Parent
+            if label.Text==labelText and button and button:IsA("TextButton")and not scanned[button]then
+                scanned[button]=true
+                local callbacks={}
+                for _,connection in ipairs(getconnections(button.MouseButton1Click))do
+                    if type(connection.Function)=="function"then callbacks[#callbacks+1]=connection.Function end
+                end
+                if #callbacks==1 then buttons[#buttons+1]={button=button,callback=callbacks[1]}end
+            end
+        end end
+        if #buttons==1 then
+            local button,callback=buttons[1].button,buttons[1].callback
+            local function read()
+                assert(button.Parent,"Native checkbox was removed")
+                assert(button.Text==""or button.Text==utf8.char(10003),"Native checkbox state is unknown")
+                return button.Text~=""
+            end
+            return{Button=button,Key=key,Callback=callback,NativeDirect=true,Read=read,Set=function(value)
+                if read()~=value then callback()end
+                assert(read()==value,"Native checkbox rejected desired setting")
+            end}
+        end
+    end
     assert(#matches==1,"Atlas toggle unavailable or ambiguous: "..labelText)
     return matches[1]
 end
 local function setAtlasNamedToggle(labelText,key,value)
     return atlasAccess(function()
         local row=atlasNamedToggleRaw(labelText,key)
+        if row.NativeDirect then
+            local before=row.Read();row.Set(value);return before,row.Read()
+        end
         local current=rawget(row.Cell,row.Key)
         if current~=value then
             -- Invoke Atlas's own click callback; it updates the UI, live config and saved preference.
@@ -839,7 +874,7 @@ local function acquire()
     setAtlas(true)
     verifySpenders()
 end
-local featherWalk,featherPlan,failedTravelTarget
+local featherWalk,featherPlan,failedTravelTarget,interactionGoalPart
 local function walkGate(from,to,label)
     local gates=workspace:FindFirstChild("Gates")
     for _,gate in ipairs(gates and gates:GetChildren()or{})do
@@ -854,14 +889,34 @@ local function walkGate(from,to,label)
         end
     end
 end
+local function assistAreaAllowed(part)
+    local path=part:GetFullName();local names={}
+    if path:find("CoconutCave",1,true)then names={"35 Bee Gate","Coconut Gate"}
+    elseif path=="Workspace.FlowerZones.Coconut Field"or path:find("PetalShopFloor",1,true)or path:find("Nectar Condenser",1,true)then names={"35 Bee Gate"}
+    elseif path:find("Diamond Mask Hall",1,true)or path:find("Lava Shop",1,true)then names={"30 Bee Gate"}
+    elseif path:find("FloorMRoom",1,true)then names={"Badge Build Gate","Master Room Gate"}end
+    for _,name in ipairs(names)do
+        local gate=workspace.Gates:FindFirstChild(name);local requirements=gate and gate:FindFirstChild("Requirements")
+        local ok,allowed=pcall(function()return requirements and Reqs.Check(Cache:Get(),loadModule(requirements))end)
+        if not ok or allowed~=true then return false,name end
+    end
+    return true
+end
 local function move(part,pickup)
     -- Only a literal boolean opts into token pickup; ignore leaked helper varargs.
     pickup=pickup==true
-    acquire(); checkStop()
-    if cleanupMove then cleanupMove();cleanupMove=nil end
+    checkStop()
     if typeof(part)=="Vector3" then error("Full Hive movement requires a verified destination part") end
     assert(part and part:IsA("BasePart"),"Invalid movement destination")
     local destination=part:GetFullName()
+    local allowed,requirement=assistAreaAllowed(part)
+    if not allowed then
+        failedTravelTarget=nil
+        Report.Movement={Destination=destination,EntryBlocked=true,Requirement=requirement,Arrived=false}
+        error(MOVEMENT_TIMEOUT,0)
+    end
+    acquire()
+    if cleanupMove then cleanupMove();cleanupMove=nil end
     if destination=="Workspace.Toys.Blender.Platform"then
         local gates=workspace:FindFirstChild("Gates")
         local gate=gates and gates:FindFirstChild("15 Bee Gate")
@@ -878,6 +933,7 @@ local function move(part,pickup)
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
     local guild=destination=="Workspace.Badge Guild.Walls.Floor"
     local ticketShop=destination=="Workspace.Map.Buildings.Ticket Bee Shop.Floor"
+    interactionGoalPart=destination=="Workspace.Badge Guild.Walls.FloorMRoom"and part or nil
     local blender=destination=="Workspace.Toys.Blender.Platform"
     local blueHQ=destination=="Workspace.Map.Ground.BlueHQShopFloor"
     local checkFloor=guild or ticketShop or blueHQ or destination=="Workspace.Shops.Mountaintop.FloorPart"
@@ -906,7 +962,7 @@ local function move(part,pickup)
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
                 capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
-                data=createFeatherWalkData,
+                data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
                 shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
                 jump=function()
                     local controls=player.PlayerScripts:FindFirstChild("Controls")
@@ -1867,7 +1923,12 @@ local function initializeAtlasConditions()
         blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
             or env.FullHivePending~=nil and env.FullHivePending.Name~="RetrievePlayerStats"or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
             or env.AutoHiveUncertain~=nil or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
-        number=function(name,key)return atlasV12.number(name,key)end,
+        number=function(name,key)
+            local visible=env and env.WallahiVisibleControls
+            local direct=visible and visible.Rows and visible.Rows[name..":"..key]
+            if direct and direct.Button and direct.Button.Parent then return direct,nil,true end
+            return atlasV12.number(name,key)
+        end,
         roots=function()local roots={uiParent()};for _,tab in ipairs(atlasTabs(roots[1]))do roots[#roots+1]=tab end;return roots end,
         })
 end
@@ -2650,7 +2711,8 @@ local function travelCheck()
         end)
         local released,releaseError=pcall(release)
         result.OK=ok and released and not env.FullHiveAtlasOwned
-        result.Error=not ok and tostring(Report.Movement and Report.Movement.Failure or why)or not released and tostring(releaseError)or nil
+        result.Skipped=not ok and (Report.Movement and Report.Movement.EntryBlocked==true or tostring(why):find("Audit area requirements not met",1,true)~=nil)
+        result.Error=not ok and tostring(Report.Movement and (Report.Movement.EntryBlocked and ("Requires "..tostring(Report.Movement.Requirement))or Report.Movement.Failure)or why)or not released and tostring(releaseError)or nil
         result.AtlasReleased=not env.FullHiveAtlasOwned
         result.Distance=typeof(part)=="Instance"and distance(part)or nil
         result.Movement=Report.Movement;request.Results[#request.Results+1]=result

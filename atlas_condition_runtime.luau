@@ -73,10 +73,10 @@ return function(H)
         for _,d in ipairs(H.policy.plan(f))do
             if H.blocked()then report.Deferred=true;break end
             local ok,why=pcall(H.access,function()
-                local row=binding(d);local before=rawget(row.Cell,row.Key)
+                local row=binding(d);local before=row.NativeDirect and row.Read()or not row.NativeDirect and rawget(row.Cell,row.Key)
                 assert(type(before)==type(d.value),"Native setting type changed")
                 if before~=d.value then
-                    if row.Headless then row.Set(d.value)
+                    if row.Headless or row.NativeDirect then row.Set(d.value)
                     elseif row.Slider then
                         local min=row.Min or 1
                         local max=row.Max or(d.key=="windymax"and 25 or d.key=="mondochicktime"and 15 or 12)
@@ -87,9 +87,9 @@ return function(H)
                         row.Callback({Position=Vector2.new(x,frame.AbsolutePosition.Y)})
                     else row.Callback()end
                 end
-                local after=rawget(row.Cell,row.Key)
+                local after=row.NativeDirect and row.Read()or not row.NativeDirect and rawget(row.Cell,row.Key)
                 assert(after==d.value,"Native control did not confirm: "..d.label)
-                if row.Headless then assert(row.Read()==after,"Headless native setting disagrees")
+                if row.Headless or row.NativeDirect then assert(row.Read()==after,"Headless native setting disagrees")
                 elseif row.Slider then assert(tonumber(row.Value.Text)==after,"Native slider UI disagrees")
                 else assert(row.Button.Text==(after and utf8.char(10003)or""),"Native checkbox UI disagrees")end
                 report.Controls[d.key]={Desired=d.value,Observed=after,Changed=before~=after}

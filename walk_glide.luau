@@ -23,7 +23,7 @@ return function(H)
         if H.canGlide()~=true then return nil end
         local character,h,root=H.character(),H.humanoid(),H.root()
         if h.FloorMaterial==Enum.Material.Air or not h.AutoRotate or character:FindFirstChild('Glider')then return nil end
-        local from=root.Position;local to=target+Vector3.new(0,3,0);local delta=to-from
+        local from=root.Position;local to=target;local delta=to-from
         local flat=Vector3.new(delta.X,0,delta.Z)
         if flat.Magnitude<20 or flat.Magnitude>90 or math.abs(delta.Y)>3 then return nil end
         if not H.clear(from,to)then return nil end

@@ -13,8 +13,8 @@ return function(P)
     for _,n in ipairs({10,12,15,29,30,31,32,34,35,41,42})do
         f=facts(n,9);r=rows(f)
         check(r.killvicious==(n>=10)and r.killkingbeetle==(n>=12)and r.killtunnelbear==(n>=15),"Combat counts use occupied hive")
-        check(r.mega==(n>=30)and r.night==(n>=30)and r.extreme==(n>=35)and r.polarbear==(n>=30),"Memory and Polar boundaries")
-        check(r.enabled==(n>=32)and r.highlvlpriority==(n>=32)and r.maintain==(n>=42),"Puff boundaries")
+        check(r.mega==(n>=30)and r.night==false and r.extreme==(n>=35)and r.polarbear==(n>=30),"Memory and Polar boundaries")
+        check(r.enabled==(n>=32)and r.highlvlpriority==(n>=32)and r.maintain==false,"Puff boundaries")
         check(r.killwindy==(n>=30)and r.killmondochick==(n>=15),"Windy and Mondo boundaries")
         check(n<35 and r.lootmondo==nil or n>=35 and r.lootmondo==false,"Mondo loot only forced off at35")
     end
@@ -33,5 +33,14 @@ return function(P)
     local s={DiscoveredBees={"Basic","Baby","Baby","Tadpole"},Honeycomb={x1={y1={Type="Vicious",Lvl=9},y2={Type="Baby",Lvl=6}}},Quests={Completed={"Royal Rumble"},Active={{Name="The Power Of Information"}}}}
     local d=P.facts(s,{Basic={Rarity="Common"},Baby={Rarity="Legendary"},Tadpole={Rarity="Mythic"}},75)
     check(d.discovered==3 and d.legendary==1 and d.mythic==1 and d.bees==2 and d.levels[9]==1 and d.vicious==9,"Unique discoveries and actual leveled cells")
+    f=facts(45,10);f.legendary=8;f.owned={diamondMask=true,petalBelt=true,pesticide=false};r=rows(f)
+    check(not r.killwindy and not r.sproutsummoner and not r.mega and not r.night and not r.extreme,"Purchased gear stops obsolete Atlas jobs without requiring equipment")
+    check(not r.maintain,"Diamond Mask alone does not enable blessing maintenance")
+    f.owned.pesticide=true;f.bees=35;r=rows(f)
+    check(r.maintain,"Purchased Diamond Mask and Pesticide replace the old 42-bee gate")
+    s.Accessories={['Diamond Mask']=true,['Petal Belt']=true};s.Totals={Purchases={Eggs={PesticidePlanter=1}}};s.Eggs={PesticidePlanter=0}
+    d=P.facts(s,{Basic={Rarity="Common"},Baby={Rarity="Legendary"},Tadpole={Rarity="Mythic"}},75)
+    check(d.owned.diamondMask and d.owned.petalBelt and d.owned.pesticide,"Ownership maps and durable planter purchases survive active planting")
     return {passed=passed}
 end
+

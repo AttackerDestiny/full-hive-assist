@@ -5,15 +5,15 @@ function P.plan(f)
     local function put(tab,label,key,value,kind)
         rows[#rows+1]={tab=tab,label=label,key=key,value=value,kind=kind or "toggle"}
     end
-    local n=f.bees;local levels=f.levels
+    local n=f.bees;local levels=f.levels;local owned=f.owned or{}
     put("Config","Use Jump Shortcuts","jumpshortcuts",f.jumpPower>=75)
     put("Config","Use Red Cannon","cannon",f.discovered>=25)
     put("Toys","Auto Wealth Clock","wealthclock",f.discovered>=5)
-    put("Toys","Auto Sprout Summoner","sproutsummoner",f.legendary>=8)
+    put("Toys","Auto Sprout Summoner","sproutsummoner",f.legendary>=8 and not owned.diamondMask)
     put("Toys","Auto Meteor Shower","meteor",f.mythic>=3)
-    put("Toys","Auto Mega Memory Match","mega",n>=30)
-    put("Toys","Auto Night Memory Match","night",n>=30)
-    put("Toys","Auto Extreme Memory Match","extreme",n>=35)
+    put("Toys","Auto Mega Memory Match","mega",n>=30 and not owned.diamondMask)
+    put("Toys","Auto Night Memory Match","night",false)
+    put("Toys","Auto Extreme Memory Match","extreme",n>=35 and not owned.diamondMask)
     put("Quests","Auto Polar Bear","polarbear",n>=30)
     for _,q in ipairs({
         {"Quest Of Legends","Black Bear","blackbear"},
@@ -27,7 +27,7 @@ function P.plan(f)
     put("Combat","Auto Kill King Beetle","killkingbeetle",levels[6]>=12)
     put("Combat","Auto Kill Tunnel Bear","killtunnelbear",levels[9]>=15)
     put("Combat","Auto Kill Vicious Bee","killvicious",n>=10)
-    put("Combat","Auto Kill Windy Bee","killwindy",n>=30)
+    put("Combat","Auto Kill Windy Bee","killwindy",n>=30 and not owned.petalBelt)
     local maxLevel=1
     for level=7,11 do if levels[level]>=10 then maxLevel=level+1 end end
     if f.vicious>=9 then maxLevel=math.min(12,f.vicious+1)end
@@ -42,13 +42,20 @@ function P.plan(f)
     if n>=35 then put("Combat","Collect Mondo Chick Loot","lootmondo",false)end
     put("Farming","Farm Puffshrooms","enabled",n>=32)
     put("Farming","High Level Priority","highlvlpriority",n>=32)
-    put("Farming","Maintain 100x Blessing","maintain",n>=42)
+    put("Farming","Maintain 100x Blessing","maintain",owned.diamondMask==true and owned.pesticide==true)
     return rows
 end
 function P.facts(s,types,jumpPower)
     assert(type(s.DiscoveredBees)=="table"and type(s.Honeycomb)=="table"and type(jumpPower)=="number","Atlas condition facts unavailable")
     local f={bees=0,levels={},vicious=0,discovered=0,legendary=0,mythic=0,jumpPower=jumpPower,
         completed={},active={},brownClaims=0}
+    local function owns(list,name)
+        if type(list)~="table"then return false end
+        return list[name]==true or table.find(list,name)~=nil
+    end
+    local bought=(((s.Totals or{}).Purchases or{}).Eggs or{}).PesticidePlanter
+    f.owned={diamondMask=owns(s.Accessories,"Diamond Mask"),petalBelt=owns(s.Accessories,"Petal Belt"),
+        pesticide=type(bought)=="number"and bought>=1 or type(s.Eggs)=="table"and(s.Eggs.PesticidePlanter or 0)>=1}
     for i=1,25 do f.levels[i]=0 end
     local seen={}
     for _,name in ipairs(s.DiscoveredBees)do
