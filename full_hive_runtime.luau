@@ -2633,18 +2633,19 @@ local function hiveLandingCheck()
     request.State="running";request.StartedAt=os.time()
     local actions=Report.Actions;local jelly=Report.RoyalJellyUsed
     local ok,why=pcall(function()
-        move(hiveFloor());near(hiveFloor())
-        local movement=Report.Movement or{}
-        assert(type(movement.LandingSurfaceY)=="number","Hive check did not use verified floor")
-        request.SurfaceY=movement.LandingSurfaceY
-        request.Target=tostring(root().Position)
-        request.HeldY=root().Position.Y
-        task.wait(0.5);checkStop()
-        assert(root().Position.Y>=request.SurfaceY+0.5,"Hive hold fell through the floor")
+        local destination=request.Destination or"Hive"
+        assert(destination=="Hive"or destination=="Jelly"or destination=="Blender","Unsupported no-spend travel check")
+        local part=destination=="Jelly"and shopFloor("JellyDispenser")
+            or destination=="Blender"and progressionToyPart("Blender")or hiveFloor()
+        move(part);near(part)
+        local character=player.Character
+        local h=character and character:FindFirstChildOfClass("Humanoid")
+        assert(h and h.FloorMaterial~=Enum.Material.Air and not character:FindFirstChild("Glider"),"Native grounded arrival was not confirmed")
+        request.Target=tostring(root().Position);request.HeldY=root().Position.Y
+        request.Arrived=true
         release()
-        task.wait(0.5);checkStop()
-        request.AfterReleaseY=root().Position.Y
-        assert(request.AfterReleaseY>=request.SurfaceY+0.5,"Hive release fell through the floor")
+        assert(not env.FullHiveAtlasOwned and not Report.CleanupError,"Assist did not release Atlas after its trip")
+        request.AtlasReleased=true
     end)
     local released,releaseError=pcall(release)
     request.CompletedAt=os.time();request.Actions=Report.Actions-actions;request.RoyalJellyUsed=Report.RoyalJellyUsed-jelly
