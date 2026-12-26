@@ -129,10 +129,21 @@ return function(H)
       else h:MoveTo(w.Position)end
      elseif glide then h:MoveTo(w.Position)end
      H.wait();check();assert(H.character()==character and h.Health>0,'Character changed during walking')
-     local now=H.clock();assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
+     local now=H.clock()
+     local gap=now-last
+     -- A suspended executor supplied no physics observations. Resume the same
+     -- native MoveTo before judging progress; do not mistake a scheduler pause
+     -- for a collision or launch another route.
+     if gap>math.max(1,(report.FrameInterval or 1/30)*4)then
+      begin+=gap;started+=gap;stuck=0;stationarySamples=0
+      h:MoveTo(w.Position);commanded=now
+      report.SchedulerPauseSeconds=(report.SchedulerPauseSeconds or 0)+gap
+     end
+     report.FrameInterval=(report.FrameInterval or 1/30)*.8+math.min(gap,1)*.2
+     assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
      if glide and glide.tick()then stuck=0;stationarySamples=0;previous=H.root().Position;last=now;commanded=now end
      local position=H.root().Position
-     if(position-previous).Magnitude<.1 and h.FloorMaterial~=Enum.Material.Air and not h.Jump then stuck+=now-last;stationarySamples+=1 else stuck=0;stationarySamples=0 end
+     if(position-previous).Magnitude<.1 and h.FloorMaterial~=Enum.Material.Air and not h.Jump then stuck+=math.min(now-last,math.max(.25,(report.FrameInterval or 1/30)*2));stationarySamples+=1 else stuck=0;stationarySamples=0 end
      if stuck>math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5) and stationarySamples>=3 then
       report.BlockedPhysics={MoveDirection=tostring(h.MoveDirection),Speed=h.WalkSpeed,Anchored=H.root().Anchored,Velocity=tostring(H.root().AssemblyLinearVelocity),PlatformStand=h.PlatformStand,
        State=type(h.GetState)=='function'and tostring(h:GetState())or nil,Desired=tostring(desired),Frames=report.SteeringFrames}

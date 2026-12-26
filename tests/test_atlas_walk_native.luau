@@ -50,5 +50,15 @@ return function(create)
             find=function()return{{Position=corner,Label=""},{Position=goal,Label=""}}end})
         walker(goal);check(nextCommandAt==corner,"An obstructed corner cannot advance at the old five-stud tolerance")
     end
+    do
+        local t=0;local position=Vector3.zero;local moves=0;local character={};local report={};local goal=Vector3.new(20,0,0)
+        local h={Health=100,WalkSpeed=20,FloorMaterial="ground"};function h:Move()end
+        function h:MoveTo(target)moves+=1;if moves>=2 then position=target end end
+        local walker=create({cfg={vars={}},begin=function()end,report=function()return report end,
+            root=function()return{Position=position}end,humanoid=function()return h end,character=function()return character end,
+            clock=function()return t end,wait=function()t+=20 end,check=function()end,gate=function()end,
+            find=function()return{{Position=goal,Label=""}}end})
+        walker(goal);check(report.Arrived and report.SchedulerPauseSeconds==20,"A suspended client resumes its original MoveTo instead of inventing a blocked route")
+    end
     return {passed=passed}
 end

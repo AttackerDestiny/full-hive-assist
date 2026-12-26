@@ -1095,34 +1095,32 @@ end
 local threads = { list = {} }
 local connections = { list = {} }
 
-gameApi.SetupSecureCall = function()
-	if not secureCall then
-		secureCall = newcclosure(function(n, ...)
-			local Z, p
-			local q
-			threadCount += 1
+local createVisibleNativeCall=(function()
+-- A yielding native call must remain a Lua function, not a C-closure boundary.
+return function(H)
+ return function(fn,...)
+  local args=table.pack(...)
+  local result,done
+  local thread=H.spawn(function()
+   result=table.pack(pcall(function()
+    H.identity(5)
+    return fn(table.unpack(args,1,args.n))
+   end))
+   done=true
+  end)
+  while not done do
+   assert(coroutine.status(thread)~='dead','Native call worker terminated before completion')
+   H.wait()
+  end
+  if not result[1]then error(result[2],0)end
+  return table.unpack(result,2,result.n)
+ end
+end
 
-			threads.list[threadCount] = task.spawn(function(...)
-				setthreadidentity(5)
-
-				Z, p = pcall(function(...)
-					return table.pack(n(...))
-				end, ...)
-
-				q = true
-			end, ...)
-
-			while not q do
-				task.wait()
-			end
-
-			if not Z then
-				error(p)
-			end
-
-			return table.unpack(p)
-		end)
-	end
+end)()
+gameApi.SetupSecureCall=function()
+ if not secureCall then secureCall=createVisibleNativeCall({identity=setthreadidentity,wait=task.wait,
+  spawn=function(fn)threadCount+=1;local worker=task.spawn(fn);threads.list[threadCount]=worker;return worker end})end
 end
 
 -- Select a live, accessible tracked planter without changing nectar targets or planting order.
@@ -1141,7 +1139,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-1", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-2", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -7396,9 +7394,9 @@ return function(H)
                 if aligning then
                     h:MoveTo(target)
                     if d.Magnitude<20 then aligning=false;report.GliderState='walking';h:MoveTo(target);return true end
-                    assert(H.clock()-started<2,'Native heading did not align for glide')
                     local facing=H.root().CFrame.LookVector
-                    if (facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)>=.98 then takeoff()end
+                    if (facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)>=.98 then takeoff()
+                    else assert(H.clock()-started<2,'Native heading did not align for glide')end
                     return
                 end
                 local now=H.clock();local sample=math.clamp(now-lastTick,0,.5);lastTick=now
@@ -7562,10 +7560,21 @@ return function(H)
       else h:MoveTo(w.Position)end
      elseif glide then h:MoveTo(w.Position)end
      H.wait();check();assert(H.character()==character and h.Health>0,'Character changed during walking')
-     local now=H.clock();assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
+     local now=H.clock()
+     local gap=now-last
+     -- A suspended executor supplied no physics observations. Resume the same
+     -- native MoveTo before judging progress; do not mistake a scheduler pause
+     -- for a collision or launch another route.
+     if gap>math.max(1,(report.FrameInterval or 1/30)*4)then
+      begin+=gap;started+=gap;stuck=0;stationarySamples=0
+      h:MoveTo(w.Position);commanded=now
+      report.SchedulerPauseSeconds=(report.SchedulerPauseSeconds or 0)+gap
+     end
+     report.FrameInterval=(report.FrameInterval or 1/30)*.8+math.min(gap,1)*.2
+     assert(now-begin<limit and now-started<180,'Walking waypoint timed out')
      if glide and glide.tick()then stuck=0;stationarySamples=0;previous=H.root().Position;last=now;commanded=now end
      local position=H.root().Position
-     if(position-previous).Magnitude<.1 and h.FloorMaterial~=Enum.Material.Air and not h.Jump then stuck+=now-last;stationarySamples+=1 else stuck=0;stationarySamples=0 end
+     if(position-previous).Magnitude<.1 and h.FloorMaterial~=Enum.Material.Air and not h.Jump then stuck+=math.min(now-last,math.max(.25,(report.FrameInterval or 1/30)*2));stationarySamples+=1 else stuck=0;stationarySamples=0 end
      if stuck>math.clamp(40/math.max(h.WalkSpeed,1),1.5,2.5) and stationarySamples>=3 then
       report.BlockedPhysics={MoveDirection=tostring(h.MoveDirection),Speed=h.WalkSpeed,Anchored=H.root().Anchored,Velocity=tostring(H.root().AssemblyLinearVelocity),PlatformStand=h.PlatformStand,
        State=type(h.GetState)=='function'and tostring(h:GetState())or nil,Desired=tostring(desired),Frames=report.SteeringFrames}

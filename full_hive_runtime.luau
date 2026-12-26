@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.324"
+local SCRIPT_VERSION = "1.8.325"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -980,7 +980,7 @@ local function move(part,pickup)
                     local h=player.Character:FindFirstChildOfClass("Humanoid")
                     h:MoveTo(target)
                     local deadline=os.clock()+8
-                    while (root().Position-target).Magnitude>5 or h.FloorMaterial==Enum.Material.Air do
+                    while (root().Position-target).Magnitude>10 or math.abs(root().Position.Y-target.Y)>3 or h.FloorMaterial==Enum.Material.Air do
                         pauseCheckpoint();assert(os.clock()<deadline,"Native descent landing not confirmed")
                         game:GetService("RunService").Heartbeat:Wait()
                     end

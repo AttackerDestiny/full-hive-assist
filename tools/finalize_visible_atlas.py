@@ -9,6 +9,21 @@ a=s.index('local atlasStartupLastYield = os.clock()');b=s.index('gameApi.Setup =
 helper=(ROOT/'atlas_visible_startup.luau').read_text(encoding='utf-8').replace('cooperative-2','visible-walk-1')
 s=s[:a]+helper+'\nlocal function atlasStartupCheckpoint(stage,force) wallahiStartupCheckpoint(stage,stage=="ui-ready")end\n'+s[b:]
 s=s.replace('atlasStartupRequire(','wallahiStartupRequire(')
+# Preserve the native identity/task ownership, but remove the yielding C wrapper.
+a=s.index('gameApi.SetupSecureCall = function()');b=s.index('-- Select a live, accessible tracked planter',a)
+secure=(ROOT/'atlas_secure_call.luau').read_text(encoding='utf-8')
+code="""local createVisibleNativeCall=(function()
+__FACTORY__
+end)()
+gameApi.SetupSecureCall=function()
+ if not secureCall then secureCall=createVisibleNativeCall({identity=setthreadidentity,wait=task.wait,
+  spawn=function(fn)threadCount+=1;local worker=task.spawn(fn);threads.list[threadCount]=worker;return worker end})end
+end
+
+""".replace('__FACTORY__',secure)
+s=s[:a]+code+s[b:]
+s=s.replace('visible-walk-1','visible-walk-2')
+
 # Export only the real visible UI's existing native setters and verified reads.
 registry="""local wallahiVisibleControls={Rows={}}
 getgenv().WallahiVisibleControls=wallahiVisibleControls

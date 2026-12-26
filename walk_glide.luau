@@ -100,9 +100,9 @@ return function(H)
                 if aligning then
                     h:MoveTo(target)
                     if d.Magnitude<20 then aligning=false;report.GliderState='walking';h:MoveTo(target);return true end
-                    assert(H.clock()-started<2,'Native heading did not align for glide')
                     local facing=H.root().CFrame.LookVector
-                    if (facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)>=.98 then takeoff()end
+                    if (facing.X*d.X+facing.Z*d.Z)/math.max(d.Magnitude,.1)>=.98 then takeoff()
+                    else assert(H.clock()-started<2,'Native heading did not align for glide')end
                     return
                 end
                 local now=H.clock();local sample=math.clamp(now-lastTick,0,.5);lastTick=now
