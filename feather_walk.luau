@@ -51,7 +51,12 @@ return function(H,createPath,createFollow)
     end
     assert(type(createFollow)=="function","Native Atlas follower unavailable")
     local follow,currentReport
-    return function(target,report)
+    local function plan(target)
+        local b=binding()
+        if H.data and H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
+        return b.find(H.root().Position,target,false)
+    end
+    local function walk(target,report)
         local b=binding();currentReport=report
         if H.data and H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
         if not follow then follow=createFollow({cfg=b.cfg,find=b.find,handlers=b.handlers,jump=b.jump,
@@ -60,4 +65,5 @@ return function(H,createPath,createFollow)
             report=function()return currentReport end})end
         return follow(target)
     end
+    return walk,plan
 end

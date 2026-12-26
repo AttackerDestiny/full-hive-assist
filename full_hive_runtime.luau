@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.322"
+local SCRIPT_VERSION = "1.8.323"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -839,7 +839,7 @@ local function acquire()
     setAtlas(true)
     verifySpenders()
 end
-local featherWalk
+local featherWalk,featherPlan,failedTravelTarget
 local function walkGate(from,to,label)
     local gates=workspace:FindFirstChild("Gates")
     for _,gate in ipairs(gates and gates:GetChildren()or{})do
@@ -901,7 +901,7 @@ local function move(part,pickup)
         Distance=(target-r.Position).Magnitude,Arrived=false}
     do
         if not featherWalk then
-            featherWalk=createFeatherWalk({clear=createWalkCorridor(workspace),
+            featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
                 glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
@@ -950,6 +950,7 @@ local function move(part,pickup)
         if h then h:MoveTo(root().Position)end
         if not ok then
             if why==PAUSE_REQUESTED or env.FullHiveStop then error(why,0)end
+            failedTravelTarget=target
             Report.Movement.Failure=tostring(why);Report.Movement.FailurePosition=tostring(root().Position)
             error(MOVEMENT_TIMEOUT,0)
         end
@@ -2631,11 +2632,29 @@ local function travelCheck()
         if env.FullHiveStop or Report.PauseRequested then break end
         if part=="Hive"then part=hiveFloor()end
         local result={Destination=typeof(part)=="Instance"and part:GetFullName()or"invalid"}
-        local ok,why=pcall(function()move(part);near(part)end)
-        result.OK=ok;result.Error=not ok and tostring(Report.Movement and Report.Movement.Failure or why)or nil
+        local ok,why=pcall(function()
+            assert(typeof(part)=="Instance"and part:IsA("BasePart"),"Audit destination unavailable")
+            local ancestor=part
+            while ancestor and ancestor~=workspace do
+                local requirements=ancestor:FindFirstChild("Requirements")
+                if requirements and requirements:IsA("ModuleScript")then
+                    assert(Reqs.Check(Cache:Get(),loadModule(requirements))==true,"Audit area requirements not met")
+                end
+                ancestor=ancestor.Parent
+            end
+            move(part);near(part)
+            local character=player.Character;local h=character and character:FindFirstChildOfClass("Humanoid")
+            assert(h and h.FloorMaterial~=Enum.Material.Air and not character:FindFirstChild("Glider")
+                and not root():FindFirstChild("SteeringVelocity"),"Audit grounded arrival not confirmed")
+            result.Grounded=true
+        end)
+        local released,releaseError=pcall(release)
+        result.OK=ok and released and not env.FullHiveAtlasOwned
+        result.Error=not ok and tostring(Report.Movement and Report.Movement.Failure or why)or not released and tostring(releaseError)or nil
+        result.AtlasReleased=not env.FullHiveAtlasOwned
         result.Distance=typeof(part)=="Instance"and distance(part)or nil
         result.Movement=Report.Movement;request.Results[#request.Results+1]=result
-        if not ok and Report.CleanupError then break end
+        if not released or Report.CleanupError then break end
     end
     Config.MovementMode=previous;release();request.AfterActions=Report.Actions
     request.State="complete";request.FinishedAt=os.time();return true
@@ -2650,8 +2669,8 @@ local function hiveLandingCheck()
     local actions=Report.Actions;local jelly=Report.RoyalJellyUsed
     local ok,why=pcall(function()
         local destination=request.Destination or"Hive"
-        assert(destination=="Hive"or destination=="Jelly"or destination=="Blender","Unsupported no-spend travel check")
-        local part=destination=="Jelly"and shopFloor("JellyDispenser")
+        assert(destination=="Hive"or destination=="Jelly"or destination=="Blender"or destination=="TicketShop","Unsupported no-spend travel check")
+        local part=destination=="TicketShop"and shopFloor("TicketShop")or destination=="Jelly"and shopFloor("JellyDispenser")
             or destination=="Blender"and progressionToyPart("Blender")or hiveFloor()
         move(part);near(part)
         local character=player.Character
@@ -2994,7 +3013,21 @@ local function runWithCharacterRecovery()
                     "Workflow changed after travel failure; pending state preserved")
                 task.wait(.25)
                 local current=characterRoot()
-            until not current or current~=originalRoot or not origin or(current.Position-origin).Magnitude>=32
+                local changed=not current or current~=originalRoot or not origin or(current.Position-origin).Magnitude>=32
+                if changed and current and failedTravelTarget and featherPlan then
+                    -- Farming distance alone is not evidence that the failed
+                    -- route is now possible. Observe a valid native walk plan
+                    -- without pausing Atlas or sending movement inputs.
+                    origin=current.Position;originalRoot=current
+                    local planned,path=pcall(featherPlan,failedTravelTarget)
+                    changed=planned and type(path)=="table"and #path>0
+                    if changed and movement.WaypointTarget then
+                        for _,waypoint in ipairs(path)do
+                            if tostring(waypoint.Position)==movement.WaypointTarget then changed=false;break end
+                        end
+                    end
+                end
+            until changed
         else
             Report.RespawnRecoveries=(Report.RespawnRecoveries or 0)+1
             Report.Phase="waiting-character"; Report.Activity="Waiting for the character to respawn"

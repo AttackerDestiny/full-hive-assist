@@ -170,7 +170,19 @@ return function(from, to, useCannon, nodes, links, rejected)
         end
         if clear and not steps then
             local low=workspace:Raycast(first-Vector3.new(0,2.5,0),last-first,raycastParams)
-            if low and low.Normal and math.abs(low.Normal.Y)<.05 then clear=false;hit=low end
+            if low and low.Normal and math.abs(low.Normal.Y)<.05 then
+                -- A shop doormat/doorstep can intersect the ankle ray while
+                -- the complete body corridor is clear. Admit only a measured
+                -- native step (at most one stud), with solid support beyond it.
+                local support
+                if low.Position then
+                    local ahead=Vector3.new(last.X-first.X,0,last.Z-first.Z)*(0.35/flat)
+                    support=workspace:Raycast(low.Position+ahead+Vector3.new(0,1.25,0),Vector3.new(0,-2,0),raycastParams)
+                end
+                local step=support and support.Instance==low.Instance and support.Normal and support.Normal.Y>.65
+                    and support.Position.Y<=first.Y-2 and support.Position.Y>=first.Y-3.25
+                if not step then clear=false;hit=low end
+            end
         end
         entry.geometry[a][b]={clear=clear==true,part=hit and hit.Instance,steps=steps==true}
         return clear
