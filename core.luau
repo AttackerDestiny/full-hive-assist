@@ -18924,9 +18924,9 @@ function UI.mount(parent,overlay,version,callbacks)
                 update(giftedTypes,"SetDesc","giftedTypes",state.giftedTypes~=nil and tostring(state.giftedTypes).." discovered gifted bee types" or "Waiting for discovery data...")
                 update(mythicProgress,"SetDesc","mythicProgress",state.mythicDiscovery or "Waiting for post-Star preparation")
                 if state.finished and not last.finished then
+                    -- Finished status is informational. Keep controls interactive so
+                    -- the user can resume or change ticket/assist preferences.
                     last.finished=true
-                    tickets:Lock()
-                    assist:Lock()
                 end
             end,
         }

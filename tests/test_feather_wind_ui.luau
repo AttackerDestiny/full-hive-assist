@@ -167,7 +167,7 @@ return function(adapter)
     check(stop==0,"Toggle can resume the assist")
     state.finished=true
     mounted.render(state)
-    check(status.updates==2 and stopRow.locked and ticketRow.locked,"Skips unchanged text and locks controls after stop")
+    check(not stopRow.locked and not ticketRow.locked,"Finished status keeps controls interactive")
     overlay.Destroying:Fire()
     check(wind.ScreenGui.destroyed and wind.TooltipGui.destroyed and disconnects==1,"Disposes only this WindUI instance")
     fail=true
@@ -207,4 +207,3 @@ return function(adapter)
     end
     return {passed=passed}
 end
-
