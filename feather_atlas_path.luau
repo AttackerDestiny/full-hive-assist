@@ -2,6 +2,16 @@
 return function(pathNodes,pathLinks,cfg,closedGates,capabilities)
 local cannonLabels={["20BeeGate"]=true,["Badge Guild"]=true,["Bamboo Field"]=true,["Blue Flower Field"]=true,["Blue HQ"]=true,["BlueCannon"]=true,["BluePortal"]=true,["Brown Bear"]=true,["Cactus Field"]=true,["Clover Field"]=true,["Honey Bee"]=true,["Mountain Top Field"]=true,["Mythic Meteor Shower"]=true,["Pine Tree Forest"]=true,["Pineapple Patch"]=true,["Polar Bear"]=true,["Pumpkin Patch"]=true,["RedPortal"]=true,["Rose Field"]=true,["Slingshot"]=true,["Spider Field"]=true,["Star Hall"]=true,["Strawberry Field"]=true,["Stump Field"]=true,["Treat Dispenser"]=true,["YellowCannon"]=true}
 local graphCache={}
+-- Native data stops at the Ticket Shop doorway. Its interaction floor reaches
+-- beyond the attachment radius, so an ordinary grounded interior waypoint is
+-- needed for BOTH entry and exit. Keep the supplied graph tables unchanged.
+local interiorNodes,interiorId
+local doorway=pathNodes[2803]
+if doorway and doorway.X==-233 and doorway.Y==18 and doorway.Z==387 and type(pathLinks[2803])=="table"then
+    interiorNodes={};local last=0
+    for id,point in pairs(pathNodes)do interiorNodes[id]=point;last=math.max(last,id)end
+    interiorId=last+1;interiorNodes[interiorId]=Vector3.new(-233,18,415)
+end
 -- These native cannon exits explicitly open a glider. A discovery threshold
 -- enabling the cannon does not provide the missing equipment.
 local gliderExits={}
@@ -10,7 +20,7 @@ for _,name in ipairs({"Pineapple Patch","Stump Field","Treat Dispenser","Badge G
     "Bamboo Field","Blue Flower Field","Blue HQ","Brown Bear","Clover Field","Spider Field","Star Hall","Strawberry Field"})do gliderExits[name]=true end
 return function(from, to, useCannon, nodes, links, rejected)
 	local capability=capabilities and capabilities()or{}
-	local nodePositions = nodes or pathNodes
+	local nodePositions = nodes or interiorNodes or pathNodes
 	local rawLinks = links or pathLinks
     local key=tostring(cfg.vars.cannon)..":"..tostring(cfg.vars.jumpshortcuts)
     local entry=graphCache[key]
@@ -26,6 +36,10 @@ return function(from, to, useCannon, nodes, links, rejected)
                     graph[b][a]={bidirectional=true,label=e.label}
                 end
             end
+        end
+        if interiorId and not nodes and not links then
+            graph[interiorId]={[2803]={bidirectional=true,label=""}}
+            graph[2803][interiorId]={bidirectional=true,label=""}
         end
         entry={raw=rawLinks,graph=graph,geometry={}};graphCache[key]=entry
     end

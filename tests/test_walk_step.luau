@@ -17,7 +17,17 @@ return function(factory)
   cfg.goalPart={Parent=true,Size=Vector3.new(200,1,100),CFrame={PointToObjectSpace=function(_,point)return point-Vector3.new(150,0,0)end}}
   local region=assert(factory(nodes,links,cfg)(Vector3.new(0,3,0),Vector3.new(150,3,0),false))
   assert(region.Destination.X==100,'A large native shop floor uses a reachable point in the interaction volume, not its blocked centre')
+  local oldCast=env.workspace.Raycast
+  env.workspace.Raycast=function(_,p,d,params)
+   if d.Y==-12 or d.Y==-60 then return{Position=Vector3.new(p.X,15,p.Z),Normal={Y=1}}end
+  end
+  local nativeNodes={[2802]=Vector3.new(-233,18,365),[2803]=Vector3.new(-233,18,387)}
+  local nativeLinks={[2802]={[2803]={bidirectional=true,label=""}},[2803]={}}
+  local exit=assert(factory(nativeNodes,nativeLinks,{vars={cannon=false,jumpshortcuts=false}})(Vector3.new(-233,18,433),Vector3.new(-233,18,350),false))
+  local inside=false;for _,point in ipairs(exit)do if point.Position.Z==415 then inside=true end end
+  assert(inside and nativeNodes[2804]==nil and nativeLinks[2803][2804]==nil,'Ticket Shop can exit from a real arrived pose without mutating native waypoint data')
+  env.workspace.Raycast=oldCast
  end)
- env.workspace=old;assert(ok,why);return{passed=3}
+ env.workspace=old;assert(ok,why);return{passed=4}
 end
 

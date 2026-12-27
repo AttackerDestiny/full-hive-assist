@@ -35,7 +35,6 @@ return function(H)
   local function run()
    claim();H.begin();check()
    local path=H.find(H.root().Position,target,H.cfg.vars.cannon==true)
-   if(type(path)~='table'or #path==0)and H.fallback then path=H.fallback(H.root().Position,target)end
    assert(type(path)=='table'and #path>0,'No accessible Atlas walking route')
    local from=H.root().Position
    for _,w in ipairs(path)do H.gate(from,w.Position,w.Label);from=w.Position end
