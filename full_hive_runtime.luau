@@ -31,8 +31,11 @@ local function descendants(root, className)
     return out
 end
 local function atlasValues(callback)
+    if type(callback)~="function" then return {} end
     local reader=(type(debug)=="table" and debug.getupvalues) or getupvalues
-    return atlasCallbackValues(reader,callback)
+    if type(reader)~="function" then return {} end
+    local ok,values=pcall(atlasCallbackValues,reader,callback)
+    return ok and type(values)=="table" and values or {}
 end
 local function atlasWindow(root)
     for _,window in ipairs(descendants(root,"Frame")) do
