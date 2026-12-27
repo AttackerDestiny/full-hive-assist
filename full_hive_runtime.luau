@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.325"
+local SCRIPT_VERSION = "1.8.326"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -721,11 +721,18 @@ local function setAtlasNamedToggle(labelText,key,value)
         return current,observed
     end)
 end
-local function atlasScopedTokenBridge(callback)
+local function atlasScopedTokenBridge(callback,visible)
+    if visible and type(visible.TokenBridge)=="function"then
+        local filter,tracked=visible.TokenBridge()
+        assert(type(filter)=="table"and type(filter.TokenSpawn)=="function"
+            and type(tracked)=="table"and type(tracked.tokens)=="table"and type(tracked.tokenlink)=="table",
+            "Visible Atlas token tracker unavailable")
+        return filter,tracked
+    end
     local filter,tracked
     local seen={}
     local function inspect(fn,depth)
-        if seen[fn]then return end;seen[fn]=true
+        if type(fn)~="function"or seen[fn]then return end;seen[fn]=true
         for _,value in pairs(atlasValues(fn))do
             if type(value)=="table"then
                 if type(rawget(value,"TokenSpawn"))=="function"and type(rawget(value,"DupedTokenSpawn"))=="function"and type(rawget(value,"list"))=="table"then
@@ -770,7 +777,7 @@ local function syncHideTokens()
                     if detected then return nativeFilter,nativeTracked end
                     local found,row=pcall(atlasAccess,atlasNamedToggleRaw,"Hide Tokens","tokens")
                     if found then
-                        local scopedFilter,scopedTracked=atlasScopedTokenBridge(row.Callback)
+                        local scopedFilter,scopedTracked=atlasScopedTokenBridge(row.Callback,env.WallahiVisibleControls)
                         if scopedFilter then return scopedFilter,scopedTracked end
                     end
                     assert(type(filtergc)=="function","Token tracker discovery unavailable")

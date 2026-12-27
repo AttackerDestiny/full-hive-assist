@@ -48,6 +48,10 @@ return function(runtime)
     local live={tokens={},tokenlink={},dupedtokens={}}
     local filter={TokenSpawn=spawn,DupedTokenSpawn=function()end,list={}}
     refs[click]={hide};refs[hide]={filter,live};refs[spawn]={live}
+    check(bridge(nil)==nil and bridge(false)==nil,"Direct visible rows need no callback")
+    local directFilter,directTracked=bridge(nil,{TokenBridge=function()return filter,live end})
+    check(directFilter==filter and directTracked==live,"Visible bridge returns exact live tracker without a toggle")
+    check(not pcall(bridge,nil,{TokenBridge=function()end}),"Unloaded visible tracker cannot select stale GC data")
     local f,t=bridge(click)
     check(f==filter and t==live,"Token bridge resolves exact native callback references without global GC matches")
     refs[spawn]={}
