@@ -569,6 +569,10 @@ return function(H)
         if not current or current.x~=target.x or current.y~=target.y or current.bee.Birth~=target.bee.Birth then return false end
         if current.ready then
             H.checkStop()
+            if H.enabled and not H.enabled("coconutcrab") then
+                state.CoconutCrab="Unmanaged"
+                return false
+            end
             local ok,why,enabled=H.crabSwitch("Auto Kill Coconut Crab",true,true)
             state.CoconutCrab=enabled==true and "Enabled" or (why or "Unavailable")
             if ok then state.Vicious="Vicious level 12 reached; Atlas Coconut Crab enabled" end

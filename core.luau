@@ -21192,6 +21192,7 @@ P.featureList={
     {group="Quests",label="Auto Brown Bear",key="brownbear"},
     {group="Quests",label="Auto Spirit Bear",key="spiritbear"},
     {group="Combat",label="Auto Kill King Beetle",key="killkingbeetle"},
+    {group="Combat",label="Auto Coconut Crab (Vicious level 12)",key="coconutcrab"},
     {group="Combat",label="Auto Kill Tunnel Bear",key="killtunnelbear"},
     {group="Combat",label="Auto Kill Vicious Bee",key="killvicious"},
     {group="Combat",label="Auto Kill Windy Bee",key="killwindy"},
@@ -55434,6 +55435,10 @@ return function(H)
         if not current or current.x~=target.x or current.y~=target.y or current.bee.Birth~=target.bee.Birth then return false end
         if current.ready then
             H.checkStop()
+            if H.enabled and not H.enabled("coconutcrab") then
+                state.CoconutCrab="Unmanaged"
+                return false
+            end
             local ok,why,enabled=H.crabSwitch("Auto Kill Coconut Crab",true,true)
             state.CoconutCrab=enabled==true and "Enabled" or (why or "Unavailable")
             if ok then state.Vicious="Vicious level 12 reached; Atlas Coconut Crab enabled" end
@@ -59975,6 +59980,7 @@ local function initializeProgression()
         end
         background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,QuestFeed=createQuestFeed,LevelPolicy=HiveLevelPolicy,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
+            enabled=atlasFeatureEnabled,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
             assertAtlasPaused=assertAtlasPaused,scan=scan,hiveFloor=hiveFloor,

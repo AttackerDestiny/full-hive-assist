@@ -16,6 +16,7 @@ P.featureList={
     {group="Quests",label="Auto Brown Bear",key="brownbear"},
     {group="Quests",label="Auto Spirit Bear",key="spiritbear"},
     {group="Combat",label="Auto Kill King Beetle",key="killkingbeetle"},
+    {group="Combat",label="Auto Coconut Crab (Vicious level 12)",key="coconutcrab"},
     {group="Combat",label="Auto Kill Tunnel Bear",key="killtunnelbear"},
     {group="Combat",label="Auto Kill Vicious Bee",key="killvicious"},
     {group="Combat",label="Auto Kill Windy Bee",key="killwindy"},
