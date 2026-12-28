@@ -100,6 +100,36 @@ return function(runtime,M,P)
         elseif scenario=="acquire"then check(ok and did and H.env.FullHiveDiscoveryLease.Original=="Tadpole"and H.env.FullHiveDiscoveryLease.Mythic=="Spicy"and H.calls==0,"Acquisition durably borrows an ungifted collector before spending")
         else check(ok and did and H.bought,"Funded fallback purchase completes")end
     end
+    do
+        local c={x=1,y=8,bee={Type="Bubble",Traits={},Birth=42}}
+        local H={M=M,Report={Progression={DiscoveryPreparation=true,SSAFundedPriority=true}},env={},cells={c}}
+        H.snapshot=function()
+            return {kind="acquire",name="Spicy",starTreatFunded=true},H.cells,{discoveryPreparation=true,ssaFundedPriority=true}
+        end
+        local p={discoveryFirst=true,fundedPostStar=true,layout50=true,target={bee={Type="Baby"}}}
+        local s={DiscGiftTypes={},Eggs={Ticket=1717,StarTreat=0}}
+        local step=factory(H)
+        check(step(s,p)and H.env.FullHiveDiscoveryLease.Original=="Bubble","A funded hunt takes priority over ordinary rebuild")
+        local lease=H.env.FullHiveDiscoveryLease
+        check(lease.x==1 and lease.y==8 and lease.StarTreatFunded and lease.Mythic=="Spicy","Funded collector retains exact coordinate and goal")
+        H.Report.Progression.SSAFundedPriority=false
+        local wait,why=step(s,p)
+        check(wait and why:find("funding",1,true)and H.task==nil,"Lost funding blocks the next roll without redirecting the slot")
+        H.Report.Progression.SSAFundedPriority=true
+        c.bee={Type="Spicy",Traits={"Gifted"}}
+        wait,why=step(s,p)
+        check(wait and why:find("history",1,true)and lease.Phase=="acquire","Gifted target waits for fresh discovery receipt")
+        s.DiscGiftTypes={1}
+        check(step(s,p)and lease.Phase=="restore","Verified funded result still restores the borrowed Bubble")
+        c.bee={Type="Bubble",Traits={}}
+        check(step(s,p)and not H.env.FullHiveDiscoveryLease,"Only verified Bubble restoration releases the slot")
+        s.DiscGiftTypes={}
+        for _,key in ipairs({"FullHivePending","FullHiveUncertain","AutoHivePendingRequest","AutoHiveUncertain","FullHiveStarRunning","AutoGiftedStarRunning"})do
+            H.env={[key]=true}
+            local ok=pcall(factory(H),s,p)
+            check(not ok and H.env[key]and not H.env.FullHiveDiscoveryLease,"Unresolved work cannot create a funded lease: "..key)
+        end
+    end
     -- Auto Jelly controller state is tested in test_auto_jelly_controller.
     local lease={Owner=1,Job="job",Hive="hive",x=1,y=1,Original="Tadpole",Mythic="Spicy",Phase="acquire"}
     local H={M=M,lease=lease,env={FullHiveDiscoveryLease=lease},Report={Progression={DiscoveryPreparation=true}},cells={{x=1,y=1,bee={Type="Spicy",Traits={"Gifted"}}}}}

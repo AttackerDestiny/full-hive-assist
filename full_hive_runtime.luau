@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.338"
+local SCRIPT_VERSION = "1.8.339"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1429,6 +1429,7 @@ local function plan(s,publishGoal)
         Report.RefillAmount=1;Report.RefillMode="single-jelly"
     end
     p.mode=Policy.autoJellyObjective(p,Report.RefillAmount,rollTask)
+    if p.discoveryLease and (p.quotaRolling or Policy.singleJelly(cells))then p.mode="off"end
     if rollTask then rollTask.Mode=p.mode end
     Report.BasicCleanup=p.basicCleanup and p.target~=nil or nil
     if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=(rollTask and p.target and rollTask.x==p.target.x and rollTask.y==p.target.y and rollTask.StartedType)or p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
@@ -1650,7 +1651,8 @@ local function initializeProgression()
         facts.featherPlanters=false
         facts.disablePlanters=false
         local cells,capacity=scan(s)
-        facts.discoveryPreparation=MythicDiscovery.unlocked(StarState.read(s),s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types))
+        local history=StarState.read(s)
+        facts.discoveryPreparation=MythicDiscovery.unlocked(history,s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types))
         if background and (s.Eggs.Gold or 0)>0 then
             facts.questGoldReserve=background.goldEggReserve(s)
         end
@@ -1676,16 +1678,24 @@ local function initializeProgression()
                 catalog.recipeBlockers[item]="Blender access requires the 15 Bee Gate"
             end
         end
-        if not facts.discoveryPreparation and MythicDiscovery.unlocked(StarState.read(s),s,cells,capacity,env.AutoGiftedStarReport,
-            Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types),true)then
-            facts.discoveryPreparation=true
-            local funding=ProgressionPolicy.plan(facts,catalog)
-            facts.discoveryLionException=MythicDiscovery.lionFundingReady(s,cells,Types,funding)
-            facts.discoveryPreparation=facts.discoveryLionException==true
-        end
-        if facts.discoveryPreparation then
-            local funding=ProgressionPolicy.plan(facts,catalog)
-            facts.ssaFundedPriority=MythicDiscovery.fundedSSA(s,cells,Types,funding)
+        if facts.discoveryPreparation or history.ready then
+            -- Price the combined material queue before granting any priority.
+            -- A provisional quote does not change the normal composition gate.
+            local quote=table.clone(facts)
+            quote.discoveryPreparation=true
+            local funding=ProgressionPolicy.plan(quote,catalog)
+            funding.layoutEvents=Policy.eventKeeps
+            local currentHive=discoveryLease and hive()
+            if currentHive and discoveryLease.Owner==player.UserId and discoveryLease.Job==game.JobId
+                and discoveryLease.Hive==currentHive.Name then funding.discoveryLease=discoveryLease end
+            facts.discoveryFundedException=not facts.pending and not facts.uncertain
+                and (not discoveryLease or funding.discoveryLease~=nil)
+                and not env.FullHivePending and not env.AutoHivePendingRequest
+                and not env.FullHiveUncertain and not env.AutoHiveUncertain
+                and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning
+                and MythicDiscovery.fundedPostStar(history,s,cells,capacity,env.AutoGiftedStarReport,Types,funding)
+            facts.discoveryPreparation=facts.discoveryPreparation or facts.discoveryFundedException==true
+            facts.ssaFundedPriority=facts.discoveryPreparation and MythicDiscovery.fundedSSA(s,cells,Types,funding)
         end
         if discoveryLease and discoveryLease.StarTreatFunded==true and discoveryLease.Phase=="restore"
             and discoveryLease.Owner==player.UserId and discoveryLease.Job==game.JobId
@@ -2072,6 +2082,12 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     if not eventBee and background and not postStarRebuild(s)and not background.allowsHive(s,true) then release();return false end
     local p,cells=plan(s)
     local current=find(cells,cell)
+    if discoveryLease and discoveryLease.StarTreatFunded and discoveryLease.Phase=="acquire"then
+        local fresh=progression and progression.inspect(s)
+        if not fresh or not fresh.ssaFundedPriority or MythicDiscovery.completion(s,Types)then
+            release();return false
+        end
+    end
     if not current or not validate(current,cells,p,s) then
         if expectedTask or eventBee then release();return false end -- Unsent; replan safely.
         error("Target disappeared or became protected",0)
@@ -2544,9 +2560,7 @@ local function discoverySnapshot(s)
     local decision=progression and progression.inspect(s) or {}
     decision.discoveryLease=discoveryLease
     decision.ssaAvailable=supremeStarFundingStopped(s)
-    if Config.Layout50 and select(2,scan(s))>=46 and starEggUses(s)>=2 then
-        decision.layoutEvents=Policy.eventKeeps
-    end
+    decision.layoutEvents=Policy.eventKeeps
     return MythicDiscovery.plan(s,cells,Types,decision),cells,decision
 end
 local function mythicDiscoveryStep(s,p)
@@ -2560,7 +2574,7 @@ local function mythicDiscoveryStep(s,p)
         if discoveryLease.Phase=="acquire"and not seen and supremeStarFundingStopped(s)then
             return true,"Waiting for gifted discovery history before restoration"
         end
-        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or supremeStarFundingStopped(s))then
+        if discoveryLease.Phase=="acquire"and seen and (seen[discoveryLease.Mythic]or MythicDiscovery.completion(s,Types)or supremeStarFundingStopped(s))then
             local c=find(scan(s),discoveryLease)
             if c and Policy.gifted(c)and c.bee.Type==discoveryLease.Mythic and not seen[discoveryLease.Mythic]then
                 return true,"Waiting for gifted discovery history before restoration"
@@ -2578,6 +2592,15 @@ local function mythicDiscoveryStep(s,p)
                 Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
             end
             return true
+        end
+        if discoveryLease.Phase=="acquire"and discoveryLease.StarTreatFunded then
+            local c=find(scan(s),discoveryLease)
+            if c and c.bee.Type==discoveryLease.Mythic and Policy.gifted(c)then
+                return true,"Waiting for gifted discovery history before restoration"
+            end
+            if not Report.Progression or not Report.Progression.SSAFundedPriority then
+                return true,"Waiting for verified Star Treat funding on the borrowed slot"
+            end
         end
         if discoveryLease.Phase=="restore"then
             local cells=scan(s)
@@ -2598,7 +2621,7 @@ local function mythicDiscoveryStep(s,p)
         Report.MythicDiscovery={Action="complete",Reason=completed}
         return false
     end
-    if not discoveryLease and not rollTask and p.layout50 and p.target and p.target.bee.Type=="Baby"
+    if not p.fundedPostStar and not discoveryLease and not rollTask and p.layout50 and p.target and p.target.bee.Type=="Baby"
         and Policy.count(scan(s),"Baby")>(p.babyGoal or 4)then return false end
     if not Report.Progression or not Report.Progression.DiscoveryPreparation then return false end
     local action,cells,decision=discoverySnapshot(s)
@@ -2622,7 +2645,8 @@ local function mythicDiscoveryStep(s,p)
         if rollTask then return false end
         local target=discoveryLease and find(cells,discoveryLease)or MythicDiscovery.borrow(cells,nil,p.discoveryFirst==true)
         if target and not discoveryLease then
-            assert(not env.FullHivePending and not env.FullHiveUncertain and not env.AutoHivePendingRequest and not env.AutoHiveUncertain,"Unresolved request before borrowing Mythic cell")
+            assert(not env.FullHivePending and not env.FullHiveUncertain and not env.AutoHivePendingRequest and not env.AutoHiveUncertain
+                and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,"Unresolved request before borrowing Mythic cell")
             local h=assert(hive(),"Hive unavailable")
             discoveryLease={Owner=player.UserId,Job=game.JobId,Hive=h.Name,x=target.x,y=target.y,
                 Original=target.bee.Type,Birth=target.bee.Birth,Mythic=action.name,Phase="acquire",Rolled=false,StarTreatFunded=action.starTreatFunded==true}
@@ -2634,6 +2658,7 @@ local function mythicDiscoveryStep(s,p)
         p.target=target;p.reason="ssa-mythic-acquire";p.mode="off";p.complete=false
         p.discoveryMythic=action.name
         p.mode=Policy.autoJellyObjective(p,Report.RefillAmount,rollTask)
+        if p.quotaRolling or p.starter then p.mode="off"end
         ensureRollTask(p)
         return false
     end
@@ -2649,7 +2674,10 @@ local function mythicDiscoveryStep(s,p)
             if supremeStarFundingStopped(fresh)then return nil end
             local a,_,d=discoverySnapshot(fresh)
             if a.kind~="fund-star-treat" or a.name~=action.name or d.saveCraftingJelly or d.savingGearHoney then return nil end
-            return progression and progression.eventCurrency(fresh,"Ticket") or fresh.Eggs.Ticket or 0
+            local free=math.max(0,(fresh.Eggs.Ticket or 0)-((d.reservedItems or{}).Ticket or 0))
+            if not progression then return free end
+            local available=progression.eventCurrency(fresh,"Ticket")
+            if available~=nil then return math.min(available,free)end
         end
         local tickets=eligible(s)
         if tickets==nil then return false end
@@ -2938,12 +2966,11 @@ local function run()
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
         local priorityCells,prioritySlots=scan(s)
-        local lionException=false
-        if rebuildFirst and progression and not Policy.ssaRebuildReady(priorityCells,Types,prioritySlots)
-            and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots,true)then
-            lionException=progression.inspect(s).discoveryLionException==true
+        local fundedPostStar=false
+        if progression and StarState.read(s).ready then
+            fundedPostStar=progression.inspect(s).discoveryFundedException==true
         end
-        local discoveryFirst=discoveryLease~=nil or(rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots,lionException)
+        local discoveryFirst=discoveryLease~=nil or((fundedPostStar or rebuildFirst and Policy.ssaRebuildReady(priorityCells,Types,prioritySlots))
             and not supremeStarFundingStopped(s))
         Report.PostStarRebuildPriority=rebuildFirst
         Report.SSADiscoveryPriority=discoveryFirst and 1 or nil
@@ -2986,9 +3013,8 @@ local function run()
         end
         -- Read-only status/quotes remain fresh while optional spending yields.
         if rebuildFirst and progression then
-            progression.inspect(s)
             local status=Report.Progression and Report.Progression.Status
-            if status then status.label="Paused while rebuilding hive; crafting resumes afterward" end
+            if status and not discoveryFirst then status.label="Paused while rebuilding hive; crafting resumes afterward" end
         end
         if not rebuildFirst then
         planningStarted=planningCheckpoint(planningStarted)
@@ -3018,6 +3044,7 @@ local function run()
         planningStarted=planningCheckpoint(planningStarted)
         local p,cells,slots=plan(s,true)
         p.discoveryFirst=discoveryFirst
+        p.fundedPostStar=fundedPostStar
         planningStarted=planningCheckpoint(planningStarted)
         Report.Stage,Report.Slots,Report.Bees,Report.Needs=p.stage,slots,#cells,p.needs
         Report.Growth=p.growth

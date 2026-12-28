@@ -1569,13 +1569,13 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={}}}
-        local f=facts();f.gearQueues=true;f.discoveryPreparation=true;f.discoveryLionException=true
+        local f=facts();f.gearQueues=true;f.discoveryPreparation=true;f.discoveryFundedException=true;f.ssaFundedPriority=true
         local r=P.plan(f,{gear={}})
-        check(r.discoveryPreparation==true,"Empty gear queue preserves verified discovery readiness for funded Lion assessment")
-        check(r.discoveryLionException==true,"Empty gear queue preserves funded Lion exception")
-        f.discoveryPreparation=false;f.discoveryLionException=false
+        check(r.discoveryPreparation==true,"Empty gear queue preserves verified discovery readiness")
+        check(r.discoveryFundedException==true,"Empty gear queue preserves the funded discovery exception")
+        f.discoveryPreparation=false;f.discoveryFundedException=false;f.ssaFundedPriority=false
         r=P.plan(f,{gear={}})
-        check(r.discoveryPreparation==false and not r.discoveryLionException,"No readiness fabricated for an ineligible hive")
+        check(r.discoveryPreparation==false and not r.discoveryFundedException,"No readiness fabricated for an ineligible hive")
         P.stages=stages
     end
     do
@@ -1592,12 +1592,21 @@ return function(P,workerSource,BlenderReceipt)
         check(next(r.materialDemand)==nil and next(r.farmMissing)==nil,"Combined material farming pauses")
         check(not r.queueMaterialsReady and r.queueMaterialMissing.RoyalJelly==5,"Actual material deficit is not fabricated as complete")
         check(f.inventory.RoyalJelly==15,"Planner cannot fabricate or spend inventory")
+        f.discoveryFundedException=true
+        f.inventory.StarTreat=2;f.inventory.Ticket=1250
+        c.gear["Queued Gear"].items.StarTreat=1;c.gear["Queued Gear"].items.Ticket=250
+        r=P.plan(f,c)
+        check(r.discoveryFundedException and r.reservedItems.Ticket==250 and r.reservedItems.StarTreat==1,
+            "Dispatch preserves ticket and treat deductions from the quote while deferring gear")
         f.pending=true;r=P.plan(f,c)
-        check(not r.ssaFundedPriority,"Pending work blocks reservation release")
+        check(not r.ssaFundedPriority and not r.discoveryFundedException,"Pending work blocks the shortcut")
         f.pending=nil;f.uncertain=true;r=P.plan(f,c)
-        check(not r.ssaFundedPriority,"Uncertainty blocks reservation release")
+        check(not r.ssaFundedPriority and not r.discoveryFundedException,"Uncertainty blocks the shortcut")
         f.uncertain=nil;f.ssaFundedPriority=false;r=P.plan(f,c)
         check(not r.ssaFundedPriority and r.reservedItems.RoyalJelly==15,"Unfunded account keeps normal gear reservations")
+        f.discoveryPreparation=false;f.ssaRestorePriority=true;f.ssaFundedPriority=true
+        r=P.plan(f,c)
+        check(r.action.reason=="ssa-restore"and not r.discoveryFundedException,"Restoration takes priority independently of funding")
         P.stages=stages
     end
     do

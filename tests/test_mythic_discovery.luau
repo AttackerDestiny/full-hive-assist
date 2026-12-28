@@ -175,12 +175,58 @@ return function(M)
     for i=1,36 do lt["Seen"..i]={ID=1000+i};lh[#lh+1]=1000+i end
     local ls={Eggs={StarTreat=2,Ticket=2000},DiscGiftTypes=lh}
     local ld={discoveryPreparation=true,reservedItems={}}
-    check(M.lionFundingReady(ls,{},lt,ld),"Two owned Star Treats and2000tickets fund a four-discovery Lion exception")
+    check(M.canFundMissingMythics(ls,{},lt,ld),"Two Star Treats and 2000 tickets fund four missing discoveries")
     ld.reservedItems.Ticket=1
-    check(not M.lionFundingReady(ls,{},lt,ld),"Reserved tickets cannot fund the Lion exception")
+    check(not M.canFundMissingMythics(ls,{},lt,ld),"Reserved tickets cannot fund a bypass")
     ld.reservedItems={};ls.DiscGiftTypes={}
     for i=1,33 do ls.DiscGiftTypes[#ls.DiscGiftTypes+1]=1000+i end
     for i=1,5 do ls.DiscGiftTypes[#ls.DiscGiftTypes+1]=M.order[i]end
-    check(not M.lionFundingReady(ls,{},lt,ld),"Lion exception requires enough missing Mythic types to actually reach40")
+    check(not M.canFundMissingMythics(ls,{},lt,ld),"Enough missing Mythic types must exist to actually reach 40")
+    do
+        local h={ready=true,earned=2,used=2}
+        local bees=clone(cells)
+        bees[6]={x=1,y=8,bee={Type="Bubble",Birth=12,Traits={}}}
+        local st={Eggs={Star=0,StarTreat=0,Ticket=1717},DiscGiftTypes={}}
+        local t=clone(types)
+        t.Bubble={ID="BubbleId",Rarity="Epic"}
+        for i=1,34 do t["Known"..i]={ID=100+i,Rarity="Rare"};table.insert(st.DiscGiftTypes,100+i)end
+        for _,name in ipairs({"Demon","Vector","Precise","Tadpole","Buoyant"})do
+            table.insert(st.DiscGiftTypes,t[name].ID)
+        end
+        local quote={reservedItems={Ticket=717},queueMaterialsReady=false}
+        local function funded()return M.fundedPostStar(h,st,bees,45,nil,t,quote)end
+        check(not M.unlocked(h,st,bees,45,nil,false,M.discovered(st,t)),"Test03 lacks a current gifted Demon")
+        check(M.unlocked(h,st,bees,46,nil,true,M.discovered(st,t)),"Existing 46-slot historical credit remains available")
+        check(funded()and not quote.discoveryPreparation,"39/40 with exactly 1000 free tickets bypasses composition without changing the quote")
+        check(M.fundedPostStar(h,st,bees,43,{Phase="complete"},t,quote),"Verified funded completion may precede the ordinary 44 slot gate")
+        check(not M.fundedPostStar(h,st,bees,45,{Phase="rebuild"},t,quote),"Active Star work retains priority")
+        quote.discoveryPreparation=true
+        local a=M.plan(st,bees,t,quote)
+        check(a.kind=="acquire"and a.name=="Spicy"and a.starTreatFunded,"Funded target wins before the gear queue")
+        local text=M.status(st,t,{Action="acquire",Type=a.name},{DiscoveryPreparation=true,DiscoveryFundedException=true,QueueMaterialsReady=false},nil)
+        check(text:find("SSA discovery first",1,true)and text:find("Spicy",1,true),"Funded display identifies the actual hunt")
+        st.Eggs.Ticket=1716
+        check(not funded()and M.plan(st,bees,t,quote).kind=="wait","999 free tickets keeps normal requirements")
+        table.remove(st.DiscGiftTypes)
+        st.Eggs.StarTreat=1;st.Eggs.Ticket=1717
+        check(funded(),"38/40 accepts one held Star Treat and one affordable purchase")
+        quote.reservedItems.StarTreat=1
+        check(not funded(),"Reserved treat cannot fund the gap")
+        quote.reservedItems.StarTreat=nil
+        st.Eggs.Star=1;check(not funded(),"A held Star Egg is never skipped");st.Eggs.Star=0
+        h.ready=false;check(not funded(),"Unverified Star history cannot grant priority");h.ready=true
+        h.used=1;check(not funded(),"A single recorded use does not finish both Star Eggs");h.used=2
+        quote.ssaAvailable=true;check(not funded(),"Existing SSA eligibility ends the shortcut");quote.ssaAvailable=nil
+        bees[6].bee.Traits={"Gifted"};check(not funded(),"No safe target means no new borrowing")
+        bees[6].bee={Type="Spicy",Traits={}}
+        check(funded()and M.plan(st,bees,t,quote).item=="StarTreat","A missing Mythic already in the hive can be gifted directly")
+        bees[6].bee={Type="Looker",Traits={}}
+        quote.discoveryLease={Phase="acquire",x=1,y=8,Mythic="Spicy"}
+        check(funded(),"Intermediate species retains the exact borrowed coordinate")
+        quote.discoveryLease.x=2;check(not funded(),"Lost borrowed coordinate cannot redirect the hunt")
+        quote.discoveryLease.x=1
+        table.insert(st.DiscGiftTypes,t.Buoyant.ID);table.insert(st.DiscGiftTypes,t.Spicy.ID)
+        check(not funded()and M.plan(st,bees,t,quote).kind=="complete","40 unique discoveries stops priority and feeding")
+    end
     return {passed=passed}
 end

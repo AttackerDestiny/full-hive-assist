@@ -30,6 +30,10 @@ function UI.describeSlot(slots,price)
 end
 
 function UI.describeGear(report,requirementsOnly)
+    if not requirementsOnly and report.SSAFundedPriority then
+        return report.Reason=="ssa-restore" and "Restoring borrowed bee before continuing gear preparation"
+            or "SSA discovery first · gear preparation deferred"
+    end
     if not report.Gear then
         if report.AllMaterialDeferred then return "Material targets are waiting for drops or unlocks.\nHive progression continues.\nSee Progression for details."end
         if report.DeferredRequirementGear and next(report.DeferredRequirementGear)then return "Waiting for gear unlock requirements.\nHive progression continues.\nSee Progression for details."end

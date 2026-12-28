@@ -37,6 +37,9 @@ function M.applyLease(p,cells,lease,seen)
     if c.bee.Type==goal then return end
     local original=lease.Phase=="acquire"and not lease.Rolled and c.bee.Type==lease.Original
         and not gifted and c.bee.Birth==lease.Birth
+    if lease.Phase=="acquire"and not lease.Rolled and not original then
+        p.discoveryBlocked="Borrowed cell changed before the first roll";return
+    end
     local giftedTarget=lease.Phase=="restore"and c.bee.Type==lease.Mythic and gifted and seen and seen[lease.Mythic]
     local blueIntermediate=lease.Rolled and not gifted and (c.bee.Type=="Tadpole"or c.bee.Type=="Buoyant")
     local k=c.x..","..c.y
@@ -45,6 +48,7 @@ function M.applyLease(p,cells,lease,seen)
     end
     p.keep[k]=nil;p.protected[k]=nil;p.temporary[k]=nil
     p.target=c;p.mode="off";p.collectorFallback=false
+    p.basicOnly=false;p.basicCleanup=false;p.failsafeGoalsActive=false
     p.reason=lease.Phase=="restore"and "ssa-mythic-restore"or "ssa-mythic-acquire"
     p.discoveryMythic=goal
 end
@@ -84,11 +88,12 @@ function M.status(stats,types,report,progression,lease)
         if lease then return "SSA ready · restoring borrowed "..tostring(lease.Original).." before finishing"end
         return done
     end
+    if lease and lease.Phase=="restore"then return "Restoring borrowed "..tostring(lease.Original)end
+    if progression.SSAFundedPriority or progression.DiscoveryFundedException then
+        return "SSA discovery first · "..tostring(report and(report.Reason or report.Type)or "waiting for Royal Jelly")
+    end
     if progression.DiscoveryPreparation and not progression.QueueMaterialsReady and not(report and report.StarTreatFunded)then
         return "Preparing combined gear materials"
-    end
-    if progression.SSAFundedPriority then
-        return "SSA discovery first · "..tostring(report and(report.Reason or report.Type)or "waiting for Royal Jelly")
     end
     if report then return report.Reason or(report.Action.." · "..tostring(report.Type or""))end
     return "Waiting for post-Star preparation"
@@ -118,13 +123,38 @@ function M.fundedSSA(stats,cells,types,decision)
     local treats,tickets=free("StarTreat"),free("Ticket")
     return treats~=nil and tickets~=nil and treats+math.floor(tickets/1000)>=40-discovered
 end
-function M.lionFundingReady(stats,cells,types,decision)
+function M.canFundMissingMythics(stats,cells,types,decision)
     if not M.fundedSSA(stats,cells,types,decision)then return false end
     local seen=M.discovered(stats,types)
     local count,missing=0,0
     for _ in pairs(seen)do count+=1 end
-    for _,name in ipairs(M.order)do if not seen[name]then missing+=1 end end
+    for _,name in ipairs(M.order)do
+        if not types[name] or types[name].Rarity~="Mythic"or types[name].ID==nil then return false end
+        if not seen[name]then missing+=1 end
+    end
     return missing>=40-count
+end
+-- A funded gap can replace composition prerequisites only. StarState.ready
+-- proves both quest rewards, the recorded uses and an empty Star Egg inventory.
+function M.fundedPostStar(history,stats,cells,capacity,child,types,decision)
+    if not history or history.ready~=true or history.earned~=2 or type(history.used)~="number"or history.used<2
+        or type(capacity)~="number"or capacity<25 or capacity>50 or capacity%1~=0 or #cells>capacity
+        or not stats.Eggs or stats.Eggs.Star~=0 or child and child.Phase~="complete"
+        or not decision or type(decision.reservedItems)~="table"or decision.ssaAvailable
+        or M.completion(stats,types)then return false end
+    if not M.canFundMissingMythics(stats,cells,types,{discoveryPreparation=true,
+        reservedItems=decision.reservedItems,layoutEvents=decision.layoutEvents})then return false end
+    local seen=M.discovered(stats,types)
+    local lease=decision.discoveryLease
+    for _,cell in ipairs(cells)do
+        if lease then
+            -- A verified lease can hold an intermediate roll. Never require a
+            -- second borrowable slot or redirect it while its task is open.
+            if cell.x==lease.x and cell.y==lease.y then return lease.Phase=="acquire"end
+        elseif cell.bee and M.fruit[cell.bee.Type]and not seen[cell.bee.Type]
+            and not table.find(cell.bee.Traits or{},"Gifted")then return true end
+    end
+    return not lease and M.borrow(cells,function()return 1 end,true)~=nil
 end
 function M.plan(stats,cells,types,decision)
     local done=M.completion(stats,types,decision.ssaAvailable)
@@ -152,7 +182,7 @@ function M.plan(stats,cells,types,decision)
             if available>=2000 then return {kind="feed",name=name,item=item,amount=2000,x=c.x,y=c.y} end
             if available>0 then return {kind="wait",reason="Waiting for 2000 unreserved "..item,name=name}end
             if not M.eventsGifted(cells,types,decision.layoutEvents) then return {kind="wait",reason="Event bees need Star Treats first",name=name} end
-            if (stats.Eggs.StarTreat or 0)>0 then return {kind="feed",name=name,item="StarTreat",amount=1,x=c.x,y=c.y} end
+            if (stats.Eggs.StarTreat or 0)>((decision.reservedItems or{}).StarTreat or 0)then return {kind="feed",name=name,item="StarTreat",amount=1,x=c.x,y=c.y} end
             return {kind="fund-star-treat",name=name}
         end end
     end end
