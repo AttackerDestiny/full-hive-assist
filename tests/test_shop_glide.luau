@@ -134,8 +134,9 @@ return function(factory,createPath,data)
                 now+=.2
                 if report.DiamondFlight.Phase=="aligning"then
                     turns+=1
-                    assert(turns<=2 and target.Z>=-346,"Alignment must stop short of the curved edge")
+                    assert(turns<=2 and target.Z>=-348,"Alignment must stop short of the curved edge")
                     local d=target-root.Position
+                    if turns==2 then assert(d.Magnitude>=6 and math.abs(d.X)<.5,"Allow a straight native heading run")end
                     root.CFrame.LookVector=d*(1/d.Magnitude)
                     root.Position=target
                     return
@@ -155,6 +156,16 @@ return function(factory,createPath,data)
             end
             handlers.Diamond3(nodes[3409])
             check(turns==2 and report.DiamondFlight.Landed and jumps==3 and presses==6,"Slow frame turn stays supported through one final flight")
+            root.Position=Vector3.new(-341.6,133.3,-344.2)
+            root.CFrame.LookVector=Vector3.new(0,0,1)
+            local waits=0
+            H.wait=function()
+                now+=.1;waits+=1
+                root.Position=target+Vector3.new(0,0,target.Z<-345 and .85 or 0)
+            end
+            local ok,why=pcall(handlers.Diamond3,nodes[3409])
+            check(not ok and tostring(why):find("stopped short")and waits<=4 and jumps==3 and presses==6,
+                "Unaligned native stop near the aim fails promptly without input")
             root.Position=Vector3.new(-340,133.27,-349.284)
             check(not pcall(handlers.Diamond3,nodes[3409])and jumps==3 and presses==6,"No jump from an unsupported side probe")
             H.wait=wait;h.MoveTo=move

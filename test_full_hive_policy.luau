@@ -707,6 +707,19 @@ return function(P,T)
             check(done and why=="normal-basic-replaced"and not P.rollTaskSafe(task,target,bees,T,q),"Close after one replacement including a non-quota result")
         end
         check(q.target and not q.basicCleanup and q.quotaRolling and q.reason=="fixed-targets","Gradual quota selection resumes")
+        for _,name in ipairs({"Bubble","Frosty"})do
+            local before=P.count(bees,name)
+            for count=before+1,4 do
+                local target=q.target
+                local task=P.startRollTask(target,bees,q)
+                task.Rolled=true;c.activeRollTask=task
+                target.bee={Type=name,Traits={}}
+                q=P.plan(bees,T,c)
+                check(P.rollTaskDone(task,target,bees,T,q) and q.keep[P.key(target)] and q.target~=target,
+                    "QuackService keeps normal "..name.." #"..count.." before rolling elsewhere")
+                check(q.mode=="off" and P.count(bees,name)==count,"Quota rolls stay single while Baby, Music or Shy is missing")
+            end
+        end
         bees[33].bee={Type="Basic",Traits={}}
         c.activeRollTask={DiscoveryMythic="Spicy"};c.activeDiscoveryLease={Phase="restore"}
         check(not P.plan(bees,T,c).basicCleanup,"Discovery restoration remains leased")

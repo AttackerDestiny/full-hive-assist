@@ -127,8 +127,13 @@ return function(H,nodes,handlers,report)
                     local _,expected=support(launch,filter)
                     assert(standing and part==expected,"Diamond turn lost island support")
                 end
-                local turn=Vector3.new(-341.5,133.3,-342)
-                onIsland(root.Position);onIsland(turn)
+                -- Give AutoRotate a straight run after reversing direction.
+                -- Both endpoints and the whole run stay inside the surveyed rim.
+                local turn=Vector3.new(-341.5,133.3,-340.9)
+                local aim=Vector3.new(-341.25,133.3,-347.75)
+                onIsland(root.Position)
+                for i=0,4 do onIsland(turn+(aim-turn)*(i/4))end
+                H.gate(root.Position,turn,label);H.gate(turn,aim,label)
                 if (root.Position-turn).Magnitude>1.15 then
                     h:MoveTo(turn)
                     repeat
@@ -137,11 +142,21 @@ return function(H,nodes,handlers,report)
                         onIsland(root.Position)
                     until (root.Position-turn).Magnitude<=1.15
                 end
-                local d=flat()
-                local aim=root.Position+d*(2.75/d.Magnitude)
-                onIsland(aim)
                 h:MoveTo(aim)
-                while not aligned()do H.wait()end
+                local previous=root.Position
+                local still=0
+                while true do
+                    H.wait();check()
+                    assert(ground()and not active(),"Left Diamond island during alignment")
+                    onIsland(root.Position)
+                    local remaining=(root.Position-aim).Magnitude
+                    if remaining<=4 and aligned()then break end
+                    -- MoveTo stops within its arrival radius. A stationary
+                    -- character cannot finish turning by continuing to wait.
+                    still=(root.Position-previous).Magnitude<.05 and still+1 or 0
+                    assert(still<2 or remaining>1.25,"Diamond alignment stopped short of native heading")
+                    previous=root.Position
+                end
             elseif label~="Diamond3"then
                 h:MoveTo(goal)
                 while not aligned()do H.wait()end

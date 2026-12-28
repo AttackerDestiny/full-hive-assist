@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.335"
+local SCRIPT_VERSION = "1.8.336"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2966,6 +2966,8 @@ local function run()
         Report.RoyalJelly,Report.Honey=s.Eggs.RoyalJelly or 0,s.Honey
         Report.DiscoveredGiftedTypes=FeatherWindUI.giftedDiscoveryCount(s,Types)
         Report.Counts={Baby=Policy.count(cells,"Baby"),Music=Policy.count(cells,"Music"),Shy=Policy.count(cells,"Shy"),
+            Bubble=Policy.count(cells,"Bubble"),Frosty=Policy.count(cells,"Frosty"),
+            NormalBasic=Policy.count(cells,"Basic")-Policy.count(cells,"Basic",true),
             Tadpole=Policy.count(cells,"Tadpole"),Buoyant=Policy.count(cells,"Buoyant"),
             GiftedTadpole=Policy.count(cells,"Tadpole",true),GiftedBuoyant=Policy.count(cells,"Buoyant",true)}
         Report.StarEggsUsed=starEggUses(s)
@@ -3241,6 +3243,9 @@ local function readUIStatus()
     if active then
         progress=string.format("Slot (%d,%d) | %s",active.X,active.Y,
             Report.CollectorFallback and (active.Reason=="gifted-collector-fallback" and "100-jelly gifted recovery" or "100-jelly collector recovery") or active.Reason)
+    end
+    if Report.Stage=="early" and c.Bubble then
+        progress..=string.format("\nBubble %d/4 | Frosty %d/4 | Normal Basic %d",c.Bubble,c.Frosty,c.NormalBasic)
     end
     local pg=Report.Progression or {}
     local status=pg.Status or {}
