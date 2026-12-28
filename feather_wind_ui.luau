@@ -298,7 +298,7 @@ function UI.mount(parent,overlay,version,callbacks)
         window=wind:CreateWindow({
             Title="Feather",Icon="feather",IconThemed=true,Author="Atlas Hive Assist  •  v"..version,
             Theme="Dark",Size=UDim2.fromOffset(500,350),MinSize=Vector2.new(500,350),
-            SideBarWidth=132,Resizable=false,HideSearchBar=true,ScrollBarEnabled=true,
+            SideBarWidth=150,Resizable=false,HideSearchBar=true,ScrollBarEnabled=true,
             OpenButton={Enabled=false},
         })
         window:DisableTopbarButtons({"Minimize","Close","Fullscreen"})
@@ -352,8 +352,9 @@ function UI.mount(parent,overlay,version,callbacks)
         local controls=window:Tab({Title="Controls",Icon="settings"})
         local featureTab=window:Tab({Title="Feature",Icon="settings"})
         local featureControls={}
-        local featureUpdating=false
-        local featureStatus=featureTab:Paragraph({Title="Atlas feature management",Desc="All Atlas feature managers are enabled by default. Turn one off to leave its native Atlas setting unmanaged."})
+        local featureUpdating=false;local resetNight=false
+        local featureHelp="Turning a switch off also turns it off in Atlas. For sliders, off stops automatic adjustments. Tunnel Bear starts off. Night Memory Match stays off."
+        local featureStatus=featureTab:Paragraph({Title="Atlas feature management",Desc=featureHelp})
         local featureRows=callbacks.atlasFeatures and callbacks.atlasFeatures() or {}
         local lastGroup
         for _,feature in ipairs(featureRows)do
@@ -363,7 +364,10 @@ function UI.mount(parent,overlay,version,callbacks)
             end
             featureControls[feature.key]=featureTab:Toggle({Title=feature.label,Icon="settings",Value=feature.enabled~=false,
                 Desc="Feather manages this Atlas feature when enabled.",Callback=function(value)
-                    if not featureUpdating and callbacks.setAtlasFeature then callbacks.setAtlasFeature(feature.key,value) end
+                    if not featureUpdating and callbacks.setAtlasFeature then
+                        if feature.key=="night" and value then resetNight=true end
+                        callbacks.setAtlasFeature(feature.key,value)
+                    end
                 end})
         end
         local restarting=false
@@ -450,11 +454,14 @@ function UI.mount(parent,overlay,version,callbacks)
                 update(giftedTypes,"SetDesc","giftedTypes",state.giftedTypes~=nil and tostring(state.giftedTypes).." discovered gifted bee types" or "Waiting for discovery data...")
                 update(mythicProgress,"SetDesc","mythicProgress",state.mythicDiscovery or "Waiting for post-Star preparation")
                 if state.features then
+                    update(featureStatus,"SetDesc","featureStatus",state.featureError or featureHelp)
                     featureUpdating=true
                     for _,feature in ipairs(state.features)do
                         local control=featureControls[feature.key]
-                        if control and last["feature:"..feature.key]~=feature.enabled then
-                            control:Set(feature.enabled==true);last["feature:"..feature.key]=feature.enabled
+                        if control and (last["feature:"..feature.key]~=feature.enabled or feature.key=="night" and resetNight) then
+                            if feature.key=="night" then resetNight=false end
+                            -- Suppress WindUI's asynchronous callback for programmatic changes.
+                            control:Set(feature.enabled==true,false);last["feature:"..feature.key]=feature.enabled
                         end
                     end
                     featureUpdating=false

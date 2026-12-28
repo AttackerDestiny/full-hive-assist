@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.326"
+local SCRIPT_VERSION = "1.8.327"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -180,7 +180,7 @@ local Config = {DryRun=false, PollSeconds=3, NearDistance=16,MovementMode="Walk"
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=false,AssistEnabled=true,AtlasFeatures={}}
+    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=false,AssistEnabled=true,AtlasFeatures={},AtlasFeaturesRevision=3}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
@@ -202,11 +202,10 @@ end
 Config.PreserveUniqueGifted=false
 Config.MovementMode="Walk" -- Legacy saved movement preferences cannot enable removed motion.
 Config.StarEggHoney=math.max(100000000000,tonumber(Config.StarEggHoney)or 100000000000) -- Human entry minimum cannot be lowered by session overrides.
-local atlasFeatureState={}
-for _,feature in ipairs(AtlasConditionPolicy.featureList or{})do
-    atlasFeatureState[feature.key]=Config.AtlasFeatures and Config.AtlasFeatures[feature.key]~=false or true
-end
+local atlasFeatureState=AtlasConditionPolicy.preferences(savedPreferences.AtlasFeatures,
+    env.FullHiveConfig and env.FullHiveConfig.AtlasFeatures,env.FullHiveConfig and env.FullHiveConfig.AtlasFeaturesRevision)
 Config.AtlasFeatures=atlasFeatureState
+Config.AtlasFeaturesRevision=3
 local function atlasFeatureEnabled(key)return atlasFeatureState[key]~=false end
 if AmuletReconcile and env.FullHiveUncertain and env.FullHiveUncertain.Kind=="keep-amulet"then
     local events=game.ReplicatedStorage:FindFirstChild("Events")
@@ -622,11 +621,13 @@ local function atlasControl(timeout)
     error("Atlas Stop Everything was not ready: "..tostring(lastError),0)
 end
 local function atlasNamedToggleRaw(labelText,key)
+    local crab=key=="coconutcrab"
+    if crab then key="killcrab" end
     local visible=env and env.WallahiVisibleControls
     local direct=visible and visible.Rows and visible.Rows[labelText..":"..key]
     if direct and direct.Button and direct.Button.Parent then return direct end
     if atlasV12 then
-        local native,why,detected=atlasV12.named(labelText,key)
+        local native,why,detected=atlasV12.named(labelText,crab and "crab" or key)
         if detected then return (assert(native,why))end
     end
     assert(type(getconnections)=="function","Atlas UI callbacks unavailable")
@@ -712,7 +713,11 @@ local function setAtlasNamedToggle(labelText,key,value)
     return atlasAccess(function()
         local row=atlasNamedToggleRaw(labelText,key)
         if row.NativeDirect then
-            local before=row.Read();row.Set(value);return before,row.Read()
+            local before=row.Read()
+            if before~=value then row.Set(value)end
+            local after=row.Read()
+            assert(after==value,"Atlas toggle did not synchronize: "..labelText)
+            return before,after
         end
         local current=rawget(row.Cell,row.Key)
         if current~=value then
@@ -878,8 +883,8 @@ local function acquire()
     end
     previousAtlas=readAtlasState(cell)
     assert(type(previousAtlas)=="boolean","Native Atlas pause state must be verified before assist travel")
-    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
-    previousSettings=env.FullHiveAutoJelly.snapshot()
+    -- A shop, quest or Blender trip does not own or change any jelly settings.
+    previousSettings=nil
     -- Own the lease before toggling so failures also restore it.
     leased=true
     setAtlas(true)
@@ -1027,24 +1032,24 @@ local function move(part,pickup)
     end
 end
 
-local function setSettings(desired)
-    acquire(); move(hiveFloor()); near(hiveFloor())
-    local current=Cache:Get().Settings or {}
-    for k,v in pairs(desired) do
-        if (current[k]==true)~=v then Events.PlayerSettingsEvent:FireServer(k,v) end
+local function jellyAvailable()
+    local jelly=env.FullHiveAutoJelly
+    local ok,snapshot=false,nil
+    if type(jelly)=="table" and type(jelly.snapshot)=="function" and type(jelly.read)=="function"
+        and type(jelly.begin)=="function" and type(jelly.endStage)=="function" and type(jelly.restore)=="function" then
+        ok,snapshot=pcall(jelly.snapshot)
     end
-    local deadline=os.clock()+8
-    repeat
-        task.wait(0.15)
-        local fresh=refresh(); local matches=true
-        local freshSettings=fresh.Settings or {}
-        for k,v in pairs(desired) do if (freshSettings[k]==true)~=v then matches=false end end
-        if matches then return end
-    until os.clock()>deadline
-    error("Roll settings failed to synchronize")
+    if ok and type(snapshot)=="table" and type(snapshot.enabled)=="boolean"
+        and type(snapshot.requireGiftedOnly)=="boolean" and type(snapshot.selected)=="table" then
+        Report.JellyBlocked=nil
+        return snapshot
+    end
+    Report.JellyBlocked="Auto Jelly controls unavailable. Rolls and roll refills paused."
+    return nil
 end
 local function mode(name)
-    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
+    acquire()
+    previousSettings=previousSettings or assert(jellyAvailable(),Report.JellyBlocked)
     local target=(rollTask and rollTask.StartedType) or (Report.ActiveTarget and Report.ActiveTarget.StartedType)
     if name=="off" then
         env.FullHiveAutoJelly.endStage()
@@ -1078,6 +1083,7 @@ local function release()
     if not ok then errors[#errors+1]=tostring(err)else env.FullHiveAtlasOwned=false end
     env.FullHiveStop=stop
     leased=false
+    previousSettings=nil
     if #errors>0 then Report.CleanupError=table.concat(errors,"; "); warn("[Full Hive] Cleanup: "..Report.CleanupError) end
 end
 local function releaseIdle()
@@ -1838,6 +1844,14 @@ local function initializeProgression()
         })
         local function crabSwitch(name,desired,apply)
             return atlasAccess(function()
+            if desired and not atlasFeatureEnabled("coconutcrab") then return false,"Disabled by Feather" end
+            local visible=env.WallahiVisibleControls
+            local direct=visible and visible.Rows and visible.Rows["Auto Kill Coconut Crab:killcrab"]
+            if direct and direct.Button and direct.Button.Parent then
+                if apply and direct.Read()~=desired then direct.Set(desired)end
+                local observed=direct.Read()
+                return observed==desired,nil,observed
+            end
             local row,why,detected=atlasV12.named("Auto Kill Coconut Crab","crab")
             if detected then
                 if not row then return false,why end
@@ -1906,18 +1920,6 @@ local function initializeAtlasConditions()
         wait=function()task.wait()end,
         report=function(r)Report.AtlasConditions=r end,
         enabled=atlasFeatureEnabled,
-        disable=function(d)
-            assert(d.kind=="toggle","Only toggle Atlas features can be disabled directly")
-            return atlasAccess(function()
-                local row=atlasNamedToggleRaw(d.label,d.key)
-                if row.NativeDirect then row.Set(false);return end
-                local current=rawget(row.Cell,row.Key)
-                if current==true then row.Callback()end
-                local deadline=os.clock()+2
-                repeat task.wait(0.05) until rawget(row.Cell,row.Key)==false or os.clock()>=deadline
-                assert(rawget(row.Cell,row.Key)==false,"Atlas feature did not turn off: "..d.label)
-            end)
-        end,
         jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
         blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
             or env.FullHivePending~=nil and env.FullHivePending.Name~="RetrievePlayerStats"or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
@@ -2173,7 +2175,6 @@ local function eventAction(s,cells,p,mythicOnly)
         if progression then hatched,_,empty=progression.hatchEvent(s,"Mythic",nil)end
         if hatched then return true end
         if target and not empty and(not progression or progression.eventCurrency(s,"Ticket")~=nil)then
-            mode("off")
             if spend(target,"Mythic",function(c,_,fresh,stats)return(stats.Eggs.Mythic or 0)>0 and safe(c,fresh)end,nil,"Mythic")~=false then return true end
         end
     end
@@ -2190,7 +2191,6 @@ local function eventAction(s,cells,p,mythicOnly)
         and normalEvent and(not rollTask or Policy.key(normalEvent)~=Policy.key(rollTask))
     if eventCanWork and normalEvent and (s.Eggs.StarTreat or 0)>0
         and((not progression or progression.allowsHive(s,"StarTreat")) or fundedSSA)then
-        mode("off")
         if spend(normalEvent,"StarTreat",function(c,freshCells,fresh)
             local first=Policy.eventGiftTarget(freshCells)
             return first and Policy.key(first)==Policy.key(c)and Types[c.bee.Type].Rarity=="Event" and Policy.eventGiftAllowed(c.bee.Type)and (c.bee.Type=="Puppy"or not(fresh or{}).layout50 or fresh.keep[Policy.key(c)])and not Policy.gifted(c)
@@ -2209,7 +2209,6 @@ local function eventAction(s,cells,p,mythicOnly)
                     function(fresh)return Policy.eventAcquisitionAllowed(name,#scan(fresh))end) end
                 if hatched then return true end
                 if target and not empty and (not progression or progression.eventCurrency(s,"Ticket")~=nil) then
-                    mode("off")
                     if spend(target,egg,function(c,freshCells,fresh,freshStats)
                         return Policy.eventAcquisitionAllowed(name,#freshCells)and (freshStats.Eggs[egg] or 0)>0 and Policy.count(freshCells,name)==0 and safe(c,fresh)
                     end,nil,name)~=false then return true end
@@ -2328,6 +2327,7 @@ local function giftedBasic(s,cells,p)
     end
     local _,slots=scan(s)
     if slots<40 or (not basicLock and (s.Honey or 0)<3000000000) then return false end
+    if not jellyAvailable() then return false end
     if not basicLock then
         local c=p.candidates[1]
         if not c then return false end
@@ -2541,7 +2541,7 @@ local function mythicDiscoveryStep(s,p)
         return true,"Saving honey for the next 500-ticket Star Treat pack"
     end
     if action.kind~="feed" then return false end
-    mode("off");acquire();move(hiveFloor());near(hiveFloor())
+    acquire();move(hiveFloor());near(hiveFloor())
     s=refresh()
     local freshAction,freshCells=discoverySnapshot(s)
     if freshAction.kind~="feed" or freshAction.name~=action.name or freshAction.item~=action.item
@@ -2569,7 +2569,13 @@ end
 local function starReady(s,cells,ignoreHoney)
     Report.StarEggDeferred=nil
     local history=StarState.read(s)
-    if Policy.legendaryRoute(history,s.Eggs.Star or 0)~="eggs" or Policy.hasCollectorUpgrade(cells) then return false end
+    if Policy.legendaryRoute(history,s.Eggs.Star or 0)~="eggs" then return false end
+    if Policy.hasCollectorUpgrade(cells) then
+        local bubble=Policy.count(cells,"Bubble")-Policy.count(cells,"Bubble",true)
+        local frosty=Policy.count(cells,"Frosty")-Policy.count(cells,"Frosty",true)
+        Report.StarEggDeferred=string.format("Before saving %.0fB for Star Eggs: upgrade %d normal Bubble and %d normal Frosty.",Config.StarEggHoney/1e9,bubble,frosty)
+        return false
+    end
     local coverage=StarState.coverage(cells,Types)
     Report.StarEggPrerequisitesMissing=coverage.missing
     Report.StarEggMythicsMissing=coverage.missingMythics
@@ -2593,15 +2599,19 @@ local function starReady(s,cells,ignoreHoney)
         if Policy.count(cells,name,true)==0 then missing[#missing+1]=name end
     end
     table.sort(missing); Report.StarEggMissing=missing
+    if #missing>0 then Report.StarEggDeferred="Missing gifted Legendary bees: "..table.concat(missing,", ") end
     return #missing==0
 end
 local function useStarScript(s)
+    if not jellyAvailable() then return false end
     acquire(); move(hiveFloor())
     s=refresh()
     if progression and (not progression.allowsHive(s)
         or hiveHoneyReserve(s)>Config.HoneyReserve) then release();return false end
     local cells=scan(s)
     if not starReady(s,cells) then release();return false end
+    previousSettings=previousSettings or jellyAvailable()
+    if not previousSettings then release();return false end
     local used=starEggUses(s)
     -- Shared Star Egg workflow is embedded with reviewed host integration hooks.
     local budget=StarState.budget(s,Config.MaxActions-Report.Actions)
@@ -2657,7 +2667,7 @@ end
 -- Reserve the entire entry fund before optional hive growth or background spending.
 -- The embedded Star workflow owns spending once its normal entry gate is funded.
 local function starFundingStep(s)
-    Report.SavingStarEggHoney=nil;Report.StarEggFunding=nil
+    Report.SavingStarEggHoney=nil;Report.StarEggFunding=nil;Report.StarEggDeferred=nil
     if rollTask or basicLock or discoveryLease or env.FullHivePending or env.FullHiveUncertain
         or env.AutoHivePendingRequest or env.AutoHiveUncertain
         or env.FullHiveStarRunning or env.AutoGiftedStarRunning then return false end
@@ -2676,6 +2686,7 @@ local function starFundingStep(s)
     end
     if Config.DryRun then return true,"Star Egg entry funded (dry run)"end
     if useStarScript(s)then return true end
+    if Report.JellyBlocked then return true,Report.JellyBlocked end
     return true,"Rechecking Star Egg entry after travel"
 end
 local function waitFor(reason,seconds)
@@ -2920,12 +2931,16 @@ local function run()
         env.FullHiveStarted=true
         if basicLock and not p.starter and not savingCraftingJelly then
             if giftedBasic(s,cells,p) then continue end
-            if basicLock then waitFor("Waiting for honey or jelly for the locked Basic slot"); s=refresh(); continue end
+            if basicLock then waitFor(Report.JellyBlocked or "Waiting for honey or jelly for the locked Basic slot"); s=refresh(); continue end
         end
         -- A current slot finishes before another hive task claims a slot.
         if not rollTask and not p.starter and not savingCraftingJelly then
             if giftedBasic(s,cells,p) then continue end
-            if starReady(s,cells) then Report.Phase="star-eggs"; useStarScript(s); continue end
+            if starReady(s,cells) then
+                Report.Phase="star-eggs"
+                if not useStarScript(s) and Report.JellyBlocked then waitFor(Report.JellyBlocked) end
+                s=refresh();continue
+            end
         end
         if not p.target then
             if not rebuildFirst and background and background.level(s,true) then s=refresh();continue end
@@ -2936,6 +2951,10 @@ local function run()
                     ..p.capacityStatus.Minimum.." cells; capacity is "..slots)
                 or "Targets held; waiting for Atlas, inventory, or Star Egg prerequisites"
             waitFor(reason); s=refresh(); continue
+        end
+        if not jellyAvailable() then
+            waitFor(Report.JellyBlocked)
+            s=refresh();continue
         end
         if item=="RoyalJelly" and not (jellyBatchReady(s) or refill()) then
             if not rebuildFirst and background and background.level(s,false) then s=refresh();continue end
@@ -3126,7 +3145,11 @@ local function readUIStatus()
     local title=pg.Gear and ("Target: "..pg.Gear) or pg.AllMaterialDeferred and "Waiting for material drops or unlocks"
         or pg.DeferredRequirementGear and next(pg.DeferredRequirementGear)and "Waiting for gear unlocks"or"Gear route complete"
     local lines={title}
-    lines[#lines+1]=status.label or pg.Reason or pg.Action or "Inspecting gear"
+    lines[#lines+1]=Report.Error and ("Stopped: "..tostring(Report.Error))
+        or Report.CleanupError and ("Cleanup failed: "..tostring(Report.CleanupError))
+        or Report.PauseRequested and "Assist paused"
+        or Report.Phase=="waiting-movement" and Report.Activity
+        or status.label or pg.Reason or pg.Action or "Inspecting gear"
     if pg.Gear then
         local requirements=FeatherWindUI.describeGear(pg,true):match("^[^\n]*\n(.*)$")
         if requirements then lines[#lines+1]=requirements end
@@ -3171,7 +3194,7 @@ local function readUIStatus()
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
-        jellyGoal=FeatherWindUI.describeJelly(Report.JellyGoal),
+        jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")..FeatherWindUI.describeJelly(Report.JellyGoal),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
         background="Amulets: "..tostring(bg.Amulet or "Inspecting")
             .."\nFireflies: "..tostring(bg.Fireflies or "Inspecting Sparkles quests")
@@ -3179,6 +3202,7 @@ local function readUIStatus()
             .."\nVicious: "..tostring(bg.Vicious or "Waiting for Mother Bear completion")
             .."\nAtlas Coconut Crab: "..tostring(bg.CoconutCrab or "Waiting for Vicious level 12"),
         slots=slots,jelly=jelly,refill=refill,metrics=slots.."  |  "..jelly.."  |  "..refill,
+        featureError=Report.SettingsError or Report.AtlasFeatureError,
         features=(function()
             local out={}
             for _,feature in ipairs(AtlasConditionPolicy.featureList or{})do
@@ -3223,28 +3247,23 @@ local function setSuperMaterialFarm(enabled)
 end
 local function setAtlasFeature(key,enabled)
     assert(type(key)=="string" and atlasFeatureState[key]~=nil,"Unknown Atlas feature: "..tostring(key))
-    local desired=enabled==true
-    if not desired then
-        local descriptor
-        for _,candidate in ipairs(AtlasConditionPolicy.featureList or{})do if candidate.key==key then descriptor=candidate;break end end
-        if descriptor and descriptor.key~="viciousmax" and descriptor.key~="windymax" and descriptor.key~="mondochicktime" then
-            local ok,why=pcall(function()
-                atlasAccess(function()
-                    local row=atlasNamedToggleRaw(descriptor.label,descriptor.key)
-                    if row.NativeDirect then row.Set(false);return end
-                    if rawget(row.Cell,row.Key)==true then row.Callback()end
-                    local deadline=os.clock()+2
-                    repeat task.wait(0.05) until rawget(row.Cell,row.Key)==false or os.clock()>=deadline
-                    assert(rawget(row.Cell,row.Key)==false,"Atlas feature did not turn off: "..descriptor.label)
-                end)
-            end)
-            if not ok then Report.AtlasFeatureError=tostring(why);return false end
-        end
-    end
+    local desired=enabled==true and key~="night"
     atlasFeatureState[key]=desired
     Config.AtlasFeatures=atlasFeatureState
     env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.AtlasFeatures=atlasFeatureState
-    saveSettings();return true
+    env.FullHiveConfig.AtlasFeaturesRevision=Config.AtlasFeaturesRevision
+    saveSettings()
+    Report.AtlasFeatureError=nil
+    if not desired and key~="viciousmax" and key~="windymax" and key~="mondochicktime" then
+        for _,feature in ipairs(AtlasConditionPolicy.featureList)do
+            if feature.key==key then
+                local ok,why=pcall(setAtlasNamedToggle,feature.nativeLabel or feature.label,key,false)
+                if not ok then Report.AtlasFeatureError=tostring(why);return false end
+                break
+            end
+        end
+    end
+    return Report.SettingsError==nil
 end
 local function hiveSnapshot()
     if not Cache or not Types then return nil end

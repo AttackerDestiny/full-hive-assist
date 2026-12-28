@@ -647,8 +647,8 @@ return function(P,workerSource,BlenderReceipt)
         check(P.plan(f,c).savingGearHoney and not P.plan(f,c).eggBeforeGear,"Later route preserves ordinary gear priority")
     end
     do
-        local f=facts();ownedThrough(f,"Porcelain Dipper");f.honey=300000000
-        local c=catalog("Porcelain Dipper",300000000,{})
+        local f=facts();ownedThrough(f,"Blue Port-O-Hive");f.honey=300000000
+        local c=catalog("Blue Port-O-Hive",300000000,{})
         c.hiveSlot={cost={Honey=200000000}};c.basicEgg={cost={Honey=10000000}}
         local r=P.plan(f,c)
         check(r.action.kind=="buy-hive-slot" and r.growthHoney==210000000,"Slot26 includes an egg in gear comparison")
@@ -1034,7 +1034,7 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={"Porcelain Dipper","Beekeeper's Boots","Beekeeper's Mask"}}}
-        local f=facts();f.gearQueues=true;f.honey=150000000;f.honeyReserve=1000000;f.ownedGear["Beekeeper's Mask"]=true
+        local f=facts();f.capacity=33;f.occupied=33;f.gearQueues=true;f.honey=150000000;f.honeyReserve=1000000;f.ownedGear["Beekeeper's Mask"]=true
         f.inventory={Blueberry=100,SunflowerSeed=150,Gumdrops=100,RoyalJelly=10}
         local c={gear={["Porcelain Dipper"]={honey=150000000,items={}},["Beekeeper's Boots"]={honey=15000000,items={BlueExtract=2,Oil=3}},
             ["Beekeeper's Mask"]={honey=20000000,items={Glue=2}}},packs={RoyalJelly={{id="one",amount=1,cost={Honey=1000000}},{id="ten",amount=10,cost={Honey=10000000}}}}}
@@ -1071,7 +1071,7 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={"Porcelain Dipper","Boots"}}}
-        local f=facts();f.gearQueues=true;f.honey=100;f.inventory={SunflowerSeed=150,RoyalJelly=0}
+        local f=facts();f.capacity=33;f.occupied=33;f.gearQueues=true;f.honey=100;f.inventory={SunflowerSeed=150,RoyalJelly=0}
         local c={useSuppliedRecipes=false,recipes={Oil=false},recipeBlockers={Oil="Earn 3 Ability Badges"},
             gear={["Porcelain Dipper"]={honey=150000000,items={}},Boots={honey=15000000,items={Oil=3}}},
             packs={RoyalJelly={{id="one",amount=1,cost={Honey=1}}}}}
@@ -1601,19 +1601,28 @@ return function(P,workerSource,BlenderReceipt)
         P.stages=stages
     end
     do
-        local stages=P.stages;P.stages={{gate=0,gear={"Porcelain Dipper"}}}
+        local stages=P.stages;P.stages={{gate=0,gear={"Blue Port-O-Hive"}}}
         local f=facts();f.slotPricePriority=true;f.gearQueues=true;f.inventory.Basic=1;f.honey=200000000
-        local c=catalog("Porcelain Dipper",150000000,{});c.hiveSlot={cost={Honey=3000000}};c.basicEgg={cost={Honey=1000000}}
+        local c=catalog("Blue Port-O-Hive",150000000,{});c.hiveSlot={cost={Honey=3000000}};c.basicEgg={cost={Honey=1000000}}
         local r=P.plan(f,c)
         check(r.action.kind=="buy-hive-slot"and r.reserveHoney==0,"Queued gear yields to cheaper slots even when gear affordable")
         f.honey=2000000;r=P.plan(f,c)
         check(r.action.kind=="wait"and r.reserveHoney==0 and r.eggBeforeGear,"Save for next slot rather than reserve150M")
         f.capacity=33;f.occupied=33;f.honey=160000000;c.hiveSlot.cost.Honey=152902986
-        check(P.plan(f,c).action.kind=="buy-hive-slot","Service1 buys slot34 within10percent of150M gear")
-        f.capacity=34;f.occupied=34;c.hiveSlot.cost.Honey=216902986
+        check(P.plan(f,c).action.kind=="buy-hive-slot","Ordinary gear retains the 110 percent comparison")
+        P.stages={{gate=0,gear={"Porcelain Dipper"}}}
+        c.gear["Porcelain Dipper"]=c.gear["Blue Port-O-Hive"]
+        f.capacity=32;f.occupied=32
+        check(P.plan(f,c).gear~="Porcelain Dipper","Slot 32 cannot queue Dipper")
+        f.capacity=33;f.occupied=33;f.honey=118795502
+        check(P.plan(f,c).savingGearHoney,"Slot 33 saves toward Dipper ahead of slot 34")
+        f.honey=150000000
+        check(P.plan(f,c).action.kind=="buy-gear","Slot 33 buys Dipper with full cost")
+        f.capacity=34;f.occupied=34;f.honey=160000000;c.hiveSlot.cost.Honey=216902986
         check(P.plan(f,c).action.kind=="buy-gear","At34 slots the next quote exceeds comparable budget; buy Dipper")
         f.honey=100000000
         check(P.plan(f,c).savingGearHoney,"After comparable slot threshold reserve gear honey")
+        P.stages={{gate=0,gear={"Blue Port-O-Hive"}}}
         f.capacity=25;f.occupied=25;f.honey=10000000;c.hiveSlot.cost.Honey=3000000;c.hiveSlot.conditions={"slot-open"};f.conditions["slot-open"]=false
         check(P.plan(f,c).action.kind=="wait","Slot prerequisites never bypassed")
         f.pending=true

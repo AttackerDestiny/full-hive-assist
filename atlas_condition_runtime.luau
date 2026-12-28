@@ -70,20 +70,34 @@ return function(H)
         local f=H.policy.facts(s,H.types,H.jumpPower())
         local report={At=H.time(),Bees=f.bees,Discovered=f.discovered,Legendary=f.legendary,Mythic=f.mythic,Controls={}}
         H.report(report)
-        for _,d in ipairs(H.policy.plan(f))do
-            if H.blocked()then report.Deferred=true;break end
-            if H.enabled and not H.enabled(d.key)then
-                if d.kind=="toggle" and H.disable then
-                    local ok,why=pcall(function()H.disable(d)end)
-                    report.Controls[d.key]={Managed=false,Observed=ok and false or "unknown",Error=not ok and tostring(why)or nil}
-                else
-                    report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+        local plan=H.policy.plan(f)
+        if H.enabled then
+            -- Some quest and loot rows only appear after completion. OFF also
+            -- applies before those milestones and before Vicious reaches 12.
+            local present={}
+            for _,d in ipairs(plan)do present[d.key]=true end
+            for _,feature in ipairs(H.policy.featureList or {})do
+                if not present[feature.key] and not H.enabled(feature.key) then
+                    table.insert(plan,{tab=feature.group,key=feature.key,label=feature.nativeLabel or feature.label,kind="toggle",value=false,offOnly=true})
                 end
-                H.wait()
+            end
+        end
+        for _,d in ipairs(plan)do
+            if H.blocked()then report.Deferred=true;break end
+            local disabled=H.enabled and not H.enabled(d.key)
+            if disabled and d.kind=="slider" then
+                report.Controls[d.key]={Managed=false,Observed="unmanaged"}
                 continue
             end
+            if d.offOnly and not disabled then continue end
             local ok,why=pcall(H.access,function()
-                local row=binding(d);local before=row.NativeDirect and row.Read()or not row.NativeDirect and rawget(row.Cell,row.Key)
+                local row=binding(d)
+                if H.enabled and not H.enabled(d.key) then
+                    if d.kind=="slider" then return end
+                    d.value=false
+                elseif d.offOnly then return end
+                local before
+                if row.NativeDirect then before=row.Read()else before=rawget(row.Cell,row.Key)end
                 assert(type(before)==type(d.value),"Native setting type changed")
                 if before~=d.value then
                     if row.Headless or row.NativeDirect then row.Set(d.value)
@@ -97,7 +111,8 @@ return function(H)
                         row.Callback({Position=Vector2.new(x,frame.AbsolutePosition.Y)})
                     else row.Callback()end
                 end
-                local after=row.NativeDirect and row.Read()or not row.NativeDirect and rawget(row.Cell,row.Key)
+                local after
+                if row.NativeDirect then after=row.Read()else after=rawget(row.Cell,row.Key)end
                 assert(after==d.value,"Native control did not confirm: "..d.label)
                 if row.Headless or row.NativeDirect then assert(row.Read()==after,"Headless native setting disagrees")
                 elseif row.Slider then assert(tonumber(row.Value.Text)==after,"Native slider UI disagrees")

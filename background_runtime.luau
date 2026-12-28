@@ -570,7 +570,7 @@ return function(H)
         if current.ready then
             H.checkStop()
             if H.enabled and not H.enabled("coconutcrab") then
-                state.CoconutCrab="Unmanaged"
+                state.CoconutCrab="Disabled by Feather"
                 return false
             end
             local ok,why,enabled=H.crabSwitch("Auto Kill Coconut Crab",true,true)

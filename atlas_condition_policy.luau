@@ -16,7 +16,7 @@ P.featureList={
     {group="Quests",label="Auto Brown Bear",key="brownbear"},
     {group="Quests",label="Auto Spirit Bear",key="spiritbear"},
     {group="Combat",label="Auto Kill King Beetle",key="killkingbeetle"},
-    {group="Combat",label="Auto Coconut Crab (Vicious level 12)",key="coconutcrab"},
+    {group="Combat",label="Auto Coconut Crab (Vicious level 12)",key="coconutcrab",nativeLabel="Auto Kill Coconut Crab"},
     {group="Combat",label="Auto Kill Tunnel Bear",key="killtunnelbear"},
     {group="Combat",label="Auto Kill Vicious Bee",key="killvicious"},
     {group="Combat",label="Auto Kill Windy Bee",key="killwindy"},
@@ -26,9 +26,26 @@ P.featureList={
     {group="Combat",label="Auto Kill Mondo Chick",key="killmondochick"},
     {group="Combat",label="Collect Mondo Chick Loot",key="lootmondo"},
     {group="Farming",label="Farm Puffshrooms",key="enabled"},
-    {group="Farming",label="High Level Puffshroom Priority",key="highlvlpriority"},
+    {group="Farming",label="High Level Puffshroom Priority",key="highlvlpriority",nativeLabel="High Level Priority"},
     {group="Farming",label="Maintain 100x Blessing",key="maintain"},
 }
+function P.preferences(saved,overrides,sessionRevision)
+    local state={}
+    -- Earlier sessions filled every feature with true during startup. Their
+    -- explicit OFF choices are still usable, including keys omitted on disk.
+    local current=(tonumber(sessionRevision)or 0)>=3
+    for _,feature in ipairs(P.featureList)do
+        local key=feature.key
+        local value
+        if type(saved)=="table" then value=saved[key] end
+        if type(overrides)=="table" and type(overrides[key])=="boolean" and (current or not overrides[key]) then
+            value=overrides[key]
+        end
+        if type(value)~="boolean" then value=key~="killtunnelbear" end
+        state[key]=key~="night" and value
+    end
+    return state
+end
 function P.plan(f)
     local rows={}
     local function put(tab,label,key,value,kind)

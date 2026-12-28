@@ -164,7 +164,8 @@ return function(Q,createSwitch,source)
             return stats.Eggs.Treat,true
         end
         if mode=="stopped"then env.FullHiveStop=true end
-        if mode=="ready"then bee.Lvl=12;bee.Bond=4000000 end
+        if mode=="ready" or mode=="crab-off" then bee.Lvl=12;bee.Bond=4000000 end
+        if mode=="crab-off" then H.enabled=function(key)return key~="coconutcrab" end end
         if mode=="short"then stats.Eggs.Treat=9 end
         if mode=="exact"then stats.Eggs.Treat=10 end
         if mode and mode:find("buy",1,true)then
@@ -223,6 +224,8 @@ return function(Q,createSwitch,source)
     check(ok and acted and fed==1 and finished==1 and switched==0,"Exact owned full deficit sends one feed only")
     ok,acted,fed,switched=fixture("ready")
     check(ok and not acted and fed==0 and switched==1,"Existing level 12 enables Atlas only")
+    ok,acted,fed,switched=fixture("crab-off")
+    check(ok and not acted and fed==0 and switched==0,"Disabled Coconut Crab stays off at Vicious level 12")
     -- Exercise the real quest-assist Basic Egg purchase branch with a receipt.
     check(source:find('if not a.mother and(a.mode~="own"or a.item=="Basic")and assistQuest(a,s)then return true end',1,true)~=nil,
         "Background dispatcher runs the Basic Egg own objective after higher-priority work")

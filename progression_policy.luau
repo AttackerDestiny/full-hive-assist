@@ -814,7 +814,7 @@ local function plan(facts,catalog,selectedGear,selectedMaterials)
     -- Early gear yields to a cheaper occupied cell. A full hive includes the
     -- next slot and an egg unless a usable owned egg can fill it.
     local growthHoney=P.growthHoneyCost(facts,catalog,base.reservedItems)
-    if nextGear.stage<=4 and not nextGear.catchup and not selectedGear
+    if nextGear.id~="Porcelain Dipper" and nextGear.stage<=4 and not nextGear.catchup and not selectedGear
         and growthHoney~=nil and growthHoney<gear.honey then
         base.reserveHoney=facts.honeyReserve or 0
         base.savingGearHoney=false
@@ -1181,7 +1181,8 @@ function P.plan(facts,catalog)
     -- Price-matched capacity comes before gear honey saving. Crafting, material
     -- collection, locked gear, pending receipts and funded SSA keep their priority.
     local gear=result.gear and(catalog.gear or{})[result.gear]
-    if facts.slotPricePriority==true and gear and integer(gear.honey)and gear.honey>0
+    -- Once Dipper unlocks at 33, the comparable slot 34 must not preempt it.
+    if facts.slotPricePriority==true and result.gear~="Porcelain Dipper" and gear and integer(gear.honey)and gear.honey>0
         and not facts.pending and not facts.uncertain
         and (result.action.kind=="buy-gear"or result.savingGearHoney==true)
         and not result.saveCraftingJelly and facts.capacity<50 then

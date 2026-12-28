@@ -2,6 +2,7 @@ return function(P,runtime)
     local source=assert(runtime:match("(local function eventAction%(s,cells,p,mythicOnly%).-)\nlocal function giftedBasic"))
     local make=assert(loadstring("return function(Policy,buy,scan,rollTask,progression,Packages,fixedShopPackage,hiveHoneyReserve,Types,spend,Report,env)\n"
         .."local Config={AutoPurchase=true};local EggTypes={Get=function() return {TicketCost=500} end};local function mode()if progression and progression.onMode then progression.onMode()end end\n"
+        .."Report=Report or {};env=env or {};local MythicDiscovery={fundedSSA=function()return false end}\n"
         ..source.."\nreturn eventAction\nend"))()
     local cells={{x=1,y=1,bee={Type="Basic",Traits={}}}}
     local plan={starter=true,candidates=cells,keep={},protected={},temporary={}}
@@ -92,9 +93,11 @@ return function(P,runtime)
     plan.keep[P.key(cells[1])]=true
     assert(not mythic(inventory,cells,plan,true)and mythicCalls==1,"Protected cells cannot receive a Mythic Egg")
     do
+        events[1].bee.Traits={}
+        assert(P.eventGiftTarget(events)==events[1],"An ungifted Tabby would otherwise receive the Star Treat")
         local blocked=make(P,function()error('No buy during crafting reserve')end,function()return events end,nil,
             {allowsHive=function()return false end,eventCurrency=function()return nil end,allowsEventPurchase=function()return false end,onMode=function()error('Blocked owned Star Treat must not move to set mode')end},nil,nil,nil,
-            {Photon={Rarity='Event'}},function()error('Blocked Star Treat must not travel/spend')end)
+            {Tabby={Rarity='Event'}},function()error('Blocked Star Treat must not travel/spend')end)
         assert(not blocked({Eggs={StarTreat=1}},events,readyPlan),'Reserved Royal Jelly priority rejects Star Treat before mode/travel')
     end
     do
@@ -104,7 +107,7 @@ return function(P,runtime)
         local stats={Eggs={Ticket=1000}};local n=0;local env={}
         local worker=make(P,function(item,amount,shop,_,validate)
             assert(item=="StarTreat"and amount==1 and validate(stats));n+=1;return true
-        end,function()return cells end,held,{eventCurrency=function(s)return s.Eggs.Ticket end,allowsHive=function()return true end,allowsEventPurchase=function()return false end},
+        end,function()return cells end,held,{inspect=function()return {reservedItems={}}end,eventCurrency=function(s)return s.Eggs.Ticket end,allowsHive=function()return true end,allowsEventPurchase=function()return false end},
             nil,nil,nil,{Bear={Rarity="Event"}},nil,{Progression={DiscoveryPreparation=true}},env)
         assert(worker(stats,cells,p)and n==1,"SSA task can buy Event Star Treat without retiring its roll coordinate")
         stats.Eggs.Ticket=499;assert(not worker(stats,cells,p)and n==1,"Below500 cannot reach native ticket quote or buy during SSA")
@@ -149,5 +152,5 @@ return function(P,runtime)
         for _=1,bear and 6 or 5 do assert(worker({Eggs={StarTreat=1}},list,readyPlan));extra+=1 end
         assert(table.concat(gifted,",")==table.concat(P.eventGiftOrder(list),","),"Actual gifting dispatcher follows Bear-dependent order");extra+=1
     end
-    return {passed=31+extra}
+    return {passed=32+extra}
 end

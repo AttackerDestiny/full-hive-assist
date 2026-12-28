@@ -243,7 +243,7 @@ return function(runtime)
         local getter=make(function()return {FindFirstChild=function()end}end)
         check(not pcall(getter),"Missing hive floor still fails closed")
     end
-    local movement=assert(runtime:match("(local function move%(part,pickup%).-)\nlocal function setSettings"))
+    local movement=assert(runtime:match("(local function move%(part,pickup%).-)\nlocal function jellyAvailable"))
     check(not movement:find('AlignPosition',1,true)and not movement:find('TweenService',1,true),"Walking contains no force/tween movement")
     check(movement:find('pcall(featherWalk,target,Report.Movement)',1,true),"All verified destinations use native walking route")
     check(movement:find('WalkSpeed=',1,true)==nil,"Walking never modifies game WalkSpeed")
