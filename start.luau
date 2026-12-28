@@ -1,4 +1,4 @@
--- Feather loader v1.4.34. Feather assist only; start Atlas separately.
+-- Feather loader v1.4.35. Feather assist only; start Atlas separately.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -8,11 +8,14 @@ env.FullHiveLoaderBusy=true
 local ok,chunk=pcall(function()
     local compile=loadstring or load
     assert(type(compile)=="function","Executor does not expose loadstring/load")
-    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/75ae07a59d36a173c97ee60b06606ce97a73a389/core.luau?reload="..tostring(os.time()),true)
+    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/78e9fd55bd7757d99d2bbbfd1e46c0f528133671/core.luau?reload="..tostring(os.time()),true)
     local header="-- Full Hive Assist for Atlas / Arceus X Android / Potassium."
     assert(type(source)=="string" and source:sub(1,#header)==header,"Downloaded content is not the Feather bundle")
-    if env.FullHiveRunning then
-        warn("[Feather] Assist is already running")
+    -- An updated core performs its own serialized FeatherRestart handoff.
+    -- Reopening the same revision must not interrupt an active session.
+    local version=source:match("^%-%- [^\n]+\n%-%- Version: ([%d%.]+)")
+    if env.FullHiveRunning and (not version or env.FullHiveVersion==version) then
+        warn("[Feather] This version is already running")
         return
     end
     task.wait()
