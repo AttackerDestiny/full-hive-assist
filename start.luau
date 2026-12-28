@@ -1,4 +1,4 @@
--- Feather loader v1.4.40. Feather assist only; start Atlas separately.
+-- Feather loader v1.4.41. Feather assist only; start Atlas separately.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")
@@ -8,7 +8,7 @@ env.FullHiveLoaderBusy=true
 local ok,chunk=pcall(function()
     local compile=loadstring or load
     assert(type(compile)=="function","Executor does not expose loadstring/load")
-    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/81be0042012f29d0a65fa8c5264100dc7ddb16f3/core.luau?reload="..tostring(os.time()),true)
+    local source=game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/full-hive-assist/29d5729b770aab86defd1d7b3ac5d38a35ced974/core.luau?reload="..tostring(os.time()),true)
     local header="-- Full Hive Assist for Atlas / Arceus X Android / Potassium."
     assert(type(source)=="string" and source:sub(1,#header)==header,"Downloaded content is not the Feather bundle")
     -- An updated core performs its own serialized FeatherRestart handoff.
