@@ -54,9 +54,12 @@ crossing(2091,2085,v(-458,48,397),v(-484,48,397),{
     {Position=v(-477,51.5,397),Label="Jump"},{Position=v(-484,51.5,397),Label="",Steps=true}})
 crossing(3464,2144,v(-434,50,407),v(-432,70,426),{
     {Position=v(-432,59.6,416),Label="Jump"},{Position=v(-432,71.5,426),Label="Jump"}})
+-- Black Bear Cave's raised lip reaches the low end of StrongHill at ordinary
+-- jump power. The direct rise farther south exceeds that jump's apex.
+local hillLaunch=v(-301,18.4,333)
 crossing(3461,3462,v(-300,17,343),v(-324,33,349),{
-    {Position=v(-303,17,345),Label="",Steps=true},
-    {Position=v(-311,32.5,345),Label="Jump"},{Position=v(-324,33,349),Label="",Steps=true}})
+    {Position=hillLaunch,Label="",Steps=true},
+    {Position=v(-310,31.9,338),Label="Jump",HillLaunch=hillLaunch},{Position=v(-324,33,349),Label="",Steps=true}})
 crossing(3462,2059,v(-324,33,349),v(-340,48,359),{
     {Position=v(-332,45.7,351),Label="Jump"},{Position=v(-340,50,359),Label="Jump"}})
 -- The diagonal handoff from the ticket pad otherwise starts the jump
@@ -177,7 +180,7 @@ return function(from, to, useCannon, nodes, links, rejected)
     end
     local nightApproaches={}
     local stairApproaches={}
-    local function nightJump(first,last,stair,checkLaunch)
+    local function nightJump(first,last,stair,checkLaunch,exactReach)
         local height,speed,gravity=capability.jumpHeight,capability.walkSpeed,capability.gravity
         if type(height)~="number"or type(speed)~="number"or type(gravity)~="number"
             or height<=0 or speed<=0 or gravity<=0 then return false end
@@ -202,7 +205,7 @@ return function(from, to, useCannon, nodes, links, rejected)
         local power=math.sqrt(2*gravity*height)
         local flight=(power+math.sqrt(math.max(0,power*power-2*gravity*rise)))/gravity
         local delta=last-first;local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
-        return horizontal<=speed*flight+2
+        return horizontal<=speed*flight+(exactReach and 0 or 2)
     end
     local function nightEdge(first,last)
         if nightJump(first,last)then return true end
@@ -348,7 +351,7 @@ return function(from, to, useCannon, nodes, links, rejected)
             local p=step.Position
             if workspace:Raycast(previous,p-previous,gateParams)then return false end
             if step.Label=="Jump"then
-                if not nightJump(previous,p,true,true)then return false end
+                if not nightJump(previous,p,true,true,step.HillLaunch)then return false end
             elseif not attachmentClear(previous,p)then return false end
             previous=p
         end
@@ -399,6 +402,39 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
+    -- A character already on the west Stump slope can walk downhill to the
+    -- native Level3Ground node. This is a directed start only, never an ascent.
+    local stumpDrop
+    if not startNode and supplied and goalNode and nodePositions[3002]and nodeLinks[3002]
+        and not (rejected and rejected.Starts[3002])
+        and (nodePositions[3002]-v(338,66,-154)).Magnitude<.1
+        and (from-v(353.066,86.6323,-161.319)).Magnitude<=3 then
+        local function descent()
+            local rim=workspace:Raycast(from+v(0,1,0),v(0,-6,0),raycastParams)
+            local part=rim and rim.Instance
+            if not part or part.Name~="Stump"or not part.Parent or part.Parent.Name~="Stump"
+                or part.Parent.Parent~=workspace.Decorations or not rim.Normal or rim.Normal.X>-.5
+                or rim.Normal.Y<=0 or math.abs(from.Y-rim.Position.Y-3)>1 then return end
+            local landing=standingNode(nodePositions[3002])
+            if math.abs(landing.Y-68)>1 then return end
+            local delta=landing-from
+            local side=v(-delta.Z,0,delta.X)*(1.25/v(delta.X,0,delta.Z).Magnitude)
+            for _,offset in ipairs({Vector3.zero,side,side*-1,v(1.25,0,0),v(-1.25,0,0),v(0,0,1.25),v(0,0,-1.25)})do
+                local hit=workspace:Raycast(landing+offset,v(0,-5,0),raycastParams)
+                if not hit or not hit.Instance or hit.Instance.Name~="Level3Ground"or not hit.Normal or hit.Normal.Y<.8
+                    or math.abs(hit.Position.Y-landing.Y+3)>.5 then return end
+            end
+            for _,offset in ipairs({Vector3.zero,side,side*-1})do
+                for _,height in ipairs({0,2})do
+                    local origin=from+offset+v(0,height,0)
+                    if workspace:Raycast(origin,delta,gateParams)or workspace:Raycast(origin,delta,raycastParams)then return end
+                end
+            end
+            return landing
+        end
+        stumpDrop=descent()
+        if stumpDrop then startNode=3002 end
+    end
 	if not startNode or not goalNode then
 		return
 	end
@@ -533,7 +569,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
-	table.insert(pathPoints, 1, { Position = standingNode(nodePositions[startNode]), Label = "", StartId=startNode })
+	table.insert(pathPoints, 1, { Position = stumpDrop or standingNode(nodePositions[startNode]), Label = stumpDrop and "Drop"or "", StartId=startNode })
     -- A glide ending at the foot of a stair can carry past the surveyed
     -- launch. Keep ordinary approaches precise, including the start node.
     if supplied then

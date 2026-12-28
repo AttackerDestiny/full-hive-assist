@@ -11,6 +11,17 @@ return function(factory,Policy)
         return o
     end
     local function val(name,v) return node(name,"Value",nil,v) end
+    do
+        local name="Red HQ Gate"
+        local function gate(rule)return node(name,"Model",{val("Requirements",{rule})})end
+        local red={Type="Discover Bees",Color="Red",Amount=4}
+        local entrance=gate(red)
+        local riley=gate({Type="Complete Quests",Pool="Riley Bee",Amount=250})
+        local function resolve(list)return Policy.shopGate(node("Gates","Folder",list),name,function(m)return m.Value end)end
+        check(resolve({riley,entrance})==entrance and resolve({entrance,riley})==entrance,"Red HQ entrance is independent of door order")
+        check(not resolve({riley}),"Riley room is not the shop entrance")
+        check(not resolve({entrance,gate(red)}),"Ambiguous Red HQ entrances fail closed")
+    end
     local function item(id,category,amount)
         return node(id,"Part",{val("ItemCategory",category),val("ItemType",id),val("ItemAmount",amount or 1)})
     end

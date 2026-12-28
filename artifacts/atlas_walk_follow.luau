@@ -81,9 +81,14 @@ return function(H)
      local untilTime=H.clock()+4
      while h.FloorMaterial==Enum.Material.Air do check();assert(H.clock()<untilTime,'Jump landing not confirmed');H.wait()end
      if flat(w.Position)>4 or H.root().Position.Y<w.Position.Y-2 then
-      local d=w.Position-H.root().Position;d=Vector3.new(d.X,0,d.Z)
-      if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
-      h:MoveTo(w.Position)
+      local function aim()
+       local d=w.Position-H.root().Position;d=Vector3.new(d.X,0,d.Z)
+       if d.Magnitude>.1 then h:Move(d*(1/d.Magnitude),false)end
+       h:MoveTo(w.Position)
+      end
+      -- The marked StrongHill jump needs the raised lip for its full rise.
+      -- Keep the launch as the MoveTo goal through grounded recovery.
+      if w.HillLaunch then h:MoveTo(w.HillLaunch)else aim()end
       -- A just-landed Humanoid may reject an immediate jump. Wait for grounded
       -- recovery before the single native request; never replay failed inputs.
       local settled=H.clock()
@@ -91,6 +96,11 @@ return function(H)
        check();H.wait()
        if h.FloorMaterial==Enum.Material.Air then settled=H.clock()end
        assert(H.clock()<untilTime,'Jump ground recovery not confirmed')
+      end
+      if w.HillLaunch then
+       assert(flat(w.HillLaunch)<=2 and math.abs(H.root().Position.Y-w.HillLaunch.Y)<=.85,
+        'StrongHill launch support not confirmed')
+       aim()
       end
       report.JumpStartY=H.root().Position.Y;report.JumpMaxY=report.JumpStartY
       H.jump();report.JumpIssued=(report.JumpIssued or 0)+1

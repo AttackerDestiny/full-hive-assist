@@ -5,8 +5,12 @@ return function(factory)
  local cosmetic={Name="Glider",IsA=function(_,class)return class=="Accessory"end}
  local model={Name="Glider",IsA=function()return false end}
  local children={cosmetic,cosmetic}
- local probe={FindFirstChild=function()return children[1]end,GetChildren=function()return children end}
+ local steering=false
+ local hrp={FindFirstChild=function(_,name)return name=="SteeringVelocity" and steering or nil end}
+ local probe={FindFirstChild=function(_,name)return name=="HumanoidRootPart"and hrp or children[1]end,GetChildren=function()return children end}
  check(not hasNativeGlider(probe),"Only confirmed accessories are ignored")
+ steering=true;check(hasNativeGlider(probe),"Glider accessory with steering is active flight")
+ steering=false;check(not hasNativeGlider(probe),"Grounded accessory releases control when steering is removed")
  children={cosmetic,model};check(hasNativeGlider(probe),"Accessory cannot mask flight")
  children={model,cosmetic};check(hasNativeGlider(probe),"Real model first blocks flight")
  children={cosmetic,{Name="Glider"}};check(hasNativeGlider(probe),"Unknown class blocks movement")

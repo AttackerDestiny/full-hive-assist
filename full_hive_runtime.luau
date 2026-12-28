@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.333"
+local SCRIPT_VERSION = "1.8.334"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -926,7 +926,8 @@ local function assistAreaAllowed(part)
     elseif path:find("Diamond Mask Hall",1,true)or path:find("Lava Shop",1,true)then names={"30 Bee Gate"}
     elseif path:find("FloorMRoom",1,true)then names={"Badge Build Gate","Master Room Gate"}end
     for _,name in ipairs(names)do
-        local gate=workspace.Gates:FindFirstChild(name);local requirements=gate and gate:FindFirstChild("Requirements")
+        local gate=ProgressionPolicy.shopGate(workspace.Gates,name,loadModule)
+        local requirements=gate and gate:FindFirstChild("Requirements")
         local ok,allowed=pcall(function()return requirements and Reqs.Check(Cache:Get(),loadModule(requirements))end)
         local door=gate and gate:FindFirstChild("Door")
         if not ok or allowed~=true or shop and (not door or not door:IsA("BasePart") or door.CanCollide)then return false,name end
@@ -1438,7 +1439,7 @@ local function initializeProgression()
     local lastGateRefresh
     local function gateOpen(gateName,s)
         local gates=workspace:FindFirstChild("Gates")
-        local gate=gates and gates:FindFirstChild(gateName)
+        local gate=ProgressionPolicy.shopGate(gates,gateName,loadModule)
         local requirements=gate and gate:FindFirstChild("Requirements")
         local door=gate and gate:FindFirstChild("Door")
         if not requirements or not door or not door:IsA("BasePart")

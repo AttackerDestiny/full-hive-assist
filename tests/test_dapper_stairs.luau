@@ -103,9 +103,11 @@ return function(factory,data)
         -- Retain the filtered links for each measured shop approach in
         -- isolation. No unrelated graph path can rescue a rejected crossing.
         local V=Vector3.new
+        local lip=true
         local function hill(x,z)
-            if x>-307 then return 14.1 end
-            if x>-319 then return 29.5 end
+            if lip and x>=-302 and x<=-299 and z>=330 and z<=335 then return 15.4 end
+            if x>-307 or z<336 then return 14.1 end
+            if x>-319 then return math.min(29.5,28.7+.1*(z-336))end
             if x>-328 then return 29.9 end
             if x>-336 then return 42.7 end
             return 47
@@ -154,6 +156,16 @@ return function(factory,data)
                 missing=nil
             end
             check(edges[a][b]==oldEdge and cfg35.vars.jumpshortcuts==false,"Preserve native edge and disabled shortcuts")
+            if a==3461 then
+                capability.jumpHeight=75*75/(2*192.5)
+                local low=assert(plan())
+                check(low[3].HillLaunch==low[2].Position and low[2].Steps,"Power 75 jump requires the surveyed launch")
+                capability.walkSpeed=20
+                check(not plan(),"Horizontal reach must span the entire rise")
+                capability.walkSpeed=30;lip=false
+                check(not plan(),"Ground below the launch lip is too low")
+                lip=true
+            end
             capability.jumpHeight=1
             check(not plan(),"Reject insufficient jump height from "..a)
             capability.jumpHeight=18;capability.walkSpeed=1
@@ -170,9 +182,35 @@ return function(factory,data)
             {{V(-466,50,397),V(-477,51.5,397)}})
         crossing(3464,2144,"ShopFloor",function(_,z)return z<411 and 47 or z<424 and 56.6 or 68.5 end,
             {{V(-434,50,407),V(-432,59.6,416)},{V(-432,59.6,416),V(-432,71.5,426)}})
-        crossing(3461,3462,"PetalShopFloor",hill,{{V(-303,17,345),V(-311,32.5,345)}})
+        crossing(3461,3462,"PetalShopFloor",hill,{{V(-301,18.4,333),V(-310,31.9,338)}})
         crossing(3462,2059,"PetalShopFloor",hill,
             {{V(-324,32.9,349),V(-332,45.7,351)},{V(-332,45.7,351),V(-340,50,359)}})
+        do
+            local from=V(353.066,86.6323,-161.319)
+            local map,decorations={},{}
+            local stump={Name="Stump",Parent={Name="Stump",Parent=decorations}}
+            local ground={Name="Level3Ground"}
+            local blocked,missing=false,false
+            env.workspace={Gates=gates,Map=map,Decorations=decorations,FindFirstChild=function()end,
+                Raycast=function(_,p,d,filter)
+                    if filter.FilterDescendantsInstances[1]~=map then return end
+                    if d.X~=0 or d.Z~=0 then
+                        if blocked and p.X>353.25 then return {Normal=V(1,0,0)}end
+                        return
+                    end
+                    if p.X>352 then return {Instance=stump,Normal=V(-.8,.5,.2),Position=V(p.X,83.9,p.Z)}end
+                    if missing and p.X==339.25 then return end
+                    if p.X<342 and p.Y+d.Y<=65 then return {Instance=ground,Normal=V(0,1,0),Position=V(p.X,65,p.Z)}end
+                end}
+            local search=factory({[3002]=nodes[3002]},{[3002]={}},{vars={cannon=false,jumpshortcuts=false}})
+            local function plan(rejected)return search(from,nodes[3002],false,nil,nil,rejected)end
+            local route=assert(plan())
+            check(route[1].StartId==3002 and route[1].Label=="Drop"and route[1].Position.Y==68,"Directed west Stump descent")
+            check(not plan({Starts={[3002]=true},Edges={}}),"Rejected downhill start remains rejected")
+            blocked=true;check(not plan(),"Stump requires body clearance");blocked=false
+            missing=true;check(not plan(),"Stump requires solid landing footprint");missing=false
+            stump.Name="Other";check(not plan(),"Only the surveyed Stump rim permits this descent")
+        end
         do
             local proNodes,proLinks={},{}
             for _,id in ipairs({3421,1782,1781,2990})do proNodes[id]=nodes[id];proLinks[id]={}end

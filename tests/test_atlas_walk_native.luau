@@ -60,5 +60,26 @@ return function(create)
             find=function()return{{Position=goal,Label=""}}end})
         walker(goal);check(report.Arrived and report.SchedulerPauseSeconds==20,"A suspended client resumes its original MoveTo instead of inventing a blocked route")
     end
+    local function hill(offset)
+        local launch,goal=Vector3.new(-301,18.4,333),Vector3.new(-310,31.9,338)
+        local character,h={},{Health=100,WalkSpeed=26,FloorMaterial="ground"}
+        local now,pos,aimed,jumps=0,launch+Vector3.new(0,offset,0),nil,0
+        function h:Move()end
+        function h:MoveTo(target)if target==goal and not aimed then aimed=now end end
+        local walk=create({cfg={vars={}},begin=function()end,report=function()return{}end,
+            root=function()return{Position=pos}end,humanoid=function()return h end,character=function()return character end,
+            clock=function()return now end,wait=function()
+                now+=.05
+                if jumps>0 then pos=goal;h.FloorMaterial="ground"end
+            end,check=function()end,gate=function()end,
+            jump=function()assert(aimed==now and now>=.15);jumps+=1;h.FloorMaterial=Enum.Material.Air end,
+            find=function()return{{Position=goal,Label="Jump",HillLaunch=launch}}end})
+        local ok=pcall(walk,goal)
+        return ok,jumps
+    end
+    local landed,issued=hill(0)
+    check(landed and issued==1,"Settle at the raised lip before aiming for StrongHill")
+    local low,rejected=hill(-1.3)
+    check(not low and rejected==0,"Reject takeoff on the floor below the lip")
     return {passed=passed}
 end

@@ -73,6 +73,28 @@ P.shopGates={
     MasterRoomShop={"Badge Build Gate","Master Room Gate"},DiamondMaskShop={"30 Bee Gate"},
     ["Petal Shop"]={"35 Bee Gate"},CoconutShop={"35 Bee Gate","Coconut Gate"},
 }
+-- The shop entrance and the locked Riley Bee room both use "Red HQ Gate".
+-- Resolve only the entrance. Physical route checks still inspect every door.
+function P.shopGate(gates,name,read)
+    if not gates then return nil end
+    if name~="Red HQ Gate" then return gates:FindFirstChild(name) end
+    local entrance
+    for _,gate in ipairs(gates:GetChildren())do
+        if gate.Name==name then
+            local module=gate:FindFirstChild("Requirements")
+            if not module then return nil end
+            local ok,rules=pcall(read,module)
+            if not ok or type(rules)~="table" then return nil end
+            for _,rule in ipairs(rules)do
+                if type(rule)=="table" and rule.Type=="Discover Bees" and rule.Color=="Red" then
+                    if entrance and entrance~=gate then return nil end
+                    entrance=gate
+                end
+            end
+        end
+    end
+    return entrance
+end
 P.gearAliases={["Candy Planter"]="CandyPlanter",["Plastic Planter"]="PlasticPlanter",
     ["Blue Clay Planter"]="Blue ClayPlanter",["Red Clay Planter"]="Red ClayPlanter",["Pesticide Planter"]="PesticidePlanter"}
 P.itemShops={Basic="EggDispenser",Diamond="TicketShop",RoyalJelly="JellyDispenser",

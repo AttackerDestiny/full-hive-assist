@@ -31,9 +31,12 @@ return function(factory,createPath,data)
         end
         env.workspace=world
         local now,opened,presses,jumps,ticks=0,false,0,0,0
-        local character={FindFirstChild=function(_,name)return name=="Glider"and opened or nil end}
         local root={Position=Vector3.new(-340,134,-265),CFrame={LookVector=Vector3.new(0,0,-1)},
             FindFirstChild=function(_,name)return name=="SteeringVelocity"and opened or nil end}
+        local accessory={Name="Glider",IsA=function(_,kind)return kind=="Accessory"end}
+        local character={FindFirstChild=function(_,name)
+            return name=="Glider"and accessory or name=="HumanoidRootPart"and root or nil
+        end,GetChildren=function()return {accessory,root}end}
         local h={Health=100,WalkSpeed=25,AutoRotate=true,FloorMaterial="ground",MoveTo=function()end,GetState=function()return "fall"end}
         local handlers,report={},{}
         local stuck=false
@@ -108,6 +111,7 @@ return function(factory,createPath,data)
         missing=true;check(not forward(),"Missing side support blocks launch")
         check(not pcall(handlers.Diamond1,nodes[3405])and jumps==0,"Revalidate before native input");missing=false
         handlers.Diamond1(nodes[3405])
+        check(report.DiamondFlight.Opened and report.DiamondFlight.CloseSent,"Observe native steering on an equipped Glider accessory")
         check(jumps==1 and presses==2 and report.DiamondFlight.Landed and not opened,"One jump and one open/close pair")
         check(report.DiamondFlight.LandingDistance>6 and report.DiamondFlight.PlatformConfirmed,"Landing deeper on the correct island succeeds")
         root.Position=Vector3.new(-340,134,-265);ticks=0;wrongPlatform=true
