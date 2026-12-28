@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.346"
+local SCRIPT_VERSION = "1.8.347"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1780,8 +1780,12 @@ local function initializeProgression()
     end
     local diamondPickup=DiamondPickup.new({env=env,report=Report,owner=player.UserId,job=game.JobId,
         disabled=function()return Config.DryRun or not Config.AutoProgression or env.FullHiveStop or Report.PauseRequested end,
-        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
-            or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
+        pending=function()
+            local pickup=env.FullHiveGatedPickups and env.FullHiveGatedPickups["star-gummy-lair"]
+            local pickupPending=pickup and pickup.State~="verified"
+            return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
+                or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning or pickupPending
+        end,
         allowed=function(s)
             local gates=workspace:FindFirstChild("Gates")
             local gate=gates and gates:FindFirstChild("30 Bee Gate")
