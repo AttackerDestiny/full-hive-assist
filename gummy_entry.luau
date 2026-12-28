@@ -10,10 +10,12 @@ return function(H)
         H.land(part)
         local baseline=H.touch()
         if type(baseline)~="number"or H.pending()or not H.jump(part) then return end
-        -- Observe the server's contact stamp. A stale alert cannot authorize a spend.
-        for _=1,40 do
+        -- A single jump can reach the server well after ten seconds. Give
+        -- replication the same window as Atlas, never loosen stamp freshness.
+        local deadline=H.clock()+35
+        while H.clock()<deadline do
             H.wait(.25)
-            if H.pending()or not H.ready(part)then return end
+            if H.clock()>deadline or H.pending()or not H.ready(part)then return end
             local stamp=freshTouch(part,baseline)
             if stamp then return stamp,baseline end
         end
@@ -40,9 +42,14 @@ return function(H)
         local ok,err=pcall(H.fire)
         if H.env.FullHivePending==receipt then H.env.FullHivePending=nil end
         assert(ok,"Gumdrop entry request uncertain: "..tostring(err))
-        for _=1,40 do
-            H.wait(0.25);local after=H.refresh()
-            if after.Eggs.Gumdrops==receipt.Before-1 and H.inside()then
+        -- Watch local replication first. A delayed transfer must not turn
+        -- into repeated stats requests or a second activation.
+        local deadline=H.clock()+35
+        while H.clock()<deadline do
+            H.wait(0.25)
+            if H.inside()and H.stock()==receipt.Before-1 then
+                local after=H.refresh()
+                if after.Eggs.Gumdrops~=receipt.Before-1 or not H.inside()then break end
                 assert(H.env.FullHiveUncertain==receipt,"Gumdrop entry receipt changed")
                 receipt.State="verified";receipt.After=after.Eggs.Gumdrops
                 H.env.FullHiveUncertain=nil;return true

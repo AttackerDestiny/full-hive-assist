@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.341"
+local SCRIPT_VERSION = "1.8.342"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1760,7 +1760,7 @@ local function initializeProgression()
         end,
         move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
     local enterGummy
-    enterGummy,starTravel.gummyContact=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,
+    enterGummy,starTravel.gummyContact=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,clock=os.clock,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
         touch=function()return (Cache:Get().Transient or{}).GummyBeeTouchTime or 0 end,
         serverTime=function()return workspace:GetServerTimeNow()end,
