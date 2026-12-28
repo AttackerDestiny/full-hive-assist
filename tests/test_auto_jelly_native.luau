@@ -5,9 +5,9 @@ return function(native,sets)
         local s={BeeTypes={},BeeTypeSet={},Gifted=false,StopForHigher=true,Mutation=false,
             Rarities={},AnyRarity=false,MutationTypes={},HigherRarities={},StopRarity="Legendary"}
         local stats={Settings=s}
-        local bees={{Name="Demo",Rarity="Epic"},{Name="Fire",Rarity="Epic"},{Name="Music",Rarity="Legendary"}}
+        local bees={{Name="Demo",Rarity="Epic"},{Name="Fire",Rarity="Epic"},{Name="Music",Rarity="Legendary"},{Name="Spicy",Rarity="Mythic"}}
         local strokes,actions={},{}
-        local list={EpicGrid={},LegendaryGrid={},GetDescendants=function()return strokes end}
+        local list={EpicGrid={},LegendaryGrid={},MythicGrid={},GetDescendants=function()return strokes end}
         for _,bee in ipairs(bees)do
             local stroke={Name="Highlight",IsA=function(_,kind)return kind=="UIStroke"end}
             table.insert(strokes,stroke)
@@ -46,7 +46,7 @@ return function(native,sets)
             else
                 s.BeeTypeSet[name]=true;table.insert(s.BeeTypes,name)
             end
-            s.HigherRarities=#s.BeeTypes>0 and {"Mythic"}or{}
+            s.HigherRarities=(#s.BeeTypes>0 and not (#s.BeeTypes==1 and s.BeeTypeSet.Spicy))and {"Mythic"}or{}
         end
         function ui.TurnOff()
             record("off")
@@ -54,7 +54,7 @@ return function(native,sets)
             s.BeeTypes={};s.BeeTypeSet={};s.Gifted=false;s.HigherRarities={}
         end
         function ui.SetStopForHigher(on)
-            assert(#s.HigherRarities>0);record("higher");s.StopForHigher=on
+            assert(#s.HigherRarities>0);record("higher");if not f.noHigher then s.StopForHigher=on end
         end
         function ui.SetStopRarity(rarity)record("threshold");s.StopRarity=rarity end
         local function gifted()record("gifted");if not f.noGift then s.Gifted=not s.Gifted end end
@@ -68,6 +68,36 @@ return function(native,sets)
         end
         f.api=native.create(rs,{Get=function()return stats end},load,connections,sets)
         return f
+    end
+    for _,higher in ipairs({true,false})do
+        local t=fixture()
+        t.s.StopForHigher=higher
+        local before=t.api.snapshot()
+        t.api.begin({"Demo"},"initial")
+        check(not t.api.snapshot().higher,"No higher stop during active roll")
+        table.clear(t.actions)
+        t.api.endStage()
+        t.api.endStage()
+        t.api.restore(before)
+        local after=t.api.snapshot()
+        check(after.higher==higher and not after.enabled and #after.selected==0,"Restore dormant preference through explicit OFF")
+        check(table.concat(t.actions,",")==(higher and "higher,off"or "off"),"Restore once before clearing, with no dummy target")
+    end
+    do
+        local t=fixture()
+        local before=t.api.snapshot()
+        t.api.begin({"Demo"},"initial")
+        table.clear(t.actions)
+        t.noHigher=true
+        check(not pcall(t.api.endStage)and table.concat(t.actions,",")=="higher","Failed higher readback must not clear eligible choice")
+        check(t.api.snapshot().selected[1]=="Demo","Unconfirmed restore keeps the original eligible selection")
+        t.noHigher=false
+        t.api.begin({"Spicy"},"discovery")
+        check(t.api.snapshot().higher and not t.api.read().canStopHigher,"Restore higher before a Mythic-only transition")
+        t.api.endStage()
+        t.s.StopForHigher=false
+        table.clear(t.actions)
+        check(not pcall(t.api.restore,before)and #t.actions==0,"Dormant mismatch cannot be reported restored or select a dummy bee")
     end
     local f=fixture()
     local api=f.api
@@ -88,7 +118,7 @@ return function(native,sets)
         check(not pcall(api.begin,bad,"other")and #f.actions==0,"Reject invalid choices before changing stages")
     end
     api.begin({"Music"},"other")
-    check(f.actions[1]=="off"and table.concat(api.snapshot().selected,",")=="Music","Clear previous stage before selecting")
+    check(f.actions[1]=="off"and not table.find(f.actions,"higher")and table.concat(api.snapshot().selected,",")=="Music","Stage change preserves disabled higher without redundant writes")
     api.restore(before)
     now=api.snapshot()
     check(not now.enabled and not now.requireGiftedOnly and #now.selected==0 and now.higher,"Restore inactive higher preference before clearing")

@@ -363,9 +363,6 @@ return function(from, to, useCannon, nodes, links, rejected)
     end
     -- Approach the Guild wedge straight on, leaving enough flat ground for
     -- MoveTo to turn and settle before the follower issues its single jump.
-    local guild=cfg.goalPart
-    local guildEntry=supplied and guild and (guild.Name=="Floor"or guild.Name=="FloorMRoom")
-        and guild.Parent and guild.Parent.Name=="Walls"
     local guildSteps={}
     local ticketSteps
     local function raisedJump(a,b)
@@ -387,7 +384,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                 {Position=landing,Label="Jump1",HillLaunch=launch,FromId=a,ToId=b}}
             return true
         end
-        if not(guildEntry and b==3292 and (last-v(-184,28,53)).Magnitude<.1
+        if not(supplied and b==3292 and (last-v(-184,28,53)).Magnitude<.1
             and (a==2528 and (first-v(-179,18,43)).Magnitude<.1
                 or a==2537 and (first-v(-166,18,43)).Magnitude<.1))then
             return nightEdge(first,last)
@@ -398,7 +395,7 @@ return function(from, to, useCannon, nodes, links, rejected)
         if not attachmentClear(approach,launch)or workspace:Raycast(approach,launch-approach,gateParams)
             or workspace:Raycast(launch,landing-launch,gateParams)
             or not nightJump(launch,landing,true,true)then return false end
-        guildSteps[a]={{Position=launch,Label="",Steps=true},{Position=landing,Label="Jump",FromId=a,ToId=b}}
+        guildSteps[a]={{Position=launch,Label="",Steps=true},{Position=landing,Label="Jump",HillLaunch=launch,FromId=a,ToId=b}}
         return true
     end
 
@@ -424,6 +421,41 @@ return function(from, to, useCannon, nodes, links, rejected)
 		end
 	end
 
+    -- The raised part above ThirdFloor has no Atlas node. Only start on
+    -- its surveyed west strip, drop straight west, then join the lower graph.
+    local westLaunch,westLanding
+    if not startNode and supplied and goalNode and nodePositions[3167]and nodeLinks[3167]
+        and not (rejected and rejected.Starts[3167])and (nodePositions[3167]-v(-95,118,-166)).Magnitude<.1
+        and from.X>=-74 and from.X<=-54 and from.Z>=-187 and from.Z<=-175 and math.abs(from.Y-125.6)<1 then
+        local function westExit()
+            local hit=workspace:Raycast(from,v(0,-5,0),raycastParams)
+            local part=hit and hit.Instance
+            if not part or part.Name~="Part"or part.Parent~=workspace or not hit.Normal or hit.Normal.Y<.95
+                or math.abs(hit.Position.Y-122.6)>.3 or (part.Position-v(-57.2,110,-144.5)).Magnitude>.5
+                or (part.Size-v(36.2,25.2,108.3)).Magnitude>.5 then return end
+            local launch=v(-72.75,125.6,-183)
+            local landing=v(-84,118,-183)
+            local join=standingNode(nodePositions[3167])
+            if not attachmentClear(from,launch)or not attachmentClear(landing,join)
+                or workspace:Raycast(from,launch-from,gateParams)or workspace:Raycast(landing,join-landing,gateParams)then return end
+            for _,offset in ipairs({Vector3.zero,v(1.25,0,0),v(-1.25,0,0),v(0,0,1.25),v(0,0,-1.25)})do
+                local top=workspace:Raycast(launch+offset,v(0,-5,0),raycastParams)
+                local floor=workspace:Raycast(landing+offset,v(0,-5,0),raycastParams)
+                if not top or top.Instance~=part or not floor or not floor.Instance or floor.Instance.Name~="ThirdFloor"
+                    or not floor.Normal or floor.Normal.Y<.95 or math.abs(floor.Position.Y-115)>.3 then return end
+            end
+            for _,z in ipairs({-1.25,0,1.25})do
+                for _,y in ipairs({0,2})do
+                    local origin=launch+v(0,y,z)
+                    local delta=landing-launch
+                    if workspace:Raycast(origin,delta,gateParams)or workspace:Raycast(origin,delta,raycastParams)then return end
+                end
+            end
+            return launch,landing
+        end
+        westLaunch,westLanding=westExit()
+        if westLanding then startNode=3167 end
+    end
     -- A character already on the west Stump slope can walk downhill to the
     -- native Level3Ground node. This is a directed start only, never an ascent.
     local stumpDrop
@@ -595,6 +627,11 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	table.insert(pathPoints, 1, { Position = stumpDrop or standingNode(nodePositions[startNode]), Label = stumpDrop and "Drop"or "", StartId=startNode })
+    if westLanding then
+        pathPoints[1].Steps=true;pathPoints[1].StartId=nil
+        table.insert(pathPoints,1,{Position=westLanding,Label="Drop"})
+        table.insert(pathPoints,1,{Position=westLaunch,Label="",Steps=true,StartId=startNode})
+    end
     -- A glide ending at the foot of a stair can carry past the surveyed
     -- launch. Keep ordinary approaches precise, including the start node.
     if supplied then

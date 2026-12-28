@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.336"
+local SCRIPT_VERSION = "1.8.337"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1377,6 +1377,8 @@ local function plan(s,publishGoal)
     if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=(rollTask and p.target and rollTask.x==p.target.x and rollTask.y==p.target.y and rollTask.StartedType)or p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
         ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
+        WaitingOwned=(p.quotaInventoryOnly or Policy.singleJelly(cells)) and (s.Eggs.RoyalJelly or 0)==0,
+        QuotaInventoryOnly=p.quotaInventoryOnly,
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
         MissingFailsafes=Report.StarJellyMissing,FailsafeGoalsActive=p.failsafeGoalsActive,ForceQuotasReady=p.forceQuotasReady,LegendaryHunt=p.legendaryHunt} end
     p._cells=cells

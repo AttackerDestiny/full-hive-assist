@@ -273,6 +273,40 @@ return function(factory,data)
             caps.jumpHeight=8;check(not path(),"ThirdFloor needs vertical reach");caps.jumpHeight=15
             cfg.vars.jumpshortcuts=false;check(not path(),"ThirdFloor jump still requires enabled shortcuts")
         end
+        do
+            local from=V(-66.492,125.705,-182.774)
+            local map,missing,blocked,wall={},false,false,false
+            local floor={Name="ThirdFloor"}
+            local raised={Name="Part",Position=V(-57.2,110,-144.5),Size=V(36.2,25.2,108.3)}
+            env.workspace={Gates=gates,Map=map,Decorations={},FindFirstChild=function()end,GetChildren=function()return{}end,
+                Raycast=function(_,p,d,filter)
+                    if filter.FilterDescendantsInstances[1]~=map then
+                        if blocked and p.X==-72.75 and d.X<0 then return {}end
+                        return
+                    end
+                    if d.X~=0 or d.Z~=0 then
+                        if wall and p.X==-72.75 and p.Z==-184.25 then return {}end
+                        return
+                    end
+                    if missing and p.X==-85.25 and p.Z==-183 then return end
+                    local y=p.X>=-75.3 and 122.6 or 115
+                    if p.Y>=y and p.Y+d.Y<=y then
+                        return {Position=V(p.X,y,p.Z),Normal=V(0,1,0),Instance=p.X>=-75.3 and raised or floor}
+                    end
+                end}
+            raised.Parent=env.workspace
+            local search=factory({[3167]=nodes[3167]},{[3167]={}},{vars={cannon=false,jumpshortcuts=false}})
+            local function path(rejected)return search(from,nodes[3167],false,nil,nil,rejected)end
+            local route=assert(path())
+            check(route[1].Steps and route[1].StartId==3167 and route[1].Position.X==-72.75
+                and route[2].Label=="Drop"and route[2].Position.X==-84 and route[3].Steps
+                and route[3].Position.X==-95,"Raised west strip drops before joining ThirdFloor")
+            check(not path({Starts={[3167]=true},Edges={}}),"West exit respects rejected start")
+            missing=true;check(not path(),"West drop needs a full landing footprint");missing=false
+            blocked=true;check(not path(),"West drop respects closed gates");blocked=false
+            wall=true;check(not path(),"West drop checks lateral body clearance");wall=false
+            raised.Position=raised.Position+V(1,0,0);check(not path(),"Unrelated raised part cannot supply a drop")
+        end
         for _,a in ipairs({2528,2537})do
             local pts={[a]=nodes[a],[3292]=nodes[3292]}
             local edges={[a]={[3292]=links[a][3292]},[3292]={[a]=links[3292][a]}}
@@ -298,6 +332,10 @@ return function(factory,data)
                 "Precise grounded approach before Guild jump")
             check(route[3].Label=="Jump"and (route[3].Position-V(-184,27.4,53)).Magnitude<.01,
                 "Jump straight onto the supported Guild wedge")
+            guild.goalPart=nil
+            local transit=assert(path())
+            check(transit[3].HillLaunch==transit[2].Position and transit[2].Steps and transit[2].Position.X==-184,
+                "Through traffic holds the same grounded Guild launch")
             missing=true;check(not path(),"Narrow Guild takeoff rejected");missing=false
             blocked=true;check(not path(),"Closed gate across the adjusted approach blocks Guild jump");blocked=false
             caps.jumpHeight=6;check(not path(),"Low jump cannot reach the Guild wedge")

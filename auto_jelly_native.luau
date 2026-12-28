@@ -6,7 +6,7 @@ function M.create(rs,cache,load,connections,sets)
     local module=rs.Gui.AutoJellySettingsBox
     local ui=load(module)
     local api={}
-    local stage
+    local stage,originalHigher
     local function read()
         assert(tools.SETTINGS_BOX_ENABLED==true and ui.IsOpen()==false,"Auto Jelly settings unavailable or being edited")
         ui.Init()
@@ -18,10 +18,12 @@ function M.create(rs,cache,load,connections,sets)
         local selected=sets.copySet(s.BeeTypes)
         assert(type(s.BeeTypes)=="table" and sets.sameSet(selected,s.BeeTypeSet),"Auto Jelly target list mismatch")
         local available,count={},0
+        local mythics={}
         for _,bee in ipairs(tools.GetTargetableBeeTypes())do
             local name=bee.Name
             assert(not available[name],"Duplicate Auto Jelly control")
             available[name]=true
+            if bee.Rarity=="Mythic"then mythics[name]=true end
             local stroke=box.BeeList[bee.Rarity.."Grid"][name.."Button"].Highlight
             assert(stroke.Transparency==(selected[name] and 0 or 1),"Auto Jelly highlight mismatch for "..name)
             count+=1
@@ -44,7 +46,7 @@ function M.create(rs,cache,load,connections,sets)
         assert(not mutation and not rarity and not s.AnyRarity and #s.MutationTypes==0,
             "Unexpected Auto Jelly rarity or mutation modifier")
         return {selected=selected,enabled=enabled,requireGiftedOnly=gifted,higher=higher,
-            canStopHigher=#s.HigherRarities>0,available=available,stopRarity=s.StopRarity}
+            canStopHigher=#s.HigherRarities>0,available=available,mythics=mythics,stopRarity=s.StopRarity}
     end
     api.read=read
     function api.snapshot()
@@ -55,11 +57,28 @@ function M.create(rs,cache,load,connections,sets)
         return {enabled=now.enabled,requireGiftedOnly=now.requireGiftedOnly,selected=list,
             higher=now.higher,stopRarity=now.stopRarity}
     end
-    function api.endStage()
-        local now=read()
+    -- Once the last eligible choice disappears the checkbox is dormant.
+    -- Restore while the current choice still permits a verified change.
+    local function restoreHigher(now,higher)
+        if higher==nil or now.higher==higher then return now end
+        assert(now.canStopHigher,"Higher-rarity preference unavailable")
+        ui.SetStopForHigher(higher)
+        local after=read()
+        assert(after.higher==higher and sets.sameSet(now.selected,after.selected)
+            and after.requireGiftedOnly==now.requireGiftedOnly,"Higher-rarity preference not restored")
+        return after
+    end
+    local function clear(now,higher)
+        now=restoreHigher(now,higher)
         if now.enabled or now.requireGiftedOnly or next(now.selected)then ui.TurnOff();now=read()end
-        assert(not now.enabled and not now.requireGiftedOnly and not next(now.selected),"Auto Jelly OFF not confirmed")
+        assert(not now.enabled and not now.requireGiftedOnly and not next(now.selected)
+            and (higher==nil or now.higher==higher),"Auto Jelly OFF not confirmed")
         stage=nil
+        return now
+    end
+    function api.endStage()
+        local now=clear(read(),originalHigher)
+        originalHigher=nil
         return now
     end
     local function change(wanted,gifted,higher,stopRarity)
@@ -101,9 +120,17 @@ function M.create(rs,cache,load,connections,sets)
         local wanted=sets.copySet(names)
         local current=read()
         assert(next(wanted) and not wanted.Basic,"No valid jelly objective")
-        for name in pairs(wanted)do assert(current.available[name],"Unavailable Auto Jelly target: "..name)end
+        local onlyMythics=true
+        for name in pairs(wanted)do
+            assert(current.available[name],"Unavailable Auto Jelly target: "..name)
+            if not current.mythics[name]then onlyMythics=false end
+        end
         key=key or "gifted"
-        if stage~=key then api.endStage()end
+        if originalHigher==nil then originalHigher=current.higher end
+        -- A Mythic-only list has no higher rarity. Ordinary stage changes
+        -- keep the current setting to avoid restoring and disabling it twice.
+        if onlyMythics then current=restoreHigher(current,originalHigher)end
+        if stage~=key then clear(current)end
         local now=change(wanted,true,false)
         assert(now.enabled,"Auto Jelly did not enable")
         stage=key
@@ -113,17 +140,13 @@ function M.create(rs,cache,load,connections,sets)
         local wanted=sets.copySet(before.selected)
         assert(not wanted.Basic,"Basic must not be selected")
         local now=read()
-        -- An inactive higher-rarity option can only be restored while
-        -- the old stage still has an eligible selection.
-        if now.canStopHigher and now.higher~=before.higher and not next(wanted)then
-            ui.SetStopForHigher(before.higher)
-            now=read()
-            assert(now.higher==before.higher,"Higher-rarity preference not restored")
+        if not next(wanted) and not before.requireGiftedOnly then now=clear(now,before.higher)
+        else
+            if now.canStopHigher then restoreHigher(now,before.higher)end
+            now=change(wanted,before.requireGiftedOnly,before.higher,before.stopRarity)
         end
-        if not next(wanted) and not before.requireGiftedOnly then now=api.endStage()
-        else now=change(wanted,before.requireGiftedOnly,before.higher,before.stopRarity)end
-        assert(now.enabled==before.enabled and sets.sameSet(now.selected,wanted),"Auto Jelly restore not confirmed")
-        stage=nil
+        assert(now.enabled==before.enabled and now.higher==before.higher and sets.sameSet(now.selected,wanted),"Auto Jelly restore not confirmed")
+        stage,originalHigher=nil,nil
         return now
     end
     return api

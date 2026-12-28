@@ -194,6 +194,11 @@ function UI.describeJelly(goal,funding)
         return text
     end
     if not goal then return "Waiting for a hive plan" end
+    if goal.HasTarget and goal.WaitingOwned and goal.Item=="RoyalJelly" then
+        local nextRoll=goal.Reason=="Replacing normal Basic Bee" and "Normal Basic first" or "One roll at a time"
+        local refill=goal.QuotaInventoryOnly and "\n50-jelly refills need 35 slots and Porcelain Port-O-Hive equipped" or ""
+        return "Waiting for owned Royal Jelly\n"..nextRoll.." • Auto Jelly off"..refill
+    end
     if goal.HasTarget and goal.Reason=="Replacing normal Basic Bee"then
         return "Replacing normal Basic Bee • Auto Jelly off\nOne "..(goal.Item=="StarJelly"and "Star Jelly"or "Royal Jelly").." at the hive, then recheck"
     end
