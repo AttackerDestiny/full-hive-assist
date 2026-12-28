@@ -1058,6 +1058,7 @@ function P.plan(cells, types, ctx)
 end
 return P
 
+
 end)()
 local StarState = (function()
 local Progress = {}
@@ -1557,8 +1558,9 @@ function Policy.starPreflight(cells, types, settings)
     local coverage=StarProgress.coverage(cells,types)
     assert(#coverage.missing == 0, "Every gifted non-Event/non-Mythic type must be in the current hive before each Star Egg")
     if #coverage.missingMythics==0 then return false,"all-gifted-mythics-present" end
-    assert(type(settings) == "table", "Roll settings unavailable before Star Egg")
-    assert(settings.enabled==false and type(settings.selected)=="table" and next(settings.selected)==nil, "Auto Jelly must be OFF before Star Egg")
+    assert(type(settings) == "table", "Auto Jelly state unavailable before Star Egg")
+    assert(settings.enabled ~= true and settings.requireGiftedOnly ~= true and next(settings.selected or {}) == nil,
+        "Auto Jelly must be OFF and empty before Star Egg")
     return true
 end
 function Policy.stageMissing(cells, types, includeLegendary)
@@ -2000,11 +2002,13 @@ local function updateReport()
     return stats, cells, counts, missing, plan
 end
 local function configureMode(mode)
-    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
-    if mode=="off" then env.FullHiveAutoJelly.endStage() else
-        local target=Report.ActiveTarget and Report.ActiveTarget.StartedType
-        assert(type(target)=="string" and target~="","Auto Jelly target is unavailable")
-        env.FullHiveAutoJelly.begin({target})
+    assert(mode == "gifted" or mode == "legendary" or mode == "off", "Unknown Auto Jelly objective")
+    local jelly=assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable")
+    if mode=="off" then
+        jelly.endStage()
+    else
+        local target=assert(Report.ActiveTarget and Report.ActiveTarget.StartedType,"Auto Jelly target unavailable")
+        jelly.begin({target})
     end
     Report.RollMode=mode
 end
@@ -2056,9 +2060,10 @@ local function useItem(target, item, phase)
     local stats, cells = scan()
     Policy.refreshStarSafety(stats)
     if item == "RoyalJelly" then
-        local jelly=assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
-        local state=jelly.read()
-        assert(state.enabled and state.requireGiftedOnly,"Auto Jelly state changed before spending")
+        local settings = assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable").read()
+        assert(settings.enabled == (Report.RollMode ~= "off")
+            and (Report.RollMode == "off" or settings.requireGiftedOnly == true),
+            "Auto Jelly state changed; stopping before spending")
     end
     verifyPermanents(cells)
     local current
@@ -2438,7 +2443,7 @@ return function(gui,statusFrame,viewButton,snapshot)
             TextStrokeTransparency=0,Font=Enum.Font.GothamBold,TextSize=13,
             TextXAlignment=Enum.TextXAlignment.Left,ZIndex=27})
         local star=make("TextLabel","GiftedStar",button,{Position=UDim2.fromOffset(-2,-5),Size=UDim2.fromOffset(22,24),
-            BackgroundTransparency=1,Text="★",TextColor3=Color3.fromRGB(255,224,80),
+            BackgroundTransparency=1,Text="â˜…",TextColor3=Color3.fromRGB(255,224,80),
             TextStrokeColor3=Color3.new(0,0,0),TextStrokeTransparency=0,Font=Enum.Font.ArialBold,TextSize=23,ZIndex=28})
         local border=make("UIStroke","Outline",button,{Thickness=1,Color=Color3.fromRGB(63,74,88)})
         local card={button=button,icon=icon,level=level,star=star,border=border}
@@ -2493,7 +2498,7 @@ return function(gui,statusFrame,viewButton,snapshot)
             card.border.Thickness=working and 3 or (gifted and 2 or 1)
             card.border.Color=working and Color3.fromRGB(100,208,255)
                 or (gifted and Color3.fromRGB(255,224,80) or Color3.fromRGB(63,74,88))
-            card.description=string.format("%s%s • Lv %s • (%d,%d)",gifted and "Gifted " or "",bee.Type,tostring(level),cell.x,cell.y)
+            card.description=string.format("%s%s â€¢ Lv %s â€¢ (%d,%d)",gifted and "Gifted " or "",bee.Type,tostring(level),cell.x,cell.y)
             if selected==key then detail.Text=card.description end
         end
         for key,card in pairs(cards) do
@@ -2504,7 +2509,7 @@ return function(gui,statusFrame,viewButton,snapshot)
         end
         local purchases=(stats.Totals or {}).Purchases or {}
         local slots=math.max(#cells,25+(tonumber(purchases.HiveSlots) or 0))
-        summary.Text=string.format("%d bees / %d slots • %d gifted",#cells,slots,giftedCount)
+        summary.Text=string.format("%d bees / %d slots â€¢ %d gifted",#cells,slots,giftedCount)
         if #cells==0 then detail.Text="No bees in your hive yet" end
     end
     local function refreshView()
@@ -18983,7 +18988,7 @@ function D.mount(gui,showWindow,snapshot,describe,openList)
     local previewWorld=make("WorldModel","Preview",preview,{})
     local title=label("GearName",details,{Position=UDim2.fromOffset(16,132),Size=UDim2.fromOffset(238,50),Text="Select a gear node",TextSize=19})
     local detail=label("Requirements",details,{Position=UDim2.fromOffset(16,190),Size=UDim2.new(1,-32,0,0),AutomaticSize=Enum.AutomaticSize.Y,Text="Click any star to inspect its gear and requirements.",TextYAlignment=Enum.TextYAlignment.Top})
-    local legend=label("Legend",panel,{Position=UDim2.fromOffset(20,522),Size=UDim2.fromOffset(650,26),Text="CYAN  owned     VIOLET  current     GOLD  upcoming   ·   Drag to pan, + / − to zoom" ,TextSize=11})
+    local legend=label("Legend",panel,{Position=UDim2.fromOffset(20,522),Size=UDim2.fromOffset(650,26),Text="CYAN  owned     VIOLET  current     GOLD  upcoming   Â·   Drag to pan, + / âˆ’ to zoom" ,TextSize=11})
     local function button(name,text,x,width,callback)
         local b=make("TextButton",name,panel,{Position=UDim2.fromOffset(x,16),Size=UDim2.fromOffset(width,28),Text=text,BackgroundColor3=Color3.fromRGB(34,44,58),TextColor3=Color3.fromRGB(225,238,250),Font=Enum.Font.GothamMedium,TextSize=12,BorderSizePixel=0,ZIndex=46})
         make("UICorner","Corners",b,{CornerRadius=UDim.new(0,8)});b.Activated:Connect(callback)
@@ -19019,7 +19024,7 @@ function D.mount(gui,showWindow,snapshot,describe,openList)
     end
     local function choose(node)
         selected=node
-        title.Text="Stage "..node.stage.." · "..node.row.id
+        title.Text="Stage "..node.stage.." Â· "..node.row.id
         art.Image=node.row.icon or FeatherTheme.featherIcon
         previewWorld:ClearAllChildren();previewModel=nil
         local model,size=geometry(node.row.model,previewWorld)
@@ -19035,7 +19040,7 @@ function D.mount(gui,showWindow,snapshot,describe,openList)
         for _,node in ipairs(nodes)do node.button:Destroy()end
         nodes={};world:ClearAllChildren()
         summary.Text="Gear stage "..tostring(data.currentStage or (data.complete and "Complete"or"Inspecting"))
-            .."  ·  "..tostring(data.currentGear or "No current gear").."\nHive: "..tostring(data.hiveStage or "Inspecting").."  ·  "..tostring(data.occupied or "?").." / "..tostring(data.capacity or "?").." slots"
+            .."  Â·  "..tostring(data.currentGear or "No current gear").."\nHive: "..tostring(data.hiveStage or "Inspecting").."  Â·  "..tostring(data.occupied or "?").." / "..tostring(data.capacity or "?").." slots"
         local previous
         layoutNodes=D.layout(data)
         for index,node in ipairs(layoutNodes)do
@@ -19073,7 +19078,7 @@ function D.mount(gui,showWindow,snapshot,describe,openList)
         make("UICorner","Corners",b,{CornerRadius=UDim.new(0,7)});b.Activated:Connect(fn)
     end
     mapButton("ZoomIn","+",-8,function()zoom=math.min(2.5,zoom+.25)end)
-    mapButton("ZoomOut","−",-50,function()zoom=math.max(.75,zoom-.25)end)
+    mapButton("ZoomOut","âˆ’",-50,function()zoom=math.max(.75,zoom-.25)end)
     mapButton("ResetView","Fit",-92,function()zoom=1;focus=Vector3.zero end)
     local function fit()
         local size=overlay.AbsoluteSize
@@ -19810,6 +19815,154 @@ end
 return R
 
 end)()
+local createAutoJellyNative = (function()
+-- Native adapter for the current QOL Auto Jelly controls.
+local M={}
+local bees={"Basic","Bomber","Brave","Bumble","Bucko","Bubble","Commander","Cool","Demon","Diamond","Exhausted","Fire","Frosty","Hasty","Honey","Lion","Looker","Music","Ninja","Rage","Rascal","Shy","Stubborn","Tadpole","Tough","Vicious","Vector","Spicy","Precise","Fuzzy","Buoyant","Bear","Festive","Tabby","Cobalt","Puppy","Gummy"}
+local modifierNames={"Require Gifted Only","Require Mythic","Require Legendary","Require Mutation","Require Normal","Require Event","Require Rare","Require Epic","Require Common"}
+local function find(atlas,name,key)
+    local row=atlas.named(name,key)
+    if row then return row end
+    row=atlas.named(name)
+    if row then return row end
+    if type(atlas.all)=="function"then
+        local rows=atlas.all();if type(rows)=="table"then
+            for _,candidate in ipairs(rows)do
+                if candidate.Name==name or candidate.Label==name or candidate.Cell and candidate.Cell.Text==name then return candidate end
+            end
+        end
+    end
+end
+function M.create(atlas)
+    assert(atlas and type(atlas.named)=="function"and type(atlas.set)=="function","Atlas Auto Jelly controls unavailable")
+    local enabled=find(atlas,"Auto Jelly","autojelly")
+    local gifted=find(atlas,"Require Gifted Only","autojelly")
+    assert(enabled and gifted,"Auto Jelly controls unavailable")
+    local rows={};for _,name in ipairs(bees)do local row=find(atlas,name,"autojelly");if row then rows[name]=row end end
+    local function read()
+        local selected={};for name,row in pairs(rows)do local cell=row.Cell;local on=cell and cell.Toggled;if type(on)~="boolean"then error("Auto Jelly bee state unavailable",0)end;if on then selected[name]=true end end
+        local modifiers={}
+        for _,name in ipairs(modifierNames)do
+            if name~="Require Gifted Only" then
+                local row=find(atlas,name,"autojelly")
+                if row then
+                    local toggled=row.Cell and row.Cell.Toggled
+                    if type(toggled)~="boolean" then error("Auto Jelly modifier state unavailable",0) end
+                    modifiers[name]=toggled
+                end
+            end
+        end
+        return{selected=selected,enabled=enabled.Cell.Toggled==true,requireGiftedOnly=gifted.Cell.Toggled==true,modifiers=modifiers}
+    end
+    local function setRow(row,value)atlas.set(row,value)end
+    return{read=read,setEnabled=function(v)setRow(enabled,v)end,setRequireGiftedOnly=function(v)setRow(gifted,v)end,
+        select=function(name)local row=assert(rows[name],"Auto Jelly bee type unavailable: "..name);setRow(row,true)end,
+        unselect=function(name)local row=assert(rows[name],"Auto Jelly bee type unavailable: "..name);setRow(row,false)end}
+end
+return M
+
+end)()
+local createAutoJellyController = (function()
+-- Stateful adapter for Bee Swarm Simulator's current Auto Jelly UI.
+-- The host supplies native UI operations. Every mutation is confirmed by a fresh read.
+local M={}
+local function copySet(list)
+    local out={}
+    for _,name in ipairs(list or {})do
+        assert(type(name)=="string"and name~="","Invalid Auto Jelly bee type")
+        assert(not out[name],"Duplicate Auto Jelly target: "..name)
+        out[name]=true
+    end
+    return out
+end
+local function listSet(set)
+    local out={};for name in pairs(set)do out[#out+1]=name end;table.sort(out);return out
+end
+local function sameSet(a,b)
+    for k in pairs(a)do if not b[k]then return false end end
+    for k in pairs(b)do if not a[k]then return false end end
+    return true
+end
+function M.new(H)
+    assert(type(H)=="table"and type(H.read)=="function","Auto Jelly native reader unavailable")
+    local R={Selected={},Enabled=false,RequireGiftedOnly=false}
+    local function read()
+        local v=H.read();assert(type(v)=="table"and type(v.selected)=="table"
+            and type(v.enabled)=="boolean"and type(v.requireGiftedOnly)=="boolean",
+            "Auto Jelly UI state is unavailable or ambiguous")
+        local selected=copySet(v.selected)
+        local modifiers=type(v.modifiers)=="table"and v.modifiers or {}
+        for name,value in pairs(modifiers)do assert(value==false,"Unexpected Auto Jelly modifier enabled: "..tostring(name))end
+        return {selected=selected,enabled=v.enabled,requireGiftedOnly=v.requireGiftedOnly,modifiers=modifiers}
+    end
+    local function confirm(expected)
+        local now=read()
+        assert(now.enabled==expected.enabled,"Auto Jelly enabled state did not synchronize")
+        assert(now.requireGiftedOnly==expected.requireGiftedOnly,"Auto Jelly gifted option did not synchronize")
+        assert(sameSet(now.selected,expected.selected),"Auto Jelly selected list did not synchronize")
+        for k,v in pairs(now.modifiers)do assert(v==false,"Unexpected Auto Jelly modifier enabled: "..tostring(k))end
+        R.Selected=now.selected;R.Enabled=now.enabled;R.RequireGiftedOnly=now.requireGiftedOnly
+        return now
+    end
+    function R.read()return read()end
+    function R.setEnabled(value)
+        value=value==true;local now=read()
+        if now.enabled~=value then assert(type(H.setEnabled)=="function","Auto Jelly enable control unavailable");H.setEnabled(value)end
+        local expected={selected=now.selected,enabled=value,requireGiftedOnly=now.requireGiftedOnly}
+        return confirm(expected)
+    end
+    function R.setRequireGiftedOnly(value)
+        value=value==true;local now=read()
+        if now.requireGiftedOnly~=value then assert(type(H.setRequireGiftedOnly)=="function","Auto Jelly gifted option unavailable");H.setRequireGiftedOnly(value)end
+        local expected={selected=now.selected,enabled=now.enabled,requireGiftedOnly=value}
+        return confirm(expected)
+    end
+    function R.setTargets(targets)
+        local desired=copySet(targets);local now=read()
+        assert(now.requireGiftedOnly==true,"Auto Jelly Require Gifted Only must be enabled before selecting targets")
+        assert(type(H.select)=="function"and type(H.unselect)=="function","Auto Jelly bee list controls unavailable")
+        for name in pairs(now.selected)do if not desired[name]then H.unselect(name);local after=read();assert(not after.selected[name],"Auto Jelly target did not unselect: "..name);now=after end end
+        for name in pairs(desired)do if not now.selected[name]then H.select(name);local after=read();assert(after.selected[name],"Auto Jelly target did not select: "..name);now=after end end
+        return confirm({selected=desired,enabled=now.enabled,requireGiftedOnly=true})
+    end
+    function R.removeTarget(name)
+        local now=read();assert(now.selected[name],"Auto Jelly target is not selected: "..tostring(name));assert(type(H.unselect)=="function","Auto Jelly bee list control unavailable");H.unselect(name);local after=read();assert(not after.selected[name],"Auto Jelly target did not unselect: "..name);R.Selected=after.selected;return after
+    end
+    function R.begin(targets)
+        local now=read();R.setEnabled(false);R.setRequireGiftedOnly(true);R.setTargets(targets);R.setEnabled(true);return read()
+    end
+    function R.endStage()
+        local now=read();R.setEnabled(false);if next(now.selected)then assert(type(H.unselect)=="function","Auto Jelly bee list control unavailable");for name in pairs(now.selected)do H.unselect(name);local after=read();assert(not after.selected[name],"Auto Jelly stage clear failed: "..name);end end;R.setRequireGiftedOnly(false);local final=read();assert(next(final.selected)==nil,"Auto Jelly stage did not clear");return final
+    end
+    function R.snapshot()local now=read();return{selected=listSet(now.selected),enabled=now.enabled,requireGiftedOnly=now.requireGiftedOnly}end
+    function R.restore(snapshot)
+        assert(type(snapshot)=="table"and type(snapshot.selected)=="table","Invalid Auto Jelly snapshot")
+        local now=read();assert(type(H.select)=="function"and type(H.unselect)=="function","Auto Jelly bee list controls unavailable")
+        for name in pairs(now.selected)do local keep=false;for _,wanted in ipairs(snapshot.selected)do if wanted==name then keep=true end end;if not keep then H.unselect(name)end end
+        for _,name in ipairs(snapshot.selected)do local fresh=read();if not fresh.selected[name]then H.select(name)end end
+        if type(H.setRequireGiftedOnly)=="function"then H.setRequireGiftedOnly(snapshot.requireGiftedOnly==true)end
+        if type(H.setEnabled)=="function"then H.setEnabled(snapshot.enabled==true)end
+        return confirm({selected=copySet(snapshot.selected),enabled=snapshot.enabled==true,requireGiftedOnly=snapshot.requireGiftedOnly==true})
+    end
+    function R.withAutoOff(fn)
+        assert(type(fn)=="function","Auto Jelly recovery callback unavailable")
+        local before=R.snapshot()
+        R.setEnabled(false)
+        local ok,a,b=pcall(fn)
+        -- Recovery is allowed to fail, but its temporary OFF state must never
+        -- leak into the next objective.  Restore the exact selected set and
+        -- modifier/enabled state with read-back confirmation before returning.
+        local restored,why=pcall(function()R.restore(before)end)
+        if not restored then error(why,0)end
+        if not ok then error(a,0)end
+        return a,b
+    end
+    return R
+end
+M.copySet=copySet;M.sameSet=sameSet;return M
+
+
+end)()
 local createAtlasV12Tokens = (function()
 -- Atlas1.2 ingests collectible data before invoking the renderer. Mirror its verified live map.
 return function(H)
@@ -19973,6 +20126,17 @@ return function(H)
         table.sort(rows,function(a,b)return a.Name<b.Name end)
         return rows,nil,true
     end
+    function N.all()
+        local headless=H.headless and H.headless()
+        -- Auto Jelly is a visible QOL control.  A headless registry has no
+        -- authoritative selection state, so exposing its generic rows would
+        -- make the adapter appear usable and could permit an unsafe roll.
+        if headless then return nil,"Atlas Auto Jelly requires the visible native UI",false end
+        local r=registry();if not r then return nil,nil,false end
+        local rows={}
+        for _,v in ipairs(all(r))do rows[#rows+1]=row(v)end
+        return rows,nil,true
+    end
     function N.set(bound,desired)
         if bound.Headless then
             assert(bound.Alive(),"Atlas headless control unloaded")
@@ -20112,26 +20276,26 @@ end
 function M.completion(stats,types,available)
     local star=(stats.Amulets or{}).Star
     if type(star)=="table"and star.Type=="Supreme Star Amulet"and type(star.Mods)=="table"then
-        return "Complete · Supreme Star Amulet equipped; discovery feeding stopped"
+        return "Complete Â· Supreme Star Amulet equipped; discovery feeding stopped"
     end
     local seen=M.discovered(stats,types);local count=0
     for _ in pairs(seen or{})do count+=1 end
-    if count>=40 then return "Complete · 40 gifted types discovered; discovery feeding stopped"end
-    if available==true then return "Complete · Supreme Star Amulet unlocked; discovery feeding stopped"end
+    if count>=40 then return "Complete Â· 40 gifted types discovered; discovery feeding stopped"end
+    if available==true then return "Complete Â· Supreme Star Amulet unlocked; discovery feeding stopped"end
 end
 function M.status(stats,types,report,progression,lease)
     local done=M.completion(stats,types)
     if done then
-        if lease then return "SSA ready · restoring borrowed "..tostring(lease.Original).." before finishing"end
+        if lease then return "SSA ready Â· restoring borrowed "..tostring(lease.Original).." before finishing"end
         return done
     end
     if progression.DiscoveryPreparation and not progression.QueueMaterialsReady and not(report and report.StarTreatFunded)then
         return "Preparing combined gear materials"
     end
     if progression.SSAFundedPriority then
-        return "SSA discovery first · "..tostring(report and(report.Reason or report.Type)or "waiting for Royal Jelly")
+        return "SSA discovery first Â· "..tostring(report and(report.Reason or report.Type)or "waiting for Royal Jelly")
     end
-    if report then return report.Reason or(report.Action.." · "..tostring(report.Type or""))end
+    if report then return report.Reason or(report.Action.." Â· "..tostring(report.Type or""))end
     return "Waiting for post-Star preparation"
 end
 function M.eventsGifted(cells,types,allowed)
@@ -54830,26 +54994,26 @@ return function(H)
                 state.Fireflies="No incomplete Sparkles token task"
                 return false
             end
-            if pending()then state.Fireflies="Sparkles task finished · waiting to turn Farm Fireflies off";return false end
+            if pending()then state.Fireflies="Sparkles task finished Â· waiting to turn Farm Fireflies off";return false end
             local now=os.clock()
             if state.FirefliesAttemptAt and now-state.FirefliesAttemptAt<3 then return false end
             state.FirefliesAttemptAt=now
             local ok,before,enabled=pcall(H.setAtlasFireflies,false)
             if ok and enabled==false then
                 env.FullHiveFirefliesAssistOwner=nil
-                state.Fireflies="Sparkles task finished · Farm Fireflies OFF"
+                state.Fireflies="Sparkles task finished Â· Farm Fireflies OFF"
                 return before==true
             end
-            state.Fireflies="Sparkles task finished · could not turn Farm Fireflies off: "
+            state.Fireflies="Sparkles task finished Â· could not turn Farm Fireflies off: "
                 ..tostring(ok and "state not confirmed"or before)
             return false
         end
         state.Fireflies=objective.quest..": Sparkles "..objective.current.."/"..objective.goal
         if not H.Config.AutoQuestAssist then
-            state.Fireflies=state.Fireflies.." · Quest Assist OFF"
+            state.Fireflies=state.Fireflies.." Â· Quest Assist OFF"
             return false
         end
-        if pending()then state.Fireflies=state.Fireflies.." · waiting for pending work";return false end
+        if pending()then state.Fireflies=state.Fireflies.." Â· waiting for pending work";return false end
         local now=os.clock()
         if state.FirefliesAttemptAt and now-state.FirefliesAttemptAt<3 then return false end
         state.FirefliesAttemptAt=now
@@ -54867,7 +55031,7 @@ return function(H)
                 Quest=objective.quest,Index=objective.index,EnabledAt=os.time()}
             ownsToggle=true
         end
-        state.Fireflies=objective.quest..": Farm Fireflies ON · "..objective.current.."/"..objective.goal
+        state.Fireflies=objective.quest..": Farm Fireflies ON Â· "..objective.current.."/"..objective.goal
         return before~=true
     end
     function R.goldEggReserve(s)
@@ -58029,16 +58193,6 @@ end,root=uiParent,clock=os.clock,wait=task.wait,values=atlasValues,
     connections=function(signal)return getconnections(signal)end,
     tables=function()return type(filtergc)=="function"and filtergc("table",{Keys={"home","farming","toys","uicolor"}},false)or{}end,
     instance=function(v,class)return typeof(v)=="Instance"and v:IsA(class)end})
--- Visible QOL Auto Jelly bridge. Missing or ambiguous native rows fail closed.
-local autoJelly
-do
-    local ok,native=pcall(function()return createAutoJellyNative(atlasV12)end)
-    if ok and native then
-        local bound,controller=pcall(function()return createAutoJellyController(native)end)
-        if bound then autoJelly=controller end
-    end
-    env.FullHiveAutoJelly=autoJelly
-end
 local atlasV12Tokens=createAtlasV12Tokens({
     access=function(callback)return atlasAccess(callback)end,
     anchor=function()local row=atlasV12.named("Stop Everything");return row and row.Button end,
@@ -58778,7 +58932,8 @@ local function acquire()
     end
     previousAtlas=readAtlasState(cell)
     assert(type(previousAtlas)=="boolean","Native Atlas pause state must be verified before assist travel")
-    previousSettings=autoJelly and autoJelly.snapshot() or nil
+    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
+    previousSettings=env.FullHiveAutoJelly.snapshot()
     -- Own the lease before toggling so failures also restore it.
     leased=true
     setAtlas(true)
@@ -58926,16 +59081,37 @@ local function move(part,pickup)
     end
 end
 
+local function setSettings(desired)
+    acquire(); move(hiveFloor()); near(hiveFloor())
+    local current=Cache:Get().Settings or {}
+    for k,v in pairs(desired) do
+        if (current[k]==true)~=v then Events.PlayerSettingsEvent:FireServer(k,v) end
+    end
+    local deadline=os.clock()+8
+    repeat
+        task.wait(0.15)
+        local fresh=refresh(); local matches=true
+        local freshSettings=fresh.Settings or {}
+        for k,v in pairs(desired) do if (freshSettings[k]==true)~=v then matches=false end end
+        if matches then return end
+    until os.clock()>deadline
+    error("Roll settings failed to synchronize")
+end
 local function mode(name)
-    assert(autoJelly, "Native Auto Jelly UI unavailable; rolling is disabled")
+    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
     local target=(rollTask and rollTask.StartedType) or (Report.ActiveTarget and Report.ActiveTarget.StartedType)
-    if name=="off" then autoJelly.endStage()
-    else assert(type(target)=="string" and target~="", "Auto Jelly target is unavailable");autoJelly.begin({target}) end
+    if name=="off" then
+        env.FullHiveAutoJelly.endStage()
+    else
+        assert(type(target)=="string" and target~="","Auto Jelly target is unavailable")
+        env.FullHiveAutoJelly.begin({target})
+    end
     Report.RollMode=name
 end
 local function finishSettingsCleanup(desired)
-    if not desired or not autoJelly then return end
-    local ok,why=pcall(function()autoJelly.restore(desired)end)
+    if not desired then return end
+    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable during cleanup")
+    local ok,why=pcall(function()env.FullHiveAutoJelly.restore(desired)end)
     if not ok then error(why,0)end
 end
 local function release()
@@ -59246,7 +59422,7 @@ local function jellyBatchReady(s)
     if not valid then
         batch=nil; env.FullHiveJellyBatch=nil
         -- Only a full refill amount or more can open a new batch. An incidental
-        -- +1 gift after an exhausted batch cannot restart legacy Auto Jelly objective.
+        -- +1 gift after an exhausted batch cannot restart an exhausted Auto Jelly batch.
         if inventory>=target and inventory>0 then
             batch={Version=1,Owner=player.UserId,Job=game.JobId,Hive=h and h.Name,
                 Amount=target,Remaining=inventory,Recovery=recovery,
@@ -59821,19 +59997,31 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     if item=="StarJelly" then
         -- Inventory, failsafes and the selected upgrade can change during movement.
         if Policy.rollItem(cells,s.Eggs,p,rollTask)~="StarJelly" then return false end
-        local jelly=assert(autoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
-        local state=jelly.read()
-        assert(not state.enabled and next(state.selected)==nil,"Auto Jelly must be OFF before Star Jelly spending")
+        assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable before Star Jelly spending")
+        local jellyState=env.FullHiveAutoJelly.read()
+        assert(not jellyState.enabled and not jellyState.requireGiftedOnly and next(jellyState.selected)==nil,
+            "Auto Jelly must be cleared before Star Jelly spending")
     end
     local before=s.Eggs[item] or 0
     assert(before>0,"No "..item)
     if item=="RoyalJelly" then
         if not jellyBatchReady(s) then return false end -- No request sent; refill/replan.
         assert(Report.RoyalJellyUsed<Config.MaxRoyalJellies,"Royal Jelly limit reached")
-        local jelly=assert(autoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
-        local state=jelly.read()
-        if p.mode=="off" then assert(not state.enabled and next(state.selected)==nil,"Auto Jelly must be OFF before this roll")
-        else assert(state.enabled and state.requireGiftedOnly,"Auto Jelly state changed before spending") end
+        assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable before Royal Jelly spending")
+        local jellyState=env.FullHiveAutoJelly.read()
+        local shouldBeOn=Report.RollMode~="off"
+        assert(jellyState.enabled==shouldBeOn and (not shouldBeOn or jellyState.requireGiftedOnly==true),
+            "Auto Jelly state changed before Royal Jelly spending")
+        if shouldBeOn then
+            local active=(rollTask and rollTask.StartedType) or (Report.ActiveTarget and Report.ActiveTarget.StartedType)
+            assert(type(active)=="string" and jellyState.selected[active]==true,"Auto Jelly target changed before spending")
+        elseif next(jellyState.selected)~=nil then
+            mode("off");return false
+        end
+        if (Report.Progression or{}).ReservedItems and (Report.Progression.ReservedItems.RoyalJelly or 0)>0
+            and p.discoveryLease and p.discoveryLease.StarTreatFunded then
+            Report.LastUnsentSpend={Item="RoyalJelly",Reason="crafting-reservation-before-bulk-discovery"};release();return false
+        end
     end
     near(hiveFloor())
     -- A newly rolled surplus normal Fuzzy may sort before the retained copy.

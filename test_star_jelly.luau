@@ -52,11 +52,11 @@ return function(P,T,runtime)
     check(report.Actions==1 and report.RoyalJellyUsed==0 and report.LastResult.Consumed==1,"Star Jelly accounting preserves Royal Jelly budget")
     check(P.rollItem(cells,stats.Eggs)=="RoyalJelly","Obtaining the final missing failsafe stops Star Jelly immediately")
     check(spend()==false and calls()==1 and stats.Eggs.StarJelly==1,"Final pre-remote guard saves unused Star Jelly")
-    for _,flag in ipairs({"RollToGifted","RollToLegendary","RollToMythic","RollToMutation"}) do
+    do
         cells=fixture("Bomber"); cells[#cells+1]={x=9,y=1,bee={Type="Rascal",Traits={}}}
-        local spend,calls=make(P,cells,{[flag]=true})
+        local spend,calls=make(P,cells,{enabled=true,requireGiftedOnly=true,selected={Bomber=true}})
         local ok=pcall(spend)
-        check(not ok and calls()==0,"Changed "..flag.." prevents Star Jelly spending")
+        check(not ok and calls()==0,"Non-empty Auto Jelly state prevents Star Jelly spending")
     end
     for _,name in ipairs({"Bubble","Frosty"}) do
         for _,inventory in ipairs({0,1,1999,2000}) do

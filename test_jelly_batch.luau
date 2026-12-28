@@ -174,10 +174,10 @@ return function(runtime,Policy,Types)
         local roll,rollCount=makeSpend(snapshot,function()return true end,false,nil,reserve)
         check(roll()==false and rollCount()==0,"Normal rolls still honor Star Amulet priority")
     end
-    for _,flag in ipairs({"RollToGifted","RollToLegendary","RollToMythic","RollToMutation"})do
-        local snapshot={Eggs={RoyalJelly=1},Settings={[flag]=true}}
+    do
+        local snapshot={Eggs={RoyalJelly=1},AutoJelly={enabled=true,requireGiftedOnly=true,selected={Basic=true}}}
         local spend,calls=makeSpend(snapshot,function()return true end,true)
-        check(spend()==false and calls()==0,"Low-bee guard disables "..flag.." before any remote")
+        check(spend()==false and calls()==0,"Low-bee guard clears Auto Jelly before any remote")
         check(spend()~=false and calls()==1,"Normal low-bee request consumes exactly one jelly")
     end
     do

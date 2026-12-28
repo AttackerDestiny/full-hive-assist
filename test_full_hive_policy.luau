@@ -166,13 +166,13 @@ return function(P,T)
         local lease={StarTreatFunded=true,Phase="acquire"}
         local p={mode="off",discoveryMythic="Spicy",discoveryLease=lease}
         for _,refill in ipairs({10000,40000,500000})do
-            check(P.mythicRollMode(p,refill)=="gifted","Funded SSA hunt uses Until Gifted at "..refill)
-            check(P.mythicRollMode(p,refill,{DiscoveryMythic="Spicy",Mode="off"})=="gifted","Existing exact hunt task adopts Until Gifted without a coordinate change")
+            check(P.autoJellyObjective(p,refill)=="gifted","Funded SSA hunt uses gifted Auto Jelly at "..refill)
+            check(P.autoJellyObjective(p,refill,{DiscoveryMythic="Spicy",Mode="off"})=="gifted","Existing exact hunt task adopts gifted Auto Jelly without a coordinate change")
         end
         lease.Phase="restore"
-        check(P.mythicRollMode(p,10000)=="gifted"and P.mythicRollMode(p,40000)=="gifted","Funded blue restoration also uses Until Gifted")
+        check(P.autoJellyObjective(p,10000)=="gifted"and P.autoJellyObjective(p,40000)=="gifted","Funded blue restoration also uses gifted Auto Jelly")
         lease.Phase="acquire";lease.StarTreatFunded=false
-        check(P.mythicRollMode(p,10000)=="off","Unfunded workflows retain existing mode")
+        check(P.autoJellyObjective(p,10000)=="off","Unfunded workflows retain existing objective")
     end
     for _,bought in ipairs({0,10,74,75,90}) do
         local slow=0
@@ -736,3 +736,6 @@ return function(P,T)
     end
     return {passed=checked}
 end
+
+
+

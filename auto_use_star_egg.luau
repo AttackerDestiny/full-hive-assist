@@ -389,10 +389,9 @@ function Policy.starPreflight(cells, types, settings)
     local coverage=StarProgress.coverage(cells,types)
     assert(#coverage.missing == 0, "Every gifted non-Event/non-Mythic type must be in the current hive before each Star Egg")
     if #coverage.missingMythics==0 then return false,"all-gifted-mythics-present" end
-    assert(type(settings) == "table", "Roll settings unavailable before Star Egg")
-    for _, flag in ipairs({"RollToGifted", "RollToLegendary", "RollToMythic", "RollToMutation"}) do
-        assert(not settings[flag], "Roll settings must be OFF before Star Egg")
-    end
+    assert(type(settings) == "table", "Auto Jelly state unavailable before Star Egg")
+    assert(settings.enabled ~= true and settings.requireGiftedOnly ~= true and next(settings.selected or {}) == nil,
+        "Auto Jelly must be OFF and empty before Star Egg")
     return true
 end
 function Policy.stageMissing(cells, types, includeLegendary)
@@ -832,29 +831,15 @@ local function updateReport()
     return stats, cells, counts, missing, plan
 end
 local function configureMode(mode)
-    assert(mode == "gifted" or mode == "legendary" or mode == "off", "Unknown roll mode")
-    local desired = {
-        RollToGifted = mode == "gifted", RollToLegendary = mode == "legendary",
-        RollToMythic = false, RollToMutation = false,
-    }
-    local current = Cache:Get().Settings or {}
-    for setting, value in pairs(desired) do
-        if (current[setting] == true) ~= value then
-            ReplicatedStorage.Events.PlayerSettingsEvent:FireServer(setting, value)
-        end
+    assert(mode == "gifted" or mode == "legendary" or mode == "off", "Unknown Auto Jelly objective")
+    local jelly=assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable")
+    if mode=="off" then
+        jelly.endStage()
+    else
+        local target=assert(Report.ActiveTarget and Report.ActiveTarget.StartedType,"Auto Jelly target unavailable")
+        jelly.begin({target})
     end
-    local deadline = os.clock() + 15
-    local matched = false
-    repeat
-        task.wait(0.35)
-        local fresh = refreshStats()
-        matched = true
-        for setting, value in pairs(desired) do
-            if (fresh.Settings[setting] == true) ~= value then matched = false end
-        end
-    until matched or os.clock() >= deadline or env.AutoGiftedStarStop
-    assert(matched, "Roll settings did not synchronize; stopping before spending")
-    Report.RollMode = mode
+    Report.RollMode=mode
 end
 local function stopped()
     assert(not env.AutoGiftedStarStop, "Stopped by user")
@@ -901,11 +886,10 @@ local function useItem(target, item, phase)
     local stats, cells = scan()
     Policy.refreshStarSafety(stats)
     if item == "RoyalJelly" then
-        local settings = stats.Settings or {}
-        assert((settings.RollToGifted == true) == (Report.RollMode == "gifted")
-            and (settings.RollToLegendary == true) == (Report.RollMode == "legendary")
-            and not settings.RollToMythic and not settings.RollToMutation,
-            "Roll settings changed; stopping before spending")
+        local settings = assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable").read()
+        assert(settings.enabled == (Report.RollMode ~= "off")
+            and (Report.RollMode == "off" or settings.requireGiftedOnly == true),
+            "Auto Jelly state changed; stopping before spending")
     end
     verifyPermanents(cells)
     local current
