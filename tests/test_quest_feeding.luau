@@ -16,13 +16,14 @@ return function(make,Q)
     check(not Q.feedProgressProven(a,1,{q},{}),"Different quest instance cannot prove an old feed")
     check(not Q.feedProgressProven(a,1,{fact()},{}),"Inventory-only change is not quest completion proof")
     check(Q.feedProgressProven(a,1,{}, {"Treat Tutorial"}),"Native claimed completion also proves objective")
-    for _,scenario in ipairs({"normal","quest-changed","stock-gone","reserved","disabled","birth-changed","no-progress","uncertain"})do
-        local s={Eggs={Treat=5},Honeycomb={x1={y1={Type="Basic",Birth=8,Lvl=2,Traits={"Gifted"}}}}}
+    for _,scenario in ipairs({"normal","swapped","quest-changed","stock-gone","reserved","disabled","birth-changed","no-progress","uncertain"})do
+        local s={Eggs={Treat=5},Honeycomb={x1={y1={Type="Basic",Birth=8,Lvl=2,Bond=12,Traits={"Gifted"}}}}}
         local uncertain;local calls,moved,near,released=0,false,0,false;local progressed=0
         local H={blocked=function()return uncertain~=nil or scenario=="disabled"end,
             available=function(stats)return scenario=="reserved"and 0 or stats.Eggs.Treat end,
             hiveFloor=function()return "hive"end,move=function(target)
                 check(target=="hive","Feeding travels to the hive first");moved=true
+                if scenario=="swapped"then s.Honeycomb.x1.y1.Birth=99 end
                 if scenario=="stock-gone"then s.Eggs.Treat=0 end
             end,near=function(target)check(target=="hive"and moved,"Hive proximity is checked after travel");near+=1 end,
             refresh=function()return s end,match=function()return scenario~="quest-changed"and a or nil end,
@@ -46,6 +47,45 @@ return function(make,Q)
             check(not ok and calls==1 and uncertain~=nil,"Unknown/changed outcome retains receipt")
             pcall(feed,a,s);check(calls==1,"Uncertain feed is never replayed")
         else check(ok and not did and calls==0,"Fresh admission rejects "..scenario)end
+    end
+    for _,mode in ipairs({"short","exact","quantity-larger","level-only","fruit-short","fruit","reserved-after","level-unproven","reprice"})do
+        local fruit=mode=="fruit" or mode=="fruit-short"
+        local item=fruit and "Pineapple" or "Treat"
+        local qty=mode=="quantity-larger" and 5000 or fruit and 4000 or 100
+        local q=fact(item,0,qty)
+        if mode=="level-only" then q.tasks={} end
+        local level={index=3,type="Have Bees",level=9,current=2,goal=5}
+        if not fruit then table.insert(q.tasks,level) end
+        local bee={Type="Basic",Birth=8,Lvl=8,Bond=300001}
+        local cells={{x=1,y=1,bee={Type="Basic",Birth=1,Lvl=7,Bond=310000}},
+            {x=2,y=1,bee={Type="Basic",Birth=2,Lvl=8,Bond=299999}},{x=3,y=1,bee=bee}}
+        local stock=(mode=="short" or mode=="fruit-short") and 3999 or math.max(qty,4000)
+        local stats={Eggs={[item]=stock},Honeycomb={x3={y1=bee}}}
+        local function target()
+            local goal,c=Q.motherLevelTarget({q},cells,function()return 350000 end,function()return 10 end,1.25)
+            return goal,c,Q.motherFeeds({q})[1]
+        end
+        local moved,calls,receipt=false,0,nil
+        local function match()return Q.motherFeeds({q})[1]end
+        local feed=make({level=target,match=match,blocked=function()return receipt~=nil end,
+            available=function()return stats.Eggs[item]-(mode=="reserved-after"and moved and 1 or 0)end,
+            hiveFloor=function()return "hive"end,near=function()end,paused=function()end,release=function()end,
+            move=function()moved=true;if mode=="reprice"then bee.Bond+=125 end end,
+            refresh=function()return stats end,cells=function()return cells end,
+            invoke=function(before,x,y,food,count)
+                calls+=1;receipt={FeedBefore=before}
+                check(x==3 and food==item and count==(mode=="reprice"and 3990 or math.max(qty,4000)),"Highest level then bond receives entire fresh batch")
+                stats.Eggs[item]-=count
+                if not fruit then bee.Lvl=9;bee.Bond+=count*12.5;if mode~="level-unproven"then level.current+=1 end end
+                if mode~="level-only"then q.tasks[1].current=qty end
+                return stats.Eggs[item],true
+            end,receipt=function()return receipt end,finish=function()receipt=nil end,
+            proven=function(action,count)return Q.feedProgressProven(action,count,{q},{})end})
+        local ok,did=pcall(feed,match() or target(),stats)
+        if mode=="short" or mode=="fruit-short" then check(ok and not did and not moved and calls==0,"3999 cannot start a 4000-food journey")
+        elseif mode=="reserved-after" then check(ok and not did and moved and calls==0,"Fresh reservation blocks a partial batch")
+        elseif mode=="level-unproven" then check(not ok and calls==1 and receipt,"Both objectives need progress")
+        else check(ok and did and calls==1 and not receipt,"Single complete batch for "..mode.." "..tostring(did))end
     end
     return {passed=n}
 end

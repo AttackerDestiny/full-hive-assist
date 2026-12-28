@@ -70,6 +70,24 @@ crossing(3398,3400,v(-34,184,-227),v(-39,194,-241),{
 crossing(3400,3401,v(-39,194,-241),v(-38,206,-250),{
     {Position=v(-39,193,-238),Label="",Steps=true},
     {Position=v(-38,206.1,-249),Label="Jump"}})
+-- Campsite rises at Z=524. The recorded 20-stud Jump1 is not an
+-- ordinary jump. Walk to the lip and jump the actual six-stud rise.
+local campsiteLaunch=v(14,66.4,527)
+crossing(2777,2778,v(14,66,535),v(14,72,515),{
+    {Position=campsiteLaunch,Label="",Steps=true},
+    {Position=v(14,72.3,522),Label="Jump",HillLaunch=campsiteLaunch},
+    {Position=v(14,72.3,515),Label="",Steps=true}})
+-- Normal entrance from the hive row beside the tree. These are short,
+-- supported steps, so a long jump shortcut is unnecessary.
+local lowerLip,treeLip,treeStep=v(30,4,325),v(33,6.3,340),v(33,11.53,345)
+crossing(2326,2729,v(25,2,319),v(34,6,336),{
+    {Position=lowerLip,Label="",Steps=true},
+    {Position=v(32,6.3,331),Label="Jump",HillLaunch=lowerLip},
+    {Position=v(34,6.3,336),Label="",Steps=true}})
+crossing(2729,2730,v(34,6,336),v(31,14,350),{
+    {Position=treeLip,Label="",Steps=true},
+    {Position=treeStep,Label="Jump",HillLaunch=treeLip},
+    {Position=v(31,14.83,350),Label="Jump",HillLaunch=treeStep}})
 if cfg.shopGlide then
     for _,id in ipairs({3407,3408})do
         if pathNodes[id]then
@@ -349,7 +367,7 @@ return function(from, to, useCannon, nodes, links, rejected)
         return true
     end
     local function shopCrossing(a)
-        if a~=3398 and a~=3400 and (coconutLocked or a==3464 and caveLocked)then return false end
+        if (a==2091 or a==3461 or a==3462 or a==3464) and (coconutLocked or a==3464 and caveLocked)then return false end
         local previous=standingNode(nodePositions[a])
         for _,step in ipairs(shopSteps[a].steps)do
             local p=step.Position

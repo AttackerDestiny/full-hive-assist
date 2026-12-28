@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.339"
+local SCRIPT_VERSION = "1.8.340"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -521,9 +521,29 @@ local function distance(part)
     return (localPos-closest).Magnitude
 end
 local lastInteractionPart
+local function gummyStandingPoint(part)
+    local circle=part.Parent and part.Parent:FindFirstChild("Circle")
+    if not circle or not circle:IsA("BasePart")or not circle.CanCollide or not part.CanTouch then return end
+    local params=RaycastParams.new()
+    params.RespectCanCollide=true
+    params.FilterType=Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances={workspace.Map,workspace.Decorations,workspace.Toys,workspace.Terrain}
+    -- Cast from below the floating statue, never from above its wings.
+    local hit=workspace:Raycast(part.Position-Vector3.new(0,part.Size.Y/2+.1,0),Vector3.new(0,-30,0),params)
+    if not hit or hit.Instance~=circle or hit.Normal.Y<.65 then return end
+    local stand=hit.Position+Vector3.new(0,3,0)
+    local overhead=workspace:Raycast(stand,part.Position-stand,params)
+    if not overhead or overhead.Instance~=part then return end
+    return stand
+end
 local function near(part)
     local gap=distance(part)
     local inside=gap<=math.min(Config.NearDistance,6)
+    if part.Name=="GummyModel"and part:GetFullName()=="Workspace.Toys.Gummy Bee Claimer.GummyModel" then
+        local pad=gummyStandingPoint(part)
+        local delta=pad and root().Position-pad
+        inside=delta and Vector3.new(delta.X,0,delta.Z).Magnitude<=3 and delta.Y>=-1.5 and delta.Y<=8
+    end
     if inside and part.Name=="Part"and part:GetFullName()==ProgressionPolicy.shopPaths.DiamondMaskShop then
         local p=root().Position
         local localPos=part.CFrame:PointToObjectSpace(p)
@@ -932,10 +952,15 @@ local function walkGate(from,to,label)
         end
     end
 end
+local starTravel={gummyPath="Workspace.Toys.Gummy Bee Claimer.GummyModel"}
 local function assistAreaAllowed(part)
     local path=part:GetFullName();local names={}
     local shop=ProgressionPolicy.shopByPath[path]
     if shop then names=ProgressionPolicy.shopGates[shop]or{}
+    elseif path==starTravel.gummyPath then
+        local badges=Cache:Get().Badges
+        if not badges or type(badges.Goo)~="number"or badges.Goo<2 then return false,"Goo badge rank 2"end
+        names={"15 Bee Gate"}
     elseif path:find("CoconutCave",1,true)then names={"35 Bee Gate","Coconut Gate"}
     elseif path=="Workspace.FlowerZones.Coconut Field"or path:find("PetalShopFloor",1,true)or path:find("Nectar Condenser",1,true)then names={"35 Bee Gate"}
     elseif path:find("Diamond Mask Hall",1,true)or path:find("Lava Shop",1,true)then names={"30 Bee Gate"}
@@ -949,7 +974,6 @@ local function assistAreaAllowed(part)
     end
     return true
 end
-local starTravel={}
 function starTravel.available()
     local stats=Cache:Get()
     if stats.EquippedParachute~="Glider"or Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)~=true then return false end
@@ -1061,6 +1085,9 @@ local function move(part,pickup)
     assert(part and part:IsA("BasePart"),"Invalid movement destination")
     local destination=part:GetFullName()
     local allowed,requirement=assistAreaAllowed(part)
+    local gummy=destination==starTravel.gummyPath
+    local gummyPad=gummy and gummyStandingPoint(part)
+    if allowed and gummy and not gummyPad then allowed,requirement=false,"Gummy Bee standing pad"end
     if not allowed then
         failedTravelTarget=nil
         Report.Movement={Destination=destination,EntryBlocked=true,Requirement=requirement,Arrived=false}
@@ -1081,6 +1108,7 @@ local function move(part,pickup)
     local shop=ProgressionPolicy.shopByPath[destination]
     Report.Activity=pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
+        or gummy and "Walking to the Gummy Lair entrance"
         or shop and ("Walking to "..FeatherWindUI.shopLabel(shop))
         or "Moving to "..movementPlace(destination)
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
@@ -1100,7 +1128,7 @@ local function move(part,pickup)
     local r=root()
     -- Hive and Blender pads are rotated: local Size.Y is not their world height.
     local height=starTravel.padHeight(part)
-    local target=pickup and part.Position or part.Position+Vector3.new(0,height+3,0)
+    local target=gummyPad or pickup and part.Position or part.Position+Vector3.new(0,height+3,0)
     -- Native shop Terrain parts describe the entire interaction volume, not a roof to stand on.
     if not pickup and part.Name=="Terrain"
         and part.Parent and part.Parent.Parent==workspace:FindFirstChild("Shops")then
@@ -1112,7 +1140,7 @@ local function move(part,pickup)
     end
     Report.Movement={Destination=part:GetFullName(),Shop=shop and FeatherWindUI.shopLabel(shop),Target=tostring(target),StartedAt=os.time(),
         Distance=(target-r.Position).Magnitude,Arrived=false,
-        PreciseGoal=not pickup and (shop~=nil or hivePad or blender)}
+        PreciseGoal=not pickup and (shop~=nil or hivePad or blender or gummy)}
     do
         starTravel.prepare()
         local from=root().Position
@@ -1731,27 +1759,30 @@ local function initializeProgression()
             return found
         end,
         move=move,refresh=refresh,wait=task.wait,release=releaseIdle})
-    local enterGummy=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,
+    local enterGummy
+    enterGummy,starTravel.gummyContact=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
+        touch=function()return (Cache:Get().Transient or{}).GummyBeeTouchTime or 0 end,
+        serverTime=function()return workspace:GetServerTimeNow()end,
+        stock=function()return Cache:Get().Eggs.Gumdrops end,
         jump=function(part)
-            checkStop();assertAtlasPaused()
+            pauseCheckpoint();assertAtlasPaused()
             local r=root();local h=r.Parent:FindFirstChildOfClass("Humanoid")
-            assert(h and h.Health>0,"Character unavailable at Gummy portal")
-            h:MoveTo(r.Position);h.Jump=true
+            local pad=gummyStandingPoint(part)
+            if not pad or not h or h.Health<=0 or h.FloorMaterial==Enum.Material.Air
+                or hasNativeGlider(r.Parent)or (r.Position-pad).Magnitude>3 then return false end
+            h:MoveTo(pad);h.Jump=true
+            return true
         end,
         ready=function(part)
-            checkStop();assertAtlasPaused()
+            pauseCheckpoint();assertAtlasPaused()
             local r=root();local h=r.Parent:FindFirstChildOfClass("Humanoid")
-            if not h or h.Health<=0 or (r.Position-part.Position).Magnitude>part.Size.Magnitude/2+8 then return false end
-            local gui=loadModule(RS.ScreenInfo):GetScreenGui();local alerts=gui and gui:FindFirstChild("Alerts")
-            local expected=loadModule(RS.Translate)("The Gummy Bee wants Gumdrops")
-            for _,label in ipairs(alerts and alerts:GetChildren()or{})do
-                if label:IsA("TextLabel")and label.Visible and label.Text==expected and label.TextTransparency<1 then return true end
-            end
-            return false
+            return h and h.Health>0 and part.Parent and (r.Position-part.Position).Magnitude<=part.Size.Magnitude/2+8
         end,
         inside=function()return (root().Position-Vector3.new(272,25294,-871)).Magnitude<500 end,
-        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain end,
+        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
+            or env.FullHiveStarRunning or env.AutoGiftedStarRunning
+            or env.AtlasGummyEntryReceipt and env.AtlasGummyEntryReceipt.State~="verified" end,
         allowed=function(s)
             local gate=workspace.Gates:FindFirstChild("15 Bee Gate")
             local req=gate and gate:FindFirstChild("Requirements")
@@ -1768,7 +1799,22 @@ local function initializeProgression()
             return active and active.Cost and active.Cost.Type=="Gumdrops"and active.Cost.Amount==1 and active:CanActivate()==true
         end,
         fire=function()checkStop();assertAtlasPaused();Events.PlayerActivesCommand:FireServer({Name="Gumdrops"})end,
-        refresh=refresh,move=move,near=near,release=releaseIdle,wait=task.wait})
+        refresh=refresh,near=near,release=release,wait=task.wait,
+        move=function(part)
+            -- An optional treasure must never park the whole assist worker.
+            local r=root()
+            local blocked=starTravel.gummyBlocked
+            if blocked and blocked.root==r and blocked.part==part and (blocked.from-r.Position).Magnitude<32 then return false end
+            local ok,why=pcall(move,part)
+            if ok then starTravel.gummyBlocked=nil;return true end
+            if why~=MOVEMENT_TIMEOUT or env.FullHivePending or env.FullHiveUncertain or env.AutoHivePendingRequest
+                or env.AutoHiveUncertain or env.FullHiveStop or Report.PauseRequested then error(why,0)end
+            Report.LastMovementFailure=Report.Movement
+            starTravel.gummyBlocked={root=r,part=part,from=r.Position}
+            failedTravelTarget=nil
+            release()
+            return false
+        end})
     local gatedPickup=GatedTreasurePickup.new({enter=enterGummy,env=env,report=Report,owner=player.UserId,job=game.JobId,
         disabled=function()return Config.DryRun or not Config.AutoProgression or env.FullHiveStop or Report.PauseRequested end,
         pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
@@ -2018,17 +2064,7 @@ local function initializeProgression()
             shopFloor=function(name)return shopFloor(name)end,
             fixedShopPackage=function(...)return fixedShopPackage(...)end,
             customShopPackage=function(...)return customShopPackage(...)end,
-            levelHoneyAllowed=function(s)
-                local decision,facts,catalog=progression.inspect(s)
-                if (decision.action.kind~="wait" and decision.action.kind~="hive") or decision.saveCraftingJelly or decision.savingGearHoney then return false end
-                local capacity=facts.capacity
-                if capacity and facts.occupied then
-                    local target=facts.occupied<capacity and capacity or math.min(50,capacity+1)
-                    local growth=ProgressionPolicy.growth(facts,catalog,target,decision.reserveHoney,decision.reservedItems)
-                    if growth.kind~="wait" and growth.kind~="gate-ready" then return false end
-                end
-                return plan(s).target==nil
-            end,jellyBatchSpent=jellyBatchSpent})
+            jellyBatchSpent=jellyBatchSpent})
     end
 end
 local function find(cells,cell)
@@ -2892,6 +2928,12 @@ local function travelCheck()
             assert(h and h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(character)
                 and not root():FindFirstChild("SteeringVelocity"),"Audit grounded arrival not confirmed")
             result.Grounded=true
+            if request.GummyContact and result.Destination==starTravel.gummyPath then
+                local stock=Cache:Get().Eggs.Gumdrops
+                result.TouchTime=starTravel.gummyContact(part)
+                result.StockUnchanged=stock==Cache:Get().Eggs.Gumdrops
+                assert(result.TouchTime and result.StockUnchanged,"Gummy contact unconfirmed")
+            end
         end)
         local released,releaseError=pcall(release)
         result.OK=ok and released and not env.FullHiveAtlasOwned

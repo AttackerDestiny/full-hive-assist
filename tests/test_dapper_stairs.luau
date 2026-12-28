@@ -103,6 +103,30 @@ return function(factory,data)
         -- Retain the filtered links for each measured shop approach in
         -- isolation. No unrelated graph path can rescue a rejected crossing.
         local V=Vector3.new
+        do
+            -- The Campsite ledge is an ordinary ascent to the Gummy pad, even
+            -- on a hive without the 35-bee area or advanced jump shortcuts.
+            local map={}
+            local missing=false
+            env.workspace={Map=map,Decorations={},Gates=gates,FindFirstChild=function()end,
+                Raycast=function(_,p,d,params)
+                    if params.FilterDescendantsInstances[1]~=map or d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+                    local y=p.Z>524.5 and 63.4 or p.Z<495 and 70.1 or 69.3
+                    if missing and math.abs(p.Z-522)<.1 then return end
+                    if p.Y>=y and p.Y+d.Y<=y then return {Position=V(p.X,y,p.Z),Normal={Y=1}}end
+                end}
+            local n,l={},{}
+            for i=2777,2779 do n[i]=nodes[i];l[i]=i<2779 and {[i+1]=links[i][i+1]}or{} end
+            local cfg={vars={cannon=false,jumpshortcuts=false},preciseGoal=true}
+            local cap={jumpHeight=10,walkSpeed=19,gravity=196.2}
+            local find=factory(n,l,cfg,function()return{{Name="35 Bee Gate"}}end,function()return cap end)
+            local pad=V(14.5,73.1,488.9)
+            local path=assert(find(n[2777],pad,false))
+            check(path[2].Steps and path[3].Label=="Jump"and path[3].HillLaunch==path[2].Position,"Grounded Campsite approach")
+            check(path[#path].Steps and (path.Destination-pad).Magnitude<.01,"On-foot terminal point under Gummy Bee")
+            missing=true;check(not find(n[2777],pad,false),"Missing Campsite landing cannot be crossed")
+            missing=false;cap.jumpHeight=4;check(not find(n[2777],pad,false),"Insufficient jump height rejects Campsite")
+        end
         local lip=true
         local function hill(x,z)
             if lip and x>=-302 and x<=-299 and z>=330 and z<=335 then return 15.4 end

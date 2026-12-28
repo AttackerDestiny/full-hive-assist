@@ -341,9 +341,14 @@ return function(H)
             function(after)return A.generated(before,(((after.Totals or{}).ToyUses or{})[name]or 0),expectedType,offers(after))end)
         H.release();return true
     end
+    local levelTarget
     local feedQuest=H.QuestFeed({
+        level=function(s)return levelTarget(s)end,
         blocked=function()return pending()or env.FullHiveStop or report.PauseRequested or not H.Config.AutoQuestAssist or H.Config.DryRun end,
-        available=function(s,a)return a.mother and H.questFoodAvailable(s,a.item)or(s.Eggs[a.item]or 0)end,
+        available=function(s,a)
+            if a.mother then return H.questFoodAvailable(s,a.item) end
+            return s.Eggs[a.item]or 0
+        end,
         move=H.move,near=H.near,hiveFloor=H.hiveFloor,refresh=H.refresh,match=matchingQuest,cells=H.scan,
         position=function()return assert(player.Character and player.Character:FindFirstChild("HumanoidRootPart")).Position end,
         hivePosition=function()return H.hiveFloor().Position end,
@@ -457,15 +462,19 @@ return function(H)
         end
         return multiplier
     end
-    local function levelTarget(s)
+    levelTarget=function(s)
         local quests=questFacts(s,nil,true)
         if #quests==0 then return nil end
         local cells=H.scan(s)
-        return Q.motherLevelTarget(quests,cells,BeeStats.LvlToTotalBond,function(name)
+        local goal,target=Q.motherLevelTarget(quests,cells,BeeStats.LvlToTotalBond,function(name)
             local def=BeeTypes:Get(name)
             local likes=def and def.Tastes and def.Tastes.Treats and def.Tastes.Treats.Likes
             return likes and table.find(likes,"Treat") and 20 or 10
         end,treatMultiplier(s))
+        for _,a in ipairs(Q.motherFeeds(quests))do
+            if a.item=="Treat"then return goal,target,a end
+        end
+        return goal,target
     end
     local function fullHiveLevelPlan(s)
         local cells,capacity=H.scan(s)
@@ -618,62 +627,12 @@ return function(H)
             "Vicious level 12 unconfirmed; receipt retained; no retry")
         receipt.Kind="vicious-feed";finish(receipt,fresh);H.release();return true
     end
-    function R.level(s,allowBuy)
+    function R.level(s)
         if pending() or H.Config.DryRun or not H.Config.AutoQuestAssist then return false end
-        local goal,bee=levelTarget(s)
+        local goal,bee,quantity=levelTarget(s)
         if not bee then return false end
-        local function recheck(fresh)
-            local current,c=levelTarget(fresh)
-            if current and current.quest==goal.quest and current.questKey==goal.questKey and current.index==goal.index
-                and c.x==bee.x and c.y==bee.y and c.bee.Birth==bee.bee.Birth and c.bee.Type==bee.bee.Type then return c end
-        end
-        local owned=s.Eggs.Treat or 0
-        state.Quest=goal.quest.." | Level "..goal.level.." | "..bee.treats.." Treats"
-        if owned<bee.treats then
-            if not allowBuy or not H.Config.AutoPurchase then return false end
-            local function quote(fresh,c)
-                local missing=c.treats-(fresh.Eggs.Treat or 0)
-                if missing<=0 or not H.levelHoneyAllowed(fresh) then return nil end
-                local package=H.customShopPackage("Treat",missing,"TreatShop")
-                local cost=H.Packages.GetCost(package,fresh)
-                if not cost or cost.Category~="Honey" or type(cost.Amount)~="number" or cost.Amount<=0
-                    or not H.Packages.CanPurchase(package,fresh) or not H.Packages.CanGive(package,fresh) then return nil end
-                local requirements=H.Packages.PurchaseRequirements(package,fresh)
-                if requirements and not H.Reqs.Check(fresh,requirements) then return nil end
-                local star=H.Config.AutoAmulets and A.starTarget(#(fresh.DiscGiftTypes or {}),(fresh.Amulets or {}).Star)
-                local reserve=H.honeyReserve(fresh)+(star and star.price or 0)
-                if fresh.Honey<cost.Amount+reserve then return nil end
-                return package
-            end
-            if not quote(s,bee) then return false end
-            local floor=H.shopFloor("TreatShop")
-            H.move(floor);s=H.refresh()
-            local c=recheck(s)
-            local package=c and quote(s,c)
-            if not package then H.release();return false end
-            owned=s.Eggs.Treat or 0
-            H.near(floor);H.assertAtlasPaused()
-            local ok=H.invoke(H.Events.ItemPackageEvent,"Purchase",package)
-            local receipt=env.FullHiveUncertain
-            s=H.refresh()
-            assert(ok and s.Eggs.Treat==owned+package.Amount,"Quest Treat purchase uncertain; no retry")
-            receipt.Kind,receipt.Quest="quest-buy-treats",goal.quest
-            finish(receipt,s);H.release();return true
-        end
-        local floor=H.hiveFloor()
-        H.move(floor);s=H.refresh()
-        local c=recheck(s)
-        owned=s.Eggs.Treat or 0
-        if not c or owned<c.treats then H.release();return false end
-        H.near(floor);H.assertAtlasPaused()
-        local remaining,ok=H.invoke(H.Events.ConstructHiveCellFromEgg,c.x,c.y,"Treat",c.treats,false)
-        local receipt=env.FullHiveUncertain
-        local fresh=H.refresh()
-        local after=(fresh.Honeycomb["x"..c.x] or {})["y"..c.y]
-        assert(ok and remaining==owned-c.treats and fresh.Eggs.Treat==remaining and after and after.Birth==c.bee.Birth
-            and after.Type==c.bee.Type and after.Lvl>=goal.level,"Quest level feeding uncertain; no retry")
-        receipt.Kind,receipt.Quest="quest-level-bee",goal.quest
-        finish(receipt,fresh);H.release();return true
+        state.Quest=goal.quest.." | Level "..goal.level.." | "..math.max(bee.treats,quantity and quantity.remaining or 0).." Treats"
+        return feedQuest(quantity or goal,s)
     end
     function R.step(s)
         if pending()then return false end

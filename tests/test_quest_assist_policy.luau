@@ -80,6 +80,12 @@ return function(P)
   local treat=function()return 10 end
   local goal,bee=P.motherLevelTarget(quests,cells,threshold,treat,1.25)
   check(goal.index==2 and bee.x==2 and bee.treats==8,"Uses the highest unfinished level and cheapest bond deficit with bonuses")
+  cells[1].bee.Lvl=7;cells[1].bee.Bond=349999;cells[2].bee.Bond=349899
+  goal,bee=P.motherLevelTarget(quests,cells,threshold,treat,1.25)
+  check(bee.x==2 and bee.treats==9,"Level precedes bond and fractional Treat needs round up")
+  cells[2].bee.Bond=350000
+  goal,bee=P.motherLevelTarget(quests,cells,threshold,treat,1.25)
+  check(goal and not bee,"Stale level at cumulative threshold never spends an extra Treat")
   quests[1].tasks[2].current=5
   quests[1].tasks[1].current=15
   check(P.motherLevelTarget(quests,cells,threshold,treat,1.25)==nil,"Completed objectives consume no treats")

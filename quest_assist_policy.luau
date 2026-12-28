@@ -78,9 +78,13 @@ function P.motherFeeds(quests)
     return out
 end
 function P.feedProgressProven(a,count,quests,completed)
-    if type(count)~="number"or count<1 or count%1~=0 or count>a.remaining then return false end
+    if type(count)~="number"or count<1 or count%1~=0 or (not a.level and count>a.remaining) then return false end
     for _,q in ipairs(quests or{})do if q.name==a.quest and q.key==a.questKey and q.active==true then
-        for _,t in ipairs(q.tasks or{})do if t.index==a.index and t.type=="Use Items"and t.item==a.item then
+        for _,t in ipairs(q.tasks or{})do
+            if a.level and t.index==a.index and t.type=="Have Bees" and t.level==a.level then
+                return t.goal==a.goal and type(t.current)=="number" and t.current>a.current
+            end
+            if not a.level and t.index==a.index and t.type=="Use Items"and t.item==a.item then
             return t.goal==a.goal and type(t.current)=="number"and t.current>=a.current+count
         end end
     end end
@@ -115,26 +119,30 @@ function P.motherLevelTarget(quests,cells,levelBond,treatValue,treatMultiplier)
                 if t.type=="Have Bees" and type(t.level)=="number" and t.level%1==0 and t.level>=2 and t.level<=10
                     and type(t.current)=="number" and type(t.goal)=="number" and t.goal<=50 and t.current<t.goal
                     and (not objective or t.level>objective.level) then
-                    objective={quest=q.name,questKey=q.key,index=t.index,level=t.level}
+                    objective={quest=q.name,questKey=q.key,index=t.index,level=t.level,mother=true,
+                        mode="feed",item="Treat",current=t.current,goal=t.goal}
                 end
             end
         end
     end
     if not objective then return nil end
     local threshold=levelBond(objective.level)
-    if type(threshold)~="number" or threshold<=0 then return nil end
+    if not (type(threshold)=="number" and threshold>0 and threshold<math.huge
+        and type(treatMultiplier)=="number" and treatMultiplier>0 and treatMultiplier<math.huge) then return objective end
     local best
     for _,c in ipairs(cells) do
         local bee=c.bee
-        if type(bee.Lvl)=="number" and bee.Lvl<objective.level and type(bee.Bond)=="number" and bee.Bond>=0 then
-            local bond=math.max(0,threshold-bee.Bond)
-            local treats=math.max(1,math.ceil(bond/(treatValue(bee.Type)*treatMultiplier)))
-            if not best or bond<best.bond or bond==best.bond and treats<best.treats then
-                best={x=c.x,y=c.y,bee=bee,bond=bond,treats=treats}
-            end
+        if type(bee.Lvl)=="number" and bee.Lvl>=1 and bee.Lvl<objective.level
+            and type(bee.Bond)=="number" and bee.Bond>=0
+            and (not best or bee.Lvl>best.bee.Lvl or bee.Lvl==best.bee.Lvl and bee.Bond>best.bee.Bond) then
+            best=c
         end
     end
-    if best then return objective,best end
+    if not best or best.bee.Bond>=threshold then return objective end
+    local base=treatValue(best.bee.Type)
+    if not (type(base)=="number" and base>0 and base<math.huge) then return objective end
+    local bond=threshold-best.bee.Bond
+    return objective,{x=best.x,y=best.y,bee=best.bee,bond=bond,treats=math.ceil(bond/(base*treatMultiplier))}
 end
 function P.motherComplete(completed,quests)
     if type(completed)~="table" then return false end
