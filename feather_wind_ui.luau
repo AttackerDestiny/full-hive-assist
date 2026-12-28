@@ -194,6 +194,9 @@ function UI.describeJelly(goal,funding)
         return text
     end
     if not goal then return "Waiting for a hive plan" end
+    if goal.HasTarget and goal.Reason=="Replacing normal Basic Bee"then
+        return "Replacing normal Basic Bee • Auto Jelly off\nOne "..(goal.Item=="StarJelly"and "Star Jelly"or "Royal Jelly").." at the hive, then recheck"
+    end
     local missing=goal.MissingFailsafes or {}
     local stage=goal.Stage and goal.Stage:gsub("^%l",string.upper) or "Hive"
     local objective
@@ -209,7 +212,7 @@ function UI.describeJelly(goal,funding)
         and goal.Mode=="gifted") then
         objective="Looking for gifted failsafe bees"
     elseif goal.Reason=="fixed-targets" then
-        objective=goal.Mode=="gifted" and "Looking for required gifted bees" or "Filling required bee quotas"
+        objective=goal.Mode=="gifted" and "Looking for required gifted bees" or "Rolling one at a time • Auto Jelly off"
     else
         objective=jellyObjectives[goal.Reason] or "Rolling an eligible bee"
     end

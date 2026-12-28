@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.334"
+local SCRIPT_VERSION = "1.8.335"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -341,6 +341,9 @@ local function initializeModules()
     Cache=loadModule(waitForChild(RS,"ClientStatCache"))
     Types=loadModule(waitForChild(RS,"BeeTypes")):GetTypes()
     EggTypes=loadModule(waitForChild(RS,"EggTypes"))
+    -- Resolve the game's settings panel lazily. Travel and purchases remain
+    -- independent of the availability of native jelly controls.
+    env.FullHiveAutoJelly=nil
     if ProgressionPolicy and createProgressionFacts and createProgression then
         Packages=loadModule(waitForChild(RS,"ItemPackages"))
         Packages=packageReadCompat(Packages,getthreadidentity or getidentity,setthreadidentity or setidentity)
@@ -965,6 +968,14 @@ local function move(part,pickup)
         or shop and ("Walking to "..FeatherWindUI.shopLabel(shop))
         or "Moving to "..part.Name
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
+    if hivePad and lastInteractionPart==part and hiveFloor()==part and distance(part)<=math.min(Config.NearDistance,6)then
+        local h=player.Character:FindFirstChildOfClass("Humanoid")
+        if h and h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air
+            and not hasNativeGlider(player.Character)and not root():FindFirstChild("SteeringVelocity")then
+            near(part)
+            return
+        end
+    end
     -- Gear shops use a walkable point inside the actual shop floor. Dispensers
     -- are rotated pads and keep their own center target.
     interactionGoalPart=not pickup and shop and shop~="DiamondMaskShop"
@@ -1067,6 +1078,10 @@ end
 local function jellyAvailable()
     local jelly=env.FullHiveAutoJelly
     local ok,snapshot=false,nil
+    if not jelly and createAutoJellyNative and Cache then
+        ok,jelly=pcall(createAutoJellyNative.create,RS,Cache,loadModule,getconnections,createAutoJellyController)
+        if ok then env.FullHiveAutoJelly=jelly else snapshot=jelly;jelly=nil end
+    end
     if type(jelly)=="table" and type(jelly.snapshot)=="function" and type(jelly.read)=="function"
         and type(jelly.begin)=="function" and type(jelly.endStage)=="function" and type(jelly.restore)=="function" then
         ok,snapshot=pcall(jelly.snapshot)
@@ -1076,18 +1091,21 @@ local function jellyAvailable()
         Report.JellyBlocked=nil
         return snapshot
     end
-    Report.JellyBlocked="Auto Jelly controls unavailable. Rolls and roll refills paused."
+    Report.JellyBlocked=type(snapshot)=="string"and ("Rolling paused • "..snapshot:sub(1,120))
+        or "Auto Jelly controls unavailable. Rolls and roll refills paused."
     return nil
 end
-local function mode(name)
+local function mode(name,p)
     acquire()
     previousSettings=previousSettings or assert(jellyAvailable(),Report.JellyBlocked)
-    local target=(rollTask and rollTask.StartedType) or (Report.ActiveTarget and Report.ActiveTarget.StartedType)
     if name=="off" then
         env.FullHiveAutoJelly.endStage()
+        Report.RollTargets={}
     else
-        assert(type(target)=="string" and target~="","Auto Jelly target is unavailable")
-        env.FullHiveAutoJelly.begin({target})
+        local targets=Policy.jellyTargets(p,rollTask,Types)
+        assert(#targets>0,"No verified Auto Jelly objective")
+        env.FullHiveAutoJelly.begin(targets,p.stage.."/"..tostring(p.reason))
+        Report.RollTargets=targets
     end
     Report.RollMode=name
 end
@@ -1106,7 +1124,8 @@ local function release()
     local hadLease=leased
     local stop=env.FullHiveStop; env.FullHiveStop=false
     -- Finish owned settings cleanup before handing movement back to Atlas.
-    if hadLease and previousSettings and not env.FullHivePending then
+    if hadLease and previousSettings and not env.FullHivePending and not env.AutoHivePendingRequest
+        and not env.FullHiveUncertain and not env.AutoHiveUncertain then
         local settingsOk,settingsErr=pcall(finishSettingsCleanup,previousSettings)
         if not settingsOk then errors[#errors+1]=settingsErr==STATS_READ_TIMEOUT
             and "Player stats read timed out during settings cleanup; pending read retained"or tostring(settingsErr)end
@@ -1280,7 +1299,7 @@ local function plan(s,publishGoal)
         if not invalid and p.collectorFallback and current and Policy.isUsableCollector(current,cells,p)
             and not Policy.isRecoveryTask(rollTask) then
             done,why=true,"collector-held-during-recovery"
-        elseif not invalid and p.collectorFallback and current and not Policy.isUsableCollector(current,cells,p)
+        elseif not invalid and not rollTask.BasicCleanup and p.collectorFallback and current and not Policy.isUsableCollector(current,cells,p)
             and Policy.rollTaskSafe(rollTask,current,cells,Types,p) then
             -- The existing coordinate stays leased, but an older gifted task
             -- must adopt recovery mode before its next request.
@@ -1288,7 +1307,7 @@ local function plan(s,publishGoal)
         end
         if not invalid and not done then done,why,safe=Policy.reconcileRollTask(rollTask,current,cells,Types,p) end
         if invalid or done then
-            if why=="target-now-reserved" or why=="star-legendary-coverage" or why=="post-star-rebuild-complete"or p.layout50 and why=="layout-force-held" then
+            if why=="normal-basic-priority"or why=="normal-basic-replaced"or why=="target-now-reserved" or why=="star-legendary-coverage" or why=="post-star-rebuild-complete"or p.layout50 and why=="layout-force-held" then
                 assert(not env.FullHivePending and not env.AutoHivePendingRequest
                     and not env.FullHiveUncertain and not env.AutoHiveUncertain
                     and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
@@ -1354,6 +1373,7 @@ local function plan(s,publishGoal)
     end
     p.mode=Policy.autoJellyObjective(p,Report.RefillAmount,rollTask)
     if rollTask then rollTask.Mode=p.mode end
+    Report.BasicCleanup=p.basicCleanup and p.target~=nil or nil
     if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=(rollTask and p.target and rollTask.x==p.target.x and rollTask.y==p.target.y and rollTask.StartedType)or p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
         ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
@@ -1395,7 +1415,9 @@ local function jellyBatchReady(s)
     end
     if Report.QuotaInventoryOnly then
         local freshPlan=plan(s)
-        if freshPlan.quotaInventoryOnly then return inventory>0 end
+        if freshPlan.quotaInventoryOnly then
+            return inventory>(((Report.Progression or {}).ReservedItems or {}).RoyalJelly or 0)
+        end
     end
     local target=Report.RefillAmount
     if Report.RefillMode=="single-jelly" then
@@ -2011,18 +2033,25 @@ local function spend(cell,item,validate,expectedTask,eventBee)
         assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable before Royal Jelly spending")
         local jellyState=env.FullHiveAutoJelly.read()
         local shouldBeOn=Report.RollMode~="off"
-        assert(jellyState.enabled==shouldBeOn and (not shouldBeOn or jellyState.requireGiftedOnly==true),
+        assert(jellyState.enabled==shouldBeOn and type(jellyState.requireGiftedOnly)=="boolean"
+            and (not shouldBeOn or jellyState.requireGiftedOnly),
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
-            local active=(rollTask and rollTask.StartedType) or (Report.ActiveTarget and Report.ActiveTarget.StartedType)
-            assert(type(active)=="string" and jellyState.selected[active]==true,"Auto Jelly target changed before spending")
-        elseif next(jellyState.selected)~=nil then
+            local targets=Policy.jellyTargets(p,rollTask,Types)
+            assert(#targets>0 and not (jellyState.canStopHigher and jellyState.higher)
+                and createAutoJellyController.sameSet(jellyState.selected,createAutoJellyController.copySet(targets)),
+                "Auto Jelly targets changed before spending")
+            assert(before<=Config.MaxRoyalJellies-Report.RoyalJellyUsed,"Auto Jelly may exceed the available budget")
+        elseif jellyState.requireGiftedOnly or next(jellyState.selected)~=nil then
             mode("off");return false
         end
-        if (Report.Progression or{}).ReservedItems and (Report.Progression.ReservedItems.RoyalJelly or 0)>0
-            and p.discoveryLease and p.discoveryLease.StarTreatFunded then
-            Report.LastUnsentSpend={Item="RoyalJelly",Reason="crafting-reservation-before-bulk-discovery"};release();return false
+        local reserved=((Report.Progression or{}).ReservedItems or{}).RoyalJelly or 0
+        if before<=reserved or shouldBeOn and reserved>0 then
+            Report.LastUnsentSpend={Item="RoyalJelly",Reason="crafting-reservation"};release();return false
         end
+        assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
+            and not env.AutoHiveUncertain and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
+            "An earlier item or Star Egg action remains unresolved")
     end
     near(hiveFloor())
     -- A newly rolled surplus normal Fuzzy may sort before the retained copy.
@@ -2043,7 +2072,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     if eggUses then Cache:Set({"Totals","EggUses"},eggUses) end
     local consumed=before-remaining
     assert(consumed>=1 and consumed<=before,"Unknown item consumption")
-    if item~="RoyalJelly" or Policy.singleJelly(cells) or p.quotaRolling then assert(consumed==1,"Unexpected item consumption") end
+    if item~="RoyalJelly" or Report.RollMode=="off" or Policy.singleJelly(cells) or p.quotaRolling then assert(consumed==1,"Unexpected item consumption") end
     Report.Actions=Report.Actions+1
     if item=="RoyalJelly" then
         Report.RoyalJellyUsed=Report.RoyalJellyUsed+consumed
@@ -2052,6 +2081,10 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     local b=assert(comb["x"..cell.x] and comb["x"..cell.x]["y"..cell.y],"Result bee missing")
     if eventBee then assert(eventBee=="Mythic"and Types[b.Type].Rarity=="Mythic"or b.Type==eventBee,"Egg placement uncertain; no retry") end
     Report.LastResult={X=cell.x,Y=cell.y,Type=b.Type,Gifted=table.find(b.Traits or {},"Gifted")~=nil,Item=item,Consumed=consumed}
+    if p.basicCleanup and item=="RoyalJelly" then
+        assert(current.bee.Type=="Basic" and not Policy.gifted(current) and Report.RollMode=="off","Basic replacement target changed")
+        Report.LastBasicResult=Report.LastResult
+    end
     if env.FullHiveUncertain then
         env.FullHiveUncertain.RollResult={Accepted=true,Remaining=remaining,Consumed=consumed,Type=b.Type,Gifted=Report.LastResult.Gifted}
     end
@@ -2988,7 +3021,7 @@ local function run()
             if basicLock then waitFor(Report.JellyBlocked or "Waiting for honey or jelly for the locked Basic slot"); s=refresh(); continue end
         end
         -- A current slot finishes before another hive task claims a slot.
-        if not rollTask and not p.starter and not savingCraftingJelly then
+        if not rollTask and not p.starter and not p.basicCleanup and not savingCraftingJelly then
             if giftedBasic(s,cells,p) then continue end
             if starReady(s,cells) then
                 Report.Phase="star-eggs"
@@ -3010,6 +3043,16 @@ local function run()
             waitFor(Report.JellyBlocked)
             s=refresh();continue
         end
+        if item=="RoyalJelly" and p.mode~="off" and #Policy.jellyTargets(p,rollTask,Types)==0 then
+            Report.JellyBlocked="Waiting for a verified Auto Jelly target"
+            waitFor(Report.JellyBlocked);s=refresh();continue
+        end
+        if item=="RoyalJelly" then
+            local reserved=((Report.Progression or{}).ReservedItems or{}).RoyalJelly or 0
+            if reserved>0 and (p.mode~="off" or (s.Eggs.RoyalJelly or 0)<=reserved)then
+                waitFor("Saving Royal Jelly for crafting");s=refresh();continue
+            end
+        end
         if item=="RoyalJelly" and not (jellyBatchReady(s) or refill()) then
             if not rebuildFirst and background and background.level(s,false) then s=refresh();continue end
             local gear=Report.Progression
@@ -3027,7 +3070,7 @@ local function run()
         end
         Report.Phase="rolling"; Report.Activity=p.reason
         ensureRollTask(p)
-        mode(item=="StarJelly" and "off" or p.mode)
+        mode(item=="StarJelly" and "off" or p.mode,p)
         local taskCell=rollTask and {x=rollTask.x,y=rollTask.y} or p.target
         local expected=Policy.key(taskCell)
         local activeTask=rollTask
@@ -3254,7 +3297,10 @@ local function readUIStatus()
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
-        jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")..FeatherWindUI.describeJelly(Report.JellyGoal,Report.StarEggFunding),
+        jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")
+            ..(not Report.StarEggFunding and Report.JellyBlocked and Report.JellyBlocked.."\n" or "")
+            ..FeatherWindUI.describeJelly(Report.JellyGoal,Report.StarEggFunding)
+            ..(Report.LastBasicResult and ("\nLast Basic → "..Report.LastBasicResult.Type.." • "..Report.LastBasicResult.Consumed.." jelly")or ""),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
         background="Amulets: "..tostring(bg.Amulet or "Inspecting")
             .."\nFireflies: "..tostring(bg.Fireflies or "Inspecting Sparkles quests")

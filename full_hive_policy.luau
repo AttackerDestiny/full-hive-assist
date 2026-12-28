@@ -26,11 +26,19 @@ end
 local starterBasicReason="Replacing normal Basic Bee"
 function P.gifted(c) return c.bee and table.find(c.bee.Traits or {}, "Gifted") ~= nil end
 function P.key(c) return c.x .. "," .. c.y end
+local function manualJelly(plan,task)
+    local reason=plan.reason
+    return plan.basicOnly or plan.basicCleanup or plan.starter or plan.quotaRolling
+        or plan.collectorFallback or reason=="collector-fallback"or reason=="gifted-collector-fallback"
+        or reason==starterBasicReason or normalBasic(plan.target)
+        or task and (task.BasicCleanup or task.Reason==starterBasicReason or P.isRecoveryTask(task))
+end
 function P.autoJellyObjective(plan,refill,task)
     local lease=plan.discoveryLease
     local discovery=task and task.DiscoveryMythic or plan.discoveryMythic
     if lease and lease.Phase=="restore"and(lease.Original=="Bubble"or lease.Original=="Frosty")then return "off"end
     if lease and lease.StarTreatFunded==true and(lease.Phase=="acquire"or lease.Phase=="restore")and discovery then return "gifted"end
+    if not lease and not discovery and manualJelly(plan,task)then return "off"end
     if refill~=40000 then
         if plan.mode=="mythic"then return (task and task.DiscoveryMythic or plan.discoveryMythic)and "off"or "gifted"end
         return plan.mode
@@ -149,7 +157,7 @@ function P.starJellyUpgrade(plan,task)
     return not P.gifted(target) and (target.bee.Type=="Bubble" or target.bee.Type=="Frosty")
 end
 function P.rollItem(cells,eggs,plan,task)
-    if plan and plan.legendaryHunt then return "RoyalJelly" end
+    if plan and (plan.legendaryHunt or plan.basicCleanup) then return "RoyalJelly" end
     if (eggs.StarJelly or 0)>0 and plan and normalBasic(plan.target) then
         local key=P.key(plan.target)
         if not (plan.keep or {})[key] and not (plan.protected or {})[key] then return "StarJelly" end
@@ -166,6 +174,57 @@ function P.isCollectorSection(cell)
 end
 function P.isRecoveryTask(task)
     return task and (task.Reason=="collector-fallback" or task.Reason=="gifted-collector-fallback")
+end
+-- The occupied cell is the source, never an implicit goal. Use the current
+-- deficits, not the task's original snapshot of quotas that may now be full.
+function P.jellyTargets(plan,task,types)
+    local out,seen={},{}
+    if not plan or not types or plan.rollBlocked or plan.discoveryBlocked
+        or (plan.mode~="gifted"and plan.mode~="legendary"and plan.mode~="mythic")then return out end
+    local function add(name,required)
+        local rarity=types[name]and types[name].Rarity
+        if seen[name]or name=="Basic"or required and rarity~=required then return end
+        if rarity=="Rare"or rarity=="Epic"or rarity=="Legendary"or rarity=="Mythic"then
+            seen[name]=true;out[#out+1]=name
+        end
+    end
+    local lease=plan.discoveryLease
+    local discovery=plan.discoveryMythic or task and task.DiscoveryMythic
+    if lease or discovery then
+        if lease then
+            if lease.Phase=="restore"then discovery=lease.Original
+            elseif lease.Phase=="acquire"then discovery=lease.Mythic
+            else return out end
+        end
+        if not discovery or plan.discoveryMythic and plan.discoveryMythic~=discovery
+            or task and task.DiscoveryMythic and task.DiscoveryMythic~=discovery then return out end
+        add(discovery,"Mythic")
+        return out
+    end
+    if manualJelly(plan,task)then return out end
+    local reason=task and task.Reason or plan.reason
+    local hunt=plan.legendaryHunt or task and task.LegendaryHunt
+    local required=plan.mode=="mythic"and "Mythic"or plan.mode=="legendary"and "Legendary"or nil
+    local function flexible()
+        add("Bubble",required);add("Frosty",required)
+    end
+    if not hunt and (reason=="convert-flexible"or reason=="gifted-collector")then
+        flexible()
+    else
+        for _,need in ipairs(plan.needs or {})do
+            if need.amount==nil or need.amount>0 then
+                if hunt then
+                    if need.gifted then add(need.name,"Legendary")end
+                elseif reason=="post-star-shy-quota"then
+                    if need.name=="Shy"then add("Shy",required)end
+                elseif need.flexible and (need.name=="Bubble"or need.name=="Frosty")then
+                    flexible()
+                else add(need.name,required)end
+            end
+        end
+    end
+    table.sort(out)
+    return out
 end
 function P.slotCap(name,plan)
     if(plan and plan.questRetired or{})[name]then return 1 end
@@ -194,7 +253,8 @@ function P.giftedLimit(name, stage, babyGoal, legendaryRoute, starPrepare,shyRet
 end
 function P.startRollTask(target, cells, plan)
     local task = {Version=2,x=target.x,y=target.y,Stage=plan.stage,Reason=plan.reason,
-        Mode=plan.mode,StartedType=target.bee.Type,Rolled=false,LegendaryHunt=plan.legendaryHunt,LegendaryRoute=plan.legendaryRoute,
+        Mode=plan.mode,StartedType=target.bee.Type,Rolled=false,BasicCleanup=plan.basicCleanup,
+        LegendaryHunt=plan.legendaryHunt,LegendaryRoute=plan.legendaryRoute,
         InitialTotal={},InitialGifted={},Goals={},DiscoveryMythic=plan.discoveryMythic,
         InitialFingerprint=target.bee.Type..":"..tostring(P.gifted(target))}
     for _,c in ipairs(cells) do
@@ -204,14 +264,26 @@ function P.startRollTask(target, cells, plan)
             if P.gifted(c) then task.InitialGifted[name]=(task.InitialGifted[name] or 0)+1 end
         end
     end
+    if task.BasicCleanup then return task end -- A single replacement owns no quota goals.
     for _,need in ipairs(plan.needs or {}) do
         local before=(need.gifted and task.InitialGifted or task.InitialTotal)[need.name] or 0
         task.Goals[#task.Goals+1]={name=need.name,gifted=need.gifted,before=before,target=before+need.amount}
     end
     return task
 end
+local function ordinaryTask(task)
+    return not task or not (task.DiscoveryMythic or task.LegendaryHunt or P.isRecoveryTask(task))
+end
 -- The task belongs to one coordinate. Candidate sorting never ends a task.
 function P.rollTaskDone(task, cell, cells, types, plan)
+    if ordinaryTask(task)and not plan.discoveryLease then
+        if task.BasicCleanup then
+            if not normalBasic(cell)then return true,"normal-basic-replaced"end
+            if not plan.basicCleanup then return true,"normal-basic-priority"end
+        elseif plan.basicCleanup then
+            return true,"normal-basic-priority"
+        end
+    end
     if plan.starCollectorsHeld and task.Reason=="convert-flexible"and cell and cell.bee
         and P.key(task)==P.key(cell) and not P.gifted(cell)
         and (cell.bee.Type=="Bubble"or cell.bee.Type=="Frosty")then
@@ -324,6 +396,10 @@ function P.rollTaskDone(task, cell, cells, types, plan)
     return false
 end
 function P.rollTaskSafe(task, cell, cells, types, plan)
+    if (task.BasicCleanup or plan.basicCleanup)and ordinaryTask(task)and not plan.discoveryLease then
+        return task.BasicCleanup==true and plan.basicCleanup==true and normalBasic(cell)
+            and P.key(task)==P.key(cell)and not plan.keep[P.key(cell)]and not plan.protected[P.key(cell)]
+    end
     if plan.layout50 then
         return cell~=nil and cell.bee~=nil and not(plan.keep or{})[P.key(cell)]and not(plan.protected or{})[P.key(cell)]
     end
@@ -1045,11 +1121,16 @@ function P.plan(cells, types, ctx)
     end
     local growth=P.growth(cells,ctx.slots,ctx.eggs)
     local starter=ctx.enforceGrowth and P.singleJelly(cells)
-    local basicOnly=false
-    if starter then
+    local basicOnly,basicCleanup=false,false
+    local ordinary=P.canBuyRollJelly(cells)and not post and not ctx.starPrepare and not starCollectorsHeld
+        and not ctx.activeDiscoveryLease and ordinaryTask(ctx.activeRollTask)and not legendaryHunt
+        and not collectorFallback
+    if starter or ordinary then
         for _,candidate in ipairs(candidates) do
-            if normalBasic(candidate) and not keep[P.key(candidate)] then
+            if normalBasic(candidate) and not keep[P.key(candidate)]and not protected[P.key(candidate)] then
                 target,reason,basicOnly=candidate,starterBasicReason,true
+                basicCleanup=ordinary
+                mode="off"
                 break
             end
         end
@@ -1064,7 +1145,7 @@ function P.plan(cells, types, ctx)
     local capacityStatus=P.capacityStatus(cells,keep,needs,ctx.slots)
     return {stage=stage, keep=keep, protected=protected, temporary=temporary, needs=needs, candidates=candidates,
         giftedBasicCount=P.count(cells,"Basic",true),
-        questRetired=questRetired,basicOnly=basicOnly,starter=starter,quotaRolling=quotaRolling,failsafeGoalsActive=failsafeGoalsActive,forceQuotasReady=forceQuotasReady,
+        questRetired=questRetired,basicOnly=basicOnly,basicCleanup=basicCleanup,starter=starter,quotaRolling=quotaRolling,failsafeGoalsActive=failsafeGoalsActive,forceQuotasReady=forceQuotasReady,
         growth=growth,capacityStatus=capacityStatus,starPrepare=ctx.starPrepare==true and not post,
         fallbackCandidates=fallbackCandidates, collectorFallback=not basicOnly and collectorFallback and #fallbackCandidates>0,
         recoveryGifted=recoveryMode=="gifted",

@@ -1,0 +1,127 @@
+return function(native,sets)
+    local passed=0
+    local function check(ok,msg)assert(ok,msg);passed+=1 end
+    local function fixture()
+        local s={BeeTypes={},BeeTypeSet={},Gifted=false,StopForHigher=true,Mutation=false,
+            Rarities={},AnyRarity=false,MutationTypes={},HigherRarities={},StopRarity="Legendary"}
+        local stats={Settings=s}
+        local bees={{Name="Demo",Rarity="Epic"},{Name="Fire",Rarity="Epic"},{Name="Music",Rarity="Legendary"}}
+        local strokes,actions={},{}
+        local list={EpicGrid={},LegendaryGrid={},GetDescendants=function()return strokes end}
+        for _,bee in ipairs(bees)do
+            local stroke={Name="Highlight",IsA=function(_,kind)return kind=="UIStroke"end}
+            table.insert(strokes,stroke)
+            list[bee.Rarity.."Grid"][bee.Name.."Button"]={Highlight=stroke}
+        end
+        local function row()return {CheckBox={CheckMark={}},MouseButton1Click={}}end
+        local box={BeeList=list,GiftedRow=row(),StopHigherRow=row(),RarityRow=row(),MutationRow=row(),OffButton={}}
+        local rs={AutoJellyTools={},Gui={AutoJellySettingsBox={SettingsBox={Box=box}}}}
+        local tools={SETTINGS_BOX_ENABLED=true}
+        local ui={}
+        local f={s=s,box=box,bees=bees,strokes=strokes,actions=actions,ui=ui,tools=tools}
+        local function record(action)table.insert(actions,action)end
+        function tools.GetTargetableBeeTypes()return bees end
+        function tools.GetSettings(input)assert(input==stats);return input.Settings end
+        function tools.HasChoices(v)return #v.BeeTypes>0 or v.Gifted or v.Mutation or #v.Rarities>0 end
+        function tools.IsOn(v)return tools.HasChoices(v)end
+        function ui.IsOpen()return f.editing==true end
+        function ui.Init()f.initialized=true end
+        function ui.Refresh()
+            assert(f.initialized)
+            for i,stroke in ipairs(strokes)do
+                if bees[i]then stroke.Transparency=s.BeeTypeSet[bees[i].Name]and 0 or 1 end
+            end
+            box.GiftedRow.CheckBox.CheckMark.Visible=s.Gifted
+            box.StopHigherRow.CheckBox.CheckMark.Visible=s.StopForHigher
+            box.MutationRow.CheckBox.CheckMark.Visible=s.Mutation
+            box.RarityRow.CheckBox.CheckMark.Visible=#s.Rarities>0
+            box.OffButton.AutoButtonColor=tools.HasChoices(s)
+            if f.afterRefresh then f.afterRefresh()end
+        end
+        function ui.ToggleBeeType(name)
+            record(name)
+            if f.noToggle then return end
+            if s.BeeTypeSet[name]then
+                s.BeeTypeSet[name]=nil;table.remove(s.BeeTypes,table.find(s.BeeTypes,name))
+            else
+                s.BeeTypeSet[name]=true;table.insert(s.BeeTypes,name)
+            end
+            s.HigherRarities=#s.BeeTypes>0 and {"Mythic"}or{}
+        end
+        function ui.TurnOff()
+            record("off")
+            if f.noOff then return end
+            s.BeeTypes={};s.BeeTypeSet={};s.Gifted=false;s.HigherRarities={}
+        end
+        function ui.SetStopForHigher(on)
+            assert(#s.HigherRarities>0);record("higher");s.StopForHigher=on
+        end
+        function ui.SetStopRarity(rarity)record("threshold");s.StopRarity=rarity end
+        local function gifted()record("gifted");if not f.noGift then s.Gifted=not s.Gifted end end
+        f.rows={{Enabled=true,Function=gifted}}
+        local function connections(signal)
+            assert(signal==box.GiftedRow.MouseButton1Click);return f.rows
+        end
+        local function load(module)
+            if module==rs.AutoJellyTools then return tools end
+            assert(module==rs.Gui.AutoJellySettingsBox);return ui
+        end
+        f.api=native.create(rs,{Get=function()return stats end},load,connections,sets)
+        return f
+    end
+    local f=fixture()
+    local api=f.api
+    local before=api.snapshot()
+    check(not before.enabled and before.higher and not api.read().canStopHigher,"Dormant higher preference does not enable Auto Jelly")
+    api.endStage()
+    check(#f.actions==0,"Already off requires no input")
+    api.begin({"Demo","Fire"},"quota")
+    local now=api.snapshot()
+    check(now.enabled and now.requireGiftedOnly and not now.higher and table.concat(now.selected,",")=="Demo,Fire","Confirm selected names, gifted and higher")
+    table.clear(f.actions)
+    api.begin({"Fire","Demo"},"quota")
+    check(#f.actions==0,"Reordered goals never retoggle")
+    api.begin({"Fire"},"quota")
+    check(table.concat(f.actions,",")=="Demo"and api.snapshot().selected[1]=="Fire","Remove only completed target")
+    table.clear(f.actions)
+    for _,bad in ipairs({{},{"Basic"},{"Music","Music"},{"Absent"}})do
+        check(not pcall(api.begin,bad,"other")and #f.actions==0,"Reject invalid choices before changing stages")
+    end
+    api.begin({"Music"},"other")
+    check(f.actions[1]=="off"and table.concat(api.snapshot().selected,",")=="Music","Clear previous stage before selecting")
+    api.restore(before)
+    now=api.snapshot()
+    check(not now.enabled and not now.requireGiftedOnly and #now.selected==0 and now.higher,"Restore inactive higher preference before clearing")
+    f.ui.ToggleBeeType("Fire")
+    before=api.snapshot()
+    api.begin({"Music"},"legendary")
+    f.s.StopRarity="Mythic"
+    api.restore(before)
+    now=api.snapshot()
+    check(now.enabled and not now.requireGiftedOnly and now.higher and now.stopRarity=="Legendary"
+        and table.concat(now.selected,",")=="Fire","Restore previous active choices and threshold")
+    f.noOff=true
+    check(not pcall(api.endStage),"Unconfirmed native OFF fails")
+    local function rejects(change,method,msg)
+        local test=fixture()
+        change(test)
+        check(not pcall(test.api[method],{"Fire"}),msg)
+        return test
+    end
+    rejects(function(t)t.editing=true end,"read","User editing settings blocks reads")
+    rejects(function(t)t.box.BeeList.EpicGrid.FireButton=nil end,"read","Missing target control")
+    rejects(function(t)table.insert(t.bees,t.bees[1])end,"read","Duplicate target controls")
+    rejects(function(t)table.insert(t.strokes,t.strokes[1])end,"read","Unexpected extra highlight")
+    rejects(function(t)t.s.BeeTypes={"Fire"}end,"read","Cache set mismatch")
+    rejects(function(t)t.afterRefresh=function()t.strokes[1].Transparency=0 end end,"read","Highlight disagrees with cache")
+    rejects(function(t)t.afterRefresh=function()t.box.GiftedRow.CheckBox.CheckMark.Visible=true end end,"read","Checkbox disagrees with cache")
+    rejects(function(t)t.s.Mutation=true end,"read","Unexpected mutation modifier")
+    rejects(function(t)t.s.Rarities={"Legendary"}end,"read","Unexpected rarity modifier")
+    rejects(function(t)t.rows={}end,"begin","Missing gifted callback")
+    rejects(function(t)t.rows[2]=t.rows[1]end,"begin","Ambiguous gifted callbacks")
+    rejects(function(t)t.rows[1].Enabled=false end,"begin","Disabled gifted callback")
+    rejects(function(t)t.noGift=true end,"begin","Unconfirmed gifted toggle fails")
+    local failed=rejects(function(t)t.noToggle=true end,"begin","Unconfirmed selection fails")
+    check(table.concat(failed.actions,",")=="Fire","Unconfirmed selection is never replayed")
+    return {passed=passed}
+end

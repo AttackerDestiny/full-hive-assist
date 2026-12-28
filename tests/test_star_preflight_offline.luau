@@ -62,7 +62,7 @@ return function(source, types)
         return cells
     end
     check(P.starPreflight(hive(), types, off), "Complete gifted current hive is ready")
-    check(P.starPreflight(hive(), types, {}), "Absent false setting defaults match the existing mode synchronizer")
+    rejects(function() P.starPreflight(hive(), types, {})end,"Unreadable Auto Jelly status cannot authorize an egg")
     for i, name in ipairs(required) do
         local cells = hive()
         table.remove(cells, i)
@@ -133,7 +133,9 @@ return function(source, types)
     local itemBody = assert(source:match("local function useItem%(target, item, phase%)(.-)\nlocal function ensureJelly"))
     local freshAt = assert(itemBody:find("refreshStats()", 1, true))
     local scanAt = assert(itemBody:find("local stats, cells = scan()", 1, true))
-    local guardAt = assert(itemBody:find("Policy.starPreflight(cells, Types, stats.Settings)", 1, true))
+    local uiAt = assert(itemBody:find('assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable").read()',1,true))
+    local guardAt = assert(itemBody:find("Policy.starPreflight(cells, Types, settings)", 1, true))
+    check(scanAt<uiAt and uiAt<guardAt,"Final egg check uses actual native panel after fresh hive scan")
     local requestAt = assert(itemBody:find("invokeServer(remote,", 1, true))
     check(freshAt < scanAt and scanAt < guardAt and guardAt < requestAt, "Fresh per-egg preflight precedes the item request")
     check(itemBody:find('item == "RoyalJelly" and env.FullHiveJellyReady', 1, true) ~= nil,

@@ -22,7 +22,8 @@ return function(H,nodes,handlers,report)
     -- The supplied 3408 coordinate overhangs the island on its +X side.
     -- Use the surveyed interior footprint on both directions of travel.
     function D.position(id)
-        if id==3408 and match(id)then return Vector3.new(-340,133.3,-346)end
+        if id==3407 and match(id)then return Vector3.new(-341.5,133.3,-338.5)end
+        if id==3408 and match(id)then return Vector3.new(-341.5,133.3,-345.5)end
         return nodes[id]
     end
     function D.connect(graph)
@@ -112,16 +113,42 @@ return function(H,nodes,handlers,report)
             check()
             assert(ground()and h.AutoRotate and not active(),"Diamond launch requires ground")
             H.gate(root.Position,goal,label)
-            h:MoveTo(goal)
-            while true do
+            local function aligned()
                 check()
                 local d,facing=flat(),root.CFrame.LookVector
                 assert(ground()and (root.Position-launch).Magnitude<=5,"Left Diamond launch before takeoff")
-                if facing.X*d.X+facing.Z*d.Z>=.98*d.Magnitude then break end
-                H.wait()
+                return facing.X*d.X+facing.Z*d.Z>=.98*d.Magnitude
             end
-            assert(support(root.Position,filter)and H.diamondAvailable()==true,"Diamond launch support or access changed")
+            if label=="Diamond3"and not aligned()then
+                -- Turn on the broad part of this curved island. A distant
+                -- MoveTo during alignment can carry a slow frame past its lip.
+                local function onIsland(point)
+                    local standing,part=support(point,filter)
+                    local _,expected=support(launch,filter)
+                    assert(standing and part==expected,"Diamond turn lost island support")
+                end
+                local turn=Vector3.new(-341.5,133.3,-342)
+                onIsland(root.Position);onIsland(turn)
+                if (root.Position-turn).Magnitude>1.15 then
+                    h:MoveTo(turn)
+                    repeat
+                        H.wait();check()
+                        assert(ground()and not active(),"Left Diamond island during turn")
+                        onIsland(root.Position)
+                    until (root.Position-turn).Magnitude<=1.15
+                end
+                local d=flat()
+                local aim=root.Position+d*(2.75/d.Magnitude)
+                onIsland(aim)
+                h:MoveTo(aim)
+                while not aligned()do H.wait()end
+            elseif label~="Diamond3"then
+                h:MoveTo(goal)
+                while not aligned()do H.wait()end
+            end
+            assert(not active()and support(root.Position,filter)and H.diamondAvailable()==true,"Diamond launch support or access changed")
             local heading=flat()
+            if label=="Diamond3"then h:MoveTo(goal)end
             state.Phase="jumping";H.jump()
             repeat H.wait();check()until not ground()
             state.Airborne=true

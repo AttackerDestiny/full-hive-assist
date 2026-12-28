@@ -1,44 +1,131 @@
--- Native adapter for the current QOL Auto Jelly controls.
+-- The game owns the controls. Auto Jelly is derived from the choices in
+-- SettingsBox, not a separate toggle in the Atlas window.
 local M={}
-local bees={"Basic","Bomber","Brave","Bumble","Bucko","Bubble","Commander","Cool","Demon","Diamond","Exhausted","Fire","Frosty","Hasty","Honey","Lion","Looker","Music","Ninja","Rage","Rascal","Shy","Stubborn","Tadpole","Tough","Vicious","Vector","Spicy","Precise","Fuzzy","Buoyant","Bear","Festive","Tabby","Cobalt","Puppy","Gummy"}
-local modifierNames={"Require Gifted Only","Require Mythic","Require Legendary","Require Mutation","Require Normal","Require Event","Require Rare","Require Epic","Require Common"}
-local function find(atlas,name,key)
-    local row=atlas.named(name,key)
-    if row then return row end
-    row=atlas.named(name)
-    if row then return row end
-    if type(atlas.all)=="function"then
-        local rows=atlas.all();if type(rows)=="table"then
-            for _,candidate in ipairs(rows)do
-                if candidate.Name==name or candidate.Label==name or candidate.Cell and candidate.Cell.Text==name then return candidate end
-            end
-        end
-    end
-end
-function M.create(atlas)
-    assert(atlas and type(atlas.named)=="function"and type(atlas.set)=="function","Atlas Auto Jelly controls unavailable")
-    local enabled=find(atlas,"Auto Jelly","autojelly")
-    local gifted=find(atlas,"Require Gifted Only","autojelly")
-    assert(enabled and gifted,"Auto Jelly controls unavailable")
-    local rows={};for _,name in ipairs(bees)do local row=find(atlas,name,"autojelly");if row then rows[name]=row end end
+function M.create(rs,cache,load,connections,sets)
+    local tools=load(rs.AutoJellyTools)
+    local module=rs.Gui.AutoJellySettingsBox
+    local ui=load(module)
+    local api={}
+    local stage
     local function read()
-        local selected={};for name,row in pairs(rows)do local cell=row.Cell;local on=cell and cell.Toggled;if type(on)~="boolean"then error("Auto Jelly bee state unavailable",0)end;if on then selected[name]=true end end
-        local modifiers={}
-        for _,name in ipairs(modifierNames)do
-            if name~="Require Gifted Only" then
-                local row=find(atlas,name,"autojelly")
-                if row then
-                    local toggled=row.Cell and row.Cell.Toggled
-                    if type(toggled)~="boolean" then error("Auto Jelly modifier state unavailable",0) end
-                    modifiers[name]=toggled
-                end
-            end
+        assert(tools.SETTINGS_BOX_ENABLED==true and ui.IsOpen()==false,"Auto Jelly settings unavailable or being edited")
+        ui.Init()
+        ui.Refresh()
+        local box=module.SettingsBox.Box
+        local stats=cache:Get()
+        assert(type(stats.Settings)=="table","Auto Jelly settings missing")
+        local s=tools.GetSettings(stats)
+        local selected=sets.copySet(s.BeeTypes)
+        assert(type(s.BeeTypes)=="table" and sets.sameSet(selected,s.BeeTypeSet),"Auto Jelly target list mismatch")
+        local available,count={},0
+        for _,bee in ipairs(tools.GetTargetableBeeTypes())do
+            local name=bee.Name
+            assert(not available[name],"Duplicate Auto Jelly control")
+            available[name]=true
+            local stroke=box.BeeList[bee.Rarity.."Grid"][name.."Button"].Highlight
+            assert(stroke.Transparency==(selected[name] and 0 or 1),"Auto Jelly highlight mismatch for "..name)
+            count+=1
         end
-        return{selected=selected,enabled=enabled.Cell.Toggled==true,requireGiftedOnly=gifted.Cell.Toggled==true,modifiers=modifiers}
+        local drawn=0
+        for _,child in ipairs(box.BeeList:GetDescendants())do
+            if child.Name=="Highlight" and child:IsA("UIStroke")then drawn+=1 end
+        end
+        assert(count>0 and drawn==count,"Auto Jelly list incomplete")
+        for name in pairs(selected)do assert(available[name],"Unknown selected bee")end
+        local gifted=box.GiftedRow.CheckBox.CheckMark.Visible
+        local higher=box.StopHigherRow.CheckBox.CheckMark.Visible
+        local mutation=box.MutationRow.CheckBox.CheckMark.Visible
+        local rarity=box.RarityRow.CheckBox.CheckMark.Visible
+        local enabled=tools.IsOn(s)
+        assert(type(enabled)=="boolean" and type(gifted)=="boolean" and type(higher)=="boolean"
+            and gifted==s.Gifted and higher==s.StopForHigher and mutation==s.Mutation
+            and rarity==(#s.Rarities>0) and box.OffButton.AutoButtonColor==tools.HasChoices(s),
+            "Auto Jelly checkboxes disagree with settings")
+        assert(not mutation and not rarity and not s.AnyRarity and #s.MutationTypes==0,
+            "Unexpected Auto Jelly rarity or mutation modifier")
+        return {selected=selected,enabled=enabled,requireGiftedOnly=gifted,higher=higher,
+            canStopHigher=#s.HigherRarities>0,available=available,stopRarity=s.StopRarity}
     end
-    local function setRow(row,value)atlas.set(row,value)end
-    return{read=read,setEnabled=function(v)setRow(enabled,v)end,setRequireGiftedOnly=function(v)setRow(gifted,v)end,
-        select=function(name)local row=assert(rows[name],"Auto Jelly bee type unavailable: "..name);setRow(row,true)end,
-        unselect=function(name)local row=assert(rows[name],"Auto Jelly bee type unavailable: "..name);setRow(row,false)end}
+    api.read=read
+    function api.snapshot()
+        local now=read()
+        local list={}
+        for name in pairs(now.selected)do table.insert(list,name)end
+        table.sort(list)
+        return {enabled=now.enabled,requireGiftedOnly=now.requireGiftedOnly,selected=list,
+            higher=now.higher,stopRarity=now.stopRarity}
+    end
+    function api.endStage()
+        local now=read()
+        if now.enabled or now.requireGiftedOnly or next(now.selected)then ui.TurnOff();now=read()end
+        assert(not now.enabled and not now.requireGiftedOnly and not next(now.selected),"Auto Jelly OFF not confirmed")
+        stage=nil
+        return now
+    end
+    local function change(wanted,gifted,higher,stopRarity)
+        local now=read()
+        for name in pairs(wanted)do assert(now.available[name],"Unavailable Auto Jelly target: "..name)end
+        local function toggle(name,on)
+            local expected=now.selected
+            assert(not not expected[name]~=on,"Redundant Auto Jelly change")
+            expected[name]=on or nil
+            ui.ToggleBeeType(name)
+            now=read()
+            assert(sets.sameSet(expected,now.selected),"Auto Jelly selection did not synchronize")
+        end
+        local previous=now.selected
+        for name in pairs(table.clone(previous))do if not wanted[name]then toggle(name,false)end end
+        for name in pairs(wanted)do if not now.selected[name]then toggle(name,true)end end
+        if now.requireGiftedOnly~=gifted then
+            local rows=connections(module.SettingsBox.Box.GiftedRow.MouseButton1Click)
+            assert(#rows==1 and rows[1].Enabled~=false and type(rows[1].Function)=="function","Gifted checkbox callback unavailable")
+            rows[1].Function()
+            now=read()
+            assert(now.requireGiftedOnly==gifted and sets.sameSet(wanted,now.selected),"Gifted checkbox did not synchronize")
+        end
+        if now.canStopHigher and now.higher~=higher then
+            ui.SetStopForHigher(higher)
+            now=read()
+            assert(now.higher==higher,"Higher-rarity checkbox did not synchronize")
+        end
+        if higher and now.canStopHigher and stopRarity and stopRarity~=now.stopRarity then
+            ui.SetStopRarity(stopRarity)
+            now=read()
+            assert(now.stopRarity==stopRarity,"Higher-rarity threshold did not synchronize")
+        end
+        assert(sets.sameSet(wanted,now.selected) and now.requireGiftedOnly==gifted
+            and (not now.canStopHigher or now.higher==higher),"Auto Jelly changed during setup")
+        return now
+    end
+    function api.begin(names,key)
+        local wanted=sets.copySet(names)
+        local current=read()
+        assert(next(wanted) and not wanted.Basic,"No valid jelly objective")
+        for name in pairs(wanted)do assert(current.available[name],"Unavailable Auto Jelly target: "..name)end
+        key=key or "gifted"
+        if stage~=key then api.endStage()end
+        local now=change(wanted,true,false)
+        assert(now.enabled,"Auto Jelly did not enable")
+        stage=key
+        return now
+    end
+    function api.restore(before)
+        local wanted=sets.copySet(before.selected)
+        assert(not wanted.Basic,"Basic must not be selected")
+        local now=read()
+        -- An inactive higher-rarity option can only be restored while
+        -- the old stage still has an eligible selection.
+        if now.canStopHigher and now.higher~=before.higher and not next(wanted)then
+            ui.SetStopForHigher(before.higher)
+            now=read()
+            assert(now.higher==before.higher,"Higher-rarity preference not restored")
+        end
+        if not next(wanted) and not before.requireGiftedOnly then now=api.endStage()
+        else now=change(wanted,before.requireGiftedOnly,before.higher,before.stopRarity)end
+        assert(now.enabled==before.enabled and sets.sameSet(now.selected,wanted),"Auto Jelly restore not confirmed")
+        stage=nil
+        return now
+    end
+    return api
 end
 return M

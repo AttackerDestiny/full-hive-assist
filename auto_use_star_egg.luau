@@ -390,7 +390,8 @@ function Policy.starPreflight(cells, types, settings)
     assert(#coverage.missing == 0, "Every gifted non-Event/non-Mythic type must be in the current hive before each Star Egg")
     if #coverage.missingMythics==0 then return false,"all-gifted-mythics-present" end
     assert(type(settings) == "table", "Auto Jelly state unavailable before Star Egg")
-    assert(settings.enabled ~= true and settings.requireGiftedOnly ~= true and next(settings.selected or {}) == nil,
+    assert(settings.enabled==false and settings.requireGiftedOnly==false
+        and type(settings.selected)=="table" and next(settings.selected)==nil,
         "Auto Jelly must be OFF and empty before Star Egg")
     return true
 end
@@ -830,14 +831,29 @@ local function updateReport()
     Report.HoneyExtraSlots = #plan.candidates
     return stats, cells, counts, missing, plan
 end
-local function configureMode(mode)
+local function rollTargets(phase,cells)
+    if phase=="prepare"then return StarProgress.coverage(cells,Types).missing end
+    local names={}
+    local needs=Policy.honeyPlan(cells,Types).needs
+    for _,need in ipairs(needs)do
+        if need.gifted and not need.filler then names[#names+1]=need.type end
+    end
+    if #names==0 then
+        for _,need in ipairs(needs)do
+            if need.filler and need.gifted then return {"Bubble","Frosty"}end
+        end
+    end
+    return names
+end
+local function configureMode(mode,cells)
     assert(mode == "gifted" or mode == "legendary" or mode == "off", "Unknown Auto Jelly objective")
     local jelly=assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable")
     if mode=="off" then
         jelly.endStage()
     else
-        local target=assert(Report.ActiveTarget and Report.ActiveTarget.StartedType,"Auto Jelly target unavailable")
-        jelly.begin({target})
+        local names=rollTargets(Report.Phase,cells)
+        assert(#names>0,"No verified gifted targets remain")
+        jelly.begin(names,"stars/"..Report.Phase)
     end
     Report.RollMode=mode
 end
@@ -885,11 +901,17 @@ local function useItem(target, item, phase)
     refreshStats()
     local stats, cells = scan()
     Policy.refreshStarSafety(stats)
-    if item == "RoyalJelly" then
-        local settings = assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable").read()
-        assert(settings.enabled == (Report.RollMode ~= "off")
-            and (Report.RollMode == "off" or settings.requireGiftedOnly == true),
-            "Auto Jelly state changed; stopping before spending")
+    local settings=assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable").read()
+    local bulk=item=="RoyalJelly"and Report.RollMode~="off"
+    assert(settings.enabled==bulk and settings.requireGiftedOnly==bulk and type(settings.selected)=="table"
+        and not (settings.canStopHigher and settings.higher),"Auto Jelly options changed before spending")
+    local wanted=bulk and rollTargets(phase,cells)or{}
+    assert(not bulk or #wanted>0,"Auto Jelly objective no longer needed")
+    for _,name in ipairs(wanted)do assert(settings.selected[name],"Auto Jelly target missing")end
+    for name in pairs(settings.selected)do assert(table.find(wanted,name),"Stale Auto Jelly selection")end
+    if env.FullHiveRunning then
+        assert(not env.FullHiveUncertain and not env.FullHivePending and not env.AutoHiveUncertain
+            and not env.AutoHivePendingRequest,"Unresolved receipt before Star preparation")
     end
     verifyPermanents(cells)
     local current
@@ -910,7 +932,7 @@ local function useItem(target, item, phase)
     local before = stats.Eggs[item] or 0
     assert(before > 0, "Item inventory empty")
     if item == "Star" then
-        local ready,reason=Policy.starPreflight(cells, Types, stats.Settings)
+        local ready,reason=Policy.starPreflight(cells, Types, settings)
         if not ready then return deferStars(reason) end
         local budget=StarProgress.budget(stats,Config.MaxStarEggs-usedEggs)
         assert(budget>0,"Star Egg budget changed before spending")
@@ -1005,7 +1027,7 @@ if eggBudget > 0 then
         assert(counts.Basic, "Gifted Basic is missing; Royal Jelly cannot supply it")
         local target = Policy.choose(cells, function(cell) return Policy.prepSafe(cell, cells, Types) end)
         assert(target, "No safe Royal Jelly slot remains")
-        configureMode("gifted")
+        configureMode("gifted",cells)
         assert(ensureJelly(), "Cannot refill jelly; Star Eggs preserved")
         useItem(target, "RoyalJelly", "prepare")
     end
@@ -1076,7 +1098,7 @@ while Config.RebuildHoney do
     if needGifted then
         assert((stats.Eggs.RoyalJelly or 0) >= Config.GiftedJellyThreshold,
             "Royal Jelly below 5,000; gifted-target phase is deferred")
-        configureMode("gifted")
+        configureMode("gifted",cells)
     else
         -- Baby/Music fallback rolls must run with both stop settings off.
         configureMode("off")

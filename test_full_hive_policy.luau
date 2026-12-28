@@ -174,6 +174,38 @@ return function(P,T)
         lease.Phase="acquire";lease.StarTreatFunded=false
         check(P.autoJellyObjective(p,10000)=="off","Unfunded workflows retain existing objective")
     end
+    do
+        local p={mode="gifted",reason="fixed-targets",target=cell("Brave"),needs={
+            {name="Music",gifted=true},{name="Bubble",gifted=true},{name="Music",gifted=true},
+            {name="Shy",gifted=false},{name="Tabby"},{name="Basic"},{name="Unknown"},{name="Honey",amount=0}}}
+        local function targets(task)return table.concat(P.jellyTargets(p,task,T),",")end
+        check(targets({Goals={{name="Lion"}}})=="Bubble,Music,Shy","Names come from fresh deficits only, sorted and deduplicated")
+        p.legendaryHunt=true
+        check(targets()=="Music","Only missing gifted Legendary names during legendary hunt")
+        p.legendaryHunt=false;p.mode="legendary"
+        check(targets()=="Music,Shy","Legendary mode excludes lower rarities")
+        p.mode="mythic"
+        check(targets()=="","No matching objective means no targets")
+        p.mode="gifted";p.reason="post-star-shy-quota"
+        check(targets()=="Shy","Dedicated post-Star Shy goal")
+        p.reason="post-star-honey-rebuild";p.needs={{name="Bubble",flexible=true}}
+        check(targets()=="Bubble,Frosty","Flexible rebuild accepts either collector")
+        p.needs={}
+        check(targets()==""and targets({Reason="convert-flexible"})=="Bubble,Frosty","Empty needs never infer the displaced bee")
+        p.discoveryLease={Phase="acquire",Mythic="Spicy",Original="Tadpole"}
+        check(targets()=="Spicy","Only acquire the exact discovery type")
+        p.discoveryLease.Phase="restore"
+        check(targets()=="Tadpole"and targets({DiscoveryMythic="Spicy"})=="","Reject a stale discovery target at restoration")
+        p.discoveryLease=nil;p.reason="gifted-collector"
+        for _,flag in ipairs({"collectorFallback","basicOnly","quotaRolling"})do
+            p[flag]=true
+            check(targets()==""and P.autoJellyObjective(p,40000)=="off","Manual jelly for "..flag)
+            p[flag]=nil
+        end
+        local recovery={Reason="gifted-collector-fallback"}
+        check(targets(recovery)==""and P.autoJellyObjective(p,40000,recovery)=="off","Gifted collector recovery still uses manual rolls")
+        p.mode="off";check(targets()=="","Manual objective never selects bees")
+    end
     for _,bought in ipairs({0,10,74,75,90}) do
         local slow=0
         for i=0,199 do slow=slow+math.min(250000+10000*(bought+i),1000000) end
@@ -243,7 +275,7 @@ return function(P,T)
     h[#h+1]=cell("Basic",false)
     while #h<35 do h[#h+1]=cell("Tabby",false) end
     p=P.plan(h,T,ctx(40))
-    check(p.target and p.target.bee.Type=="Basic" and p.mode=="gifted","New mid-stage cell uses gifted collector rolls")
+    check(p.target and p.target.bee.Type=="Basic" and p.basicCleanup and p.mode=="off","New mid-stage Basic gets one normal roll before gifted collector rolls")
     h=hive({{"Baby",4},{"Music",4,true},{"Diamond",4,true},{"Tadpole",4,true},{"Tadpole",6},{"Buoyant",17},{"Fuzzy",1,true}})
     p=P.plan(h,T,ctx(50,2))
     check(p.babyGoal==0,"Gifted Tad replaces normal Baby")
@@ -647,6 +679,39 @@ return function(P,T)
         check(q.target.bee.Type=="Brave" and P.rollItem(cells,{StarJelly=1},q)=="RoyalJelly","Post-Basic rolls use Royal Jelly and preserve Gifted Basic and Events")
         for i=5,33 do cells[i]={x=i,y=1,bee={Type="Tabby",Traits={}}}end
         check(not P.singleJelly(cells),"Exactly 33 occupied bees restores the usual batch path")
+    end
+    do
+        local bees=hive({{"Basic",1,true},{"Tabby",1},{"Brave",31}})
+        local c=ctx(33,0,104);c.enforceGrowth=true
+        local q=P.plan(bees,T,c)
+        local stale=P.startRollTask(q.target,bees,q)
+        stale.Rolled=true;c.activeRollTask=stale
+        local prior=q.target
+        for i=32,33 do bees[i].bee={Type="Basic",Traits={}}end
+        q=P.plan(bees,T,c)
+        check(q.basicOnly and q.basicCleanup and not q.starter and q.quotaRolling and q.mode=="off","At 33 occupied bees clean normal Basics before quota work")
+        check(q.keep[P.key(bees[1])]and q.protected[P.key(bees[2])],"Cleanup retains gifted Basic and Event")
+        local done,why=P.reconcileRollTask(stale,prior,bees,T,q)
+        check(done and why=="normal-basic-priority"and not P.rollTaskSafe(stale,prior,bees,T,q),"Stale ordinary task yields before another roll")
+        c.activeRollTask=nil
+        for _,result in ipairs({"Brave","Bubble"})do
+            local target=q.target
+            local task=P.startRollTask(target,bees,q)
+            check(target.bee.Type=="Basic"and not P.gifted(target)and task.BasicCleanup and #task.Goals==0,"Cleanup leases only a normal Basic")
+            check(P.rollItem(bees,{StarJelly=10,RoyalJelly=104},q,task)=="RoyalJelly"and P.autoJellyObjective(q,40000,task)=="off","Use one Royal Jelly even with Star Jelly held")
+            check(P.rollTaskSafe(task,target,bees,T,q)and not P.rollTaskSafe(task,bees[1],bees,T,q),"Only the exact normal Basic is safe")
+            task.Rolled=true;c.activeRollTask=task
+            target.bee={Type=result,Traits={}}
+            q=P.plan(bees,T,c)
+            done,why=P.rollTaskDone(task,target,bees,T,q)
+            check(done and why=="normal-basic-replaced"and not P.rollTaskSafe(task,target,bees,T,q),"Close after one replacement including a non-quota result")
+        end
+        check(q.target and not q.basicCleanup and q.quotaRolling and q.reason=="fixed-targets","Gradual quota selection resumes")
+        bees[33].bee={Type="Basic",Traits={}}
+        c.activeRollTask={DiscoveryMythic="Spicy"};c.activeDiscoveryLease={Phase="restore"}
+        check(not P.plan(bees,T,c).basicCleanup,"Discovery restoration remains leased")
+        c.activeRollTask=nil;c.activeDiscoveryLease=nil;c.starPrepare=true
+        check(not P.plan(bees,T,c).basicCleanup,"Preserve Star preparation")
     end
     for _,name in ipairs({"Bubble","Frosty","Ninja"}) do
         local base=hive({{"Basic",2}})

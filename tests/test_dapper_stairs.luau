@@ -238,6 +238,41 @@ return function(factory,data)
             missing=false;pro.goalPart=nil
             check(path()[2].Label==""and proLinks[3421][1782].label=="","No Pro Shop drop override outside this trip")
         end
+        do
+            local pts={[3180]=nodes[3180],[3182]=nodes[3182]}
+            local edges={[3180]={[3182]=links[3180][3182]},[3182]={[3180]=links[3182][3180]}}
+            local map,blocked,missing,ceiling={},false,false,false
+            env.workspace={Gates=gates,Map=map,Decorations={},FindFirstChild=function()end,
+                Raycast=function(_,p,d,filter)
+                    if filter.FilterDescendantsInstances[1]~=map then
+                        if blocked and p.X==-83.5 and p.Z==-122 then return {}end
+                        return
+                    end
+                    if d.X~=0 or d.Z~=0 then return end
+                    if d.Y>0 then
+                        if ceiling and p.X==-83.5 and p.Z==-123.25 then return {}end
+                        return
+                    end
+                    if missing and p.X==-82.25 then return end
+                    local y=p.X<=-90 and 124.1 or 115
+                    if p.Y>=y and p.Y+d.Y<=y then return {Position=V(p.X,y,p.Z),Normal={Y=1}}end
+                end}
+            local caps={jumpHeight=75^2/(2*192.5),gravity=192.5,walkSpeed=29}
+            local cfg={vars={cannon=false,jumpshortcuts=true}}
+            local search=factory(pts,edges,cfg,nil,function()return caps end)
+            local function path()return search(pts[3180],pts[3182],false)end
+            local route=assert(path())
+            check(route[1].Steps and route[2].Steps and (route[2].Position-V(-83.5,118,-122)).Magnitude<.01,
+                "Leave room to rise before the ThirdFloor wall")
+            check(route[3].Label=="Jump1"and route[3].HillLaunch==route[2].Position
+                and (route[3].Position-V(-97,127.1,-122)).Magnitude<.01,"Hold the measured launch until native jump")
+            missing=true;check(not path(),"Missing ThirdFloor launch footprint");missing=false
+            ceiling=true;check(not path(),"ThirdFloor overhead obstruction");ceiling=false
+            blocked=true;check(not path(),"Gate blocks new launch");blocked=false
+            caps.walkSpeed=19;check(not path(),"ThirdFloor needs full horizontal reach");caps.walkSpeed=29
+            caps.jumpHeight=8;check(not path(),"ThirdFloor needs vertical reach");caps.jumpHeight=15
+            cfg.vars.jumpshortcuts=false;check(not path(),"ThirdFloor jump still requires enabled shortcuts")
+        end
         for _,a in ipairs({2528,2537})do
             local pts={[a]=nodes[a],[3292]=nodes[3292]}
             local edges={[a]={[3292]=links[a][3292]},[3292]={[a]=links[3292][a]}}

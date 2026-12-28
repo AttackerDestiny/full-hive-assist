@@ -99,7 +99,7 @@ return function(H)
       end
       if w.HillLaunch then
        assert(flat(w.HillLaunch)<=2 and math.abs(H.root().Position.Y-w.HillLaunch.Y)<=.85,
-        'StrongHill launch support not confirmed')
+        'Jump launch support not confirmed')
        aim()
       end
       report.JumpStartY=H.root().Position.Y;report.JumpMaxY=report.JumpStartY

@@ -23,7 +23,12 @@ return function(factory,createPath,data)
             elseif math.abs(p.X+340)<6 then
                 if p.Z>=-269 and p.Z<=-244 then y=131
                 elseif p.Z>=-307 and p.Z<=-290 and not(missing and p.X<-341)then y=130
-                elseif p.Z>=-353 and p.Z<=-336 and not(p.X>-339 and p.Z<=-349)then y=130.3
+                elseif p.Z>=-353 and p.Z<=-336 then
+                    local z=-p.Z
+                    local left=z<338 and -340-(z-336)*1.5 or z<342 and -343-(z-338)*.5
+                        or z<349 and -345 or z<351 and -344 or -343+(z-351)
+                    local right=z<342 and -329 or z<344 and -335 or z<346 and -338 or z<349 and -339 or -340
+                    if p.X>=left and p.X<=right then y=130.3 end
                 elseif p.Z<=-375 then y=129 end
             end
             if y and p.Y>=y and p.Y+d.Y<=y then return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1},
@@ -95,8 +100,10 @@ return function(factory,createPath,data)
             end
         end
         check(table.concat(labels,",")=="DiamondGlider,Diamond1,Diamond2,Diamond3","Directed island approach")
-        check(route[#route-2].ToId==3408 and route[#route-2].Position.Z==-346 and nodes[3408].Z==-349,
+        check(route[#route-2].ToId==3408 and route[#route-2].Position.Z==-345.5 and route[#route-2].Position.X==-341.5 and nodes[3408].Z==-349,
             "Launch uses the supported island interior without changing native data")
+        check(route[#route-3].ToId==3407 and route[#route-3].Position.Z==-338.5 and route[#route-3].Position.X==-341.5 and nodes[3407].X==-340,
+            "Diamond2 lands on the surveyed interior")
         check(not links[3402][3403]and not links[3404][3405],"No changes to filtered source")
         cfg.diamondGoal=false
         check(not forward(),"No unrelated Diamond shortcut")
@@ -104,7 +111,7 @@ return function(factory,createPath,data)
         labels={}
         for _,w in ipairs(back)do if D.launch(w.Label)then table.insert(labels,w.Label)end end
         check(table.concat(labels,",")=="Diamond4,Diamond5,Diamond6","Reverse island crossings")
-        check(back[2].Label=="Diamond4"and back[2].Position.Z==-346,"Reverse landing uses the supported footprint")
+        check(back[2].Label=="Diamond4"and back[2].Position.Z==-345.5,"Reverse landing uses the supported footprint")
         cfg.diamondGoal=true
         blocked=true;check(not forward(),"Closed gate cannot launch");blocked=false
         unequipped=true;check(not forward(),"Missing Glider blocks launch");unequipped=false
@@ -117,8 +124,44 @@ return function(factory,createPath,data)
         root.Position=Vector3.new(-340,134,-265);ticks=0;wrongPlatform=true
         check(not pcall(handlers.Diamond1,nodes[3405])and not report.DiamondFlight.Landed,"A different platform at identical height cannot confirm landing")
         wrongPlatform=false
+        do
+            local wait,move=H.wait,h.MoveTo
+            local target,turns,frames=nil,0,0
+            root.Position=Vector3.new(-340,133.1,-344.6)
+            root.CFrame.LookVector=Vector3.new(-1,0,0)
+            h.MoveTo=function(_,point)target=point end
+            H.wait=function()
+                now+=.2
+                if report.DiamondFlight.Phase=="aligning"then
+                    turns+=1
+                    assert(turns<=2 and target.Z>=-346,"Alignment must stop short of the curved edge")
+                    local d=target-root.Position
+                    root.CFrame.LookVector=d*(1/d.Magnitude)
+                    root.Position=target
+                    return
+                end
+                frames+=1
+                if frames==1 then
+                    h.FloorMaterial=Enum.Material.Air
+                    root.Position=Vector3.new(-341,145,-356)
+                    root.AssemblyLinearVelocity=Vector3.new(0,-1,-25)
+                elseif frames==2 then
+                    root.Position=Vector3.new(-340,138,-378)
+                    root.AssemblyLinearVelocity=Vector3.new(0,-10,-50)
+                else
+                    root.Position=Vector3.new(-340,132,-380)
+                    h.FloorMaterial="ground"
+                end
+            end
+            handlers.Diamond3(nodes[3409])
+            check(turns==2 and report.DiamondFlight.Landed and jumps==3 and presses==6,"Slow frame turn stays supported through one final flight")
+            root.Position=Vector3.new(-340,133.27,-349.284)
+            check(not pcall(handlers.Diamond3,nodes[3409])and jumps==3 and presses==6,"No jump from an unsupported side probe")
+            H.wait=wait;h.MoveTo=move
+            root.CFrame.LookVector=Vector3.new(0,0,-1)
+        end
         root.Position=Vector3.new(-340,134,-265);ticks=0;stuck=true
-        check(not pcall(handlers.Diamond1,nodes[3405])and presses==6 and not report.DiamondFlight.Landed,
+        check(not pcall(handlers.Diamond1,nodes[3405])and presses==8 and not report.DiamondFlight.Landed,
             "Stuck model fails without repeated inputs")
     end
     local ok,err=pcall(run)

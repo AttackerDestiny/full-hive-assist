@@ -70,11 +70,15 @@ crossing(3398,3400,v(-34,184,-227),v(-39,194,-241),{
 crossing(3400,3401,v(-39,194,-241),v(-38,206,-250),{
     {Position=v(-39,193,-238),Label="",Steps=true},
     {Position=v(-38,206.1,-249),Label="Jump"}})
-if cfg.shopGlide and pathNodes[3408]then
-    local safe=cfg.shopGlide.position(3408)
-    if safe~=pathNodes[3408]then
-        interiorNodes=interiorNodes or table.clone(pathNodes)
-        interiorNodes[3408]=safe
+if cfg.shopGlide then
+    for _,id in ipairs({3407,3408})do
+        if pathNodes[id]then
+            local safe=cfg.shopGlide.position(id)
+            if safe~=pathNodes[id]then
+                interiorNodes=interiorNodes or table.clone(pathNodes)
+                interiorNodes[id]=safe
+            end
+        end
     end
 end
 -- These native cannon exits explicitly open a glider. A discovery threshold
@@ -363,8 +367,26 @@ return function(from, to, useCannon, nodes, links, rejected)
     local guildEntry=supplied and guild and (guild.Name=="Floor"or guild.Name=="FloorMRoom")
         and guild.Parent and guild.Parent.Name=="Walls"
     local guildSteps={}
+    local ticketSteps
     local function raisedJump(a,b)
         local first,last=nodePositions[a],nodePositions[b]
+        if supplied and a==3180 and b==3182 and (first-v(-88,118,-125)).Magnitude<.1
+            and (last-v(-97,127,-122)).Magnitude<.1 then
+            -- ThirdFloor ends at X=-90. Hold a straight westward launch
+            -- back from the wall during native recovery, clear of the Feast.
+            local approach=standingNode(first)
+            local launch=v(-83.5,118,-122)
+            local landing=standingNode(last)
+            if not attachmentClear(approach,launch)or workspace:Raycast(approach,launch-approach,gateParams)
+                or workspace:Raycast(launch,landing-launch,gateParams)
+                or not nightJump(launch,landing,true,true,true)then return false end
+            for _,offset in ipairs({v(0,0,-1.25),Vector3.zero,v(0,0,1.25)})do
+                if workspace:Raycast(launch+offset,v(0,capability.jumpHeight+3,0),raycastParams)then return false end
+            end
+            ticketSteps={{Position=launch,Label="",Steps=true},
+                {Position=landing,Label="Jump1",HillLaunch=launch,FromId=a,ToId=b}}
+            return true
+        end
         if not(guildEntry and b==3292 and (last-v(-184,28,53)).Magnitude<.1
             and (a==2528 and (first-v(-179,18,43)).Magnitude<.1
                 or a==2537 and (first-v(-166,18,43)).Magnitude<.1))then
@@ -541,7 +563,10 @@ return function(from, to, useCannon, nodes, links, rejected)
 		else
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
             local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
-            if parent==3292 and guildSteps[cameFromEntry.parent]then
+            if parent==3182 and cameFromEntry.parent==3180 and ticketSteps then
+                table.insert(pathPoints,1,ticketSteps[2])
+                table.insert(pathPoints,1,ticketSteps[1])
+            elseif parent==3292 and guildSteps[cameFromEntry.parent]then
                 local steps=guildSteps[cameFromEntry.parent]
                 table.insert(pathPoints,1,steps[2])
                 table.insert(pathPoints,1,steps[1])
@@ -577,6 +602,7 @@ return function(from, to, useCannon, nodes, links, rejected)
             local point,nextPoint=pathPoints[i],pathPoints[i+1]
             local id=point.ToId or point.StartId
             if point.Label==""and (guildSteps[id]and nextPoint==guildSteps[id][1]
+                or ticketSteps and nextPoint==ticketSteps[1]
                 or proLanding and id==3421 and nextPoint.Label=="Drop"
                 or shopSteps[id]and nextPoint.Label=="Jump"
                 or stairs[id]and nextPoint.FromId==id and nextPoint.Label=="Jump"

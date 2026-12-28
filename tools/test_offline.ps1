@@ -27,6 +27,7 @@ try {
     $code+='local bundle='+$bundle+"`n"
     $code+='local starSource=assert(bundle:match("local StarEggSource = %[%=%=%=%=%[(.-)%]%=%=%=%=%]")); compile(bundle); compile(starSource)'+"`n"
     $code+='local total=0'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_auto_jelly_native.luau')+')()(compile('+(Literal 'auto_jelly_native.luau')+')(),compile('+(Literal 'auto_jelly_controller.luau')+')());total+=r.passed;print("autoJellyNative",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_toy_admission.luau')+')()(compile('+(Literal 'atlas_toy_admission.luau')+')());total+=r.passed;print("toyAdmission",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_walk_glide.luau')+')()(compile('+(Literal 'walk_glide.luau')+')());total+=r.passed;print("walkGlide",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_shop_glide.luau')+')()(compile('+(Literal 'feather_shop_glide.luau')+')(),compile('+(Literal 'feather_atlas_path.luau')+')(),compile('+(Literal 'feather_walk_data.luau')+')());total+=r.passed;print("diamondGlide",r.passed)end'+"`n"
