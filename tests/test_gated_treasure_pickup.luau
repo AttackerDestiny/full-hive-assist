@@ -35,6 +35,8 @@ return function(M)
         local r,s,e,report,counts=fixture(mode)
         check(r.step(s),"Record incomplete attempt")
         check(not r.step(s)and counts()==1,"No blind replay of incomplete pickup")
+        local moves,releases=counts()
+        check(moves==1 and releases==0,"Atlas remains paused until the pickup is confirmed: "..mode)
     end
     do
         local r,s,e=fixture("unconfirmed")

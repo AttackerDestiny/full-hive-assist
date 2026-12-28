@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.345"
+local SCRIPT_VERSION = "1.8.346"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1846,9 +1846,13 @@ local function initializeProgression()
             return h and h.Health>0 and part.Parent and (r.Position-part.Position).Magnitude<=part.Size.Magnitude/2+8
         end,
         inside=function()return (root().Position-Vector3.new(272,25294,-871)).Magnitude<500 end,
-        pending=function()return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
+        pending=function()
+            local pickup=env.FullHiveGatedPickups and env.FullHiveGatedPickups["star-gummy-lair"]
+            local pickupPending=pickup and pickup.State~="verified"
+            return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain or env.AutoHiveUncertain
             or env.FullHiveStarRunning or env.AutoGiftedStarRunning
-            or env.AtlasGummyEntryReceipt and env.AtlasGummyEntryReceipt.State~="verified" end,
+            or env.AtlasGummyEntryReceipt and env.AtlasGummyEntryReceipt.State~="verified" or pickupPending
+        end,
         allowed=function(s)
             local gate=workspace.Gates:FindFirstChild("15 Bee Gate")
             local req=gate and gate:FindFirstChild("Requirements")

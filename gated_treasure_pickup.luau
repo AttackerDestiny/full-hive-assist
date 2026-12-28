@@ -53,11 +53,25 @@ function M.new(H)
                         receipts[route.id]=receipt;H.report.TreasurePickups[route.id]=receipt
                         local ok,why=pcall(function()
                             H.report.Activity="Collecting "..route.item.." treasure ("..route.id..")"
-                            H.move(part,true);H.wait(0.5)
+                            H.move(part,true)
+                            -- A native arrival is separate from token contact.
+                            -- Confirm the actual pickup neighbourhood before
+                            -- waiting for the replicated treasure receipt.
+                            if H.near then H.near(part)end
+                            H.wait(1)
                             if not verify(route,receipt,H.refresh())then receipt.State="Awaiting collection confirmation"end
                         end)
                         H.report.Activity=receipt.State=="verified"and ("Collected "..route.item.." treasure")or "Waiting for treasure collection confirmation"
-                        H.release()
+                        if receipt.State=="verified"then
+                            -- Atlas is handed back only after both the token
+                            -- disappearance and the server treasure delta are
+                            -- proven. An unconfirmed pickup keeps the native
+                            -- pause so Atlas cannot reset the character and
+                            -- replay the portal entry.
+                            H.release()
+                        elseif H.report then
+                            H.report.AtlasHoldReason="Star Jelly pickup unconfirmed; Atlas remains paused"
+                        end
                         if not ok then receipt.State="Awaiting collection reconciliation";receipt.Error=tostring(why)end
                         return true
                     end
