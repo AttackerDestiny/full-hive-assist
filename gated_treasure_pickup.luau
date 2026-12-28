@@ -21,13 +21,33 @@ function M.new(H)
         return false
     end
     function R.step(s)
-        if H.disabled()or H.pending()or type(s.Treasures)~="table"or type(s.Eggs)~="table"then return false end
         local receipts=H.env.FullHiveGatedPickups or {};H.env.FullHiveGatedPickups=receipts
+        local active=receipts["star-gummy-lair"]
+        local activePending=active and active.Owner==H.owner and active.Job==H.job and active.State~="verified"
+        -- An unresolved pickup is the one operation allowed to bypass the
+        -- generic pending gate. It must be reconciled in place so the Atlas
+        -- lease cannot be released before the Star Jelly receipt is proven.
+        if H.disabled()or (H.pending()and not activePending)
+            or type(s.Treasures)~="table"or type(s.Eggs)~="table"then return false end
         H.report.TreasurePickups=H.report.TreasurePickups or {}
         for _,route in ipairs(M.routes)do
             local receipt=receipts[route.id]
             if receipt then
                 if receipt.Owner==H.owner and receipt.Job==H.job then
+                    if receipt.State~="verified" and route.goo then
+                        local fresh=H.refresh()
+                        if verify(route,receipt,fresh) then
+                            H.report.TreasurePickups[route.id]=receipt
+                            H.report.AtlasHoldReason=nil
+                            H.report.Activity="Collected "..route.item.." treasure"
+                            H.release()
+                            return true
+                        end
+                        H.report.TreasurePickups[route.id]=receipt
+                        H.report.AtlasHoldReason="Star Jelly pickup unconfirmed; Atlas remains paused"
+                        H.report.Activity="Waiting for Star Jelly pickup confirmation"
+                        return true
+                    end
                     if not verify(route,receipt,s) and H.find(route) then receipt.State="Awaiting uncollected token retry"end
                 end
                 H.report.TreasurePickups[route.id]=receipt
@@ -53,7 +73,11 @@ function M.new(H)
                         receipts[route.id]=receipt;H.report.TreasurePickups[route.id]=receipt
                         local ok,why=pcall(function()
                             H.report.Activity="Collecting "..route.item.." treasure ("..route.id..")"
-                            H.move(part,true)
+                            local moved=H.move(part,true)
+                            if moved==false then
+                                receipt.State="Awaiting accessible treasure route"
+                                return
+                            end
                             -- A native arrival is separate from token contact.
                             -- Confirm the actual pickup neighbourhood before
                             -- waiting for the replicated treasure receipt.

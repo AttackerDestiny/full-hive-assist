@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.348"
+local SCRIPT_VERSION = "1.8.349"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1886,6 +1886,13 @@ local function initializeProgression()
             Report.LastMovementFailure=Report.Movement
             starTravel.gummyBlocked={root=r,part=part,from=r.Position}
             failedTravelTarget=nil
+            -- Star Jelly collection is serialized with Gummy Lair entry. Keep
+            -- Atlas paused when its optional token route cannot be reached so
+            -- the caller can reconcile the receipt before handing control back.
+            if pickup then
+                Report.AtlasHoldReason="Star Jelly pickup route unresolved; Atlas remains paused"
+                return false
+            end
             release()
             return false
         end})
@@ -1895,7 +1902,7 @@ local function initializeProgression()
             local pickup=env.FullHiveGatedPickups and env.FullHiveGatedPickups["star-gummy-lair"]
             local pickupPending=pickup and pickup.State~="verified"
             return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
-                or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning or pickupPending
+                or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning
         end,
         allowed=function(route,s)
             -- Do not leave the map for optional Star Jelly during gear preparation.

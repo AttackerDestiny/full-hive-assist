@@ -357,6 +357,14 @@ return function(H)
     end
     function R.step(s)
         if not H.Config.AutoProgression then return false end
+        -- A Star Jelly route owns the Atlas lease until its server receipt is
+        -- verified. Reconcile it before reading a new progression decision and
+        -- never pass a hold through the generic wait path, which would release
+        -- Atlas while the token is still unresolved.
+        if H.report and H.report.AtlasHoldReason and H.collectTreasures then
+            if H.collectTreasures(s) then return true end
+            return true
+        end
         local d,f,c=read(s)
         if d.ssaFundedPriority then return false end
         -- A visible treasure (including one inside Gummy Lair) is optional.
