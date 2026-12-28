@@ -36,12 +36,28 @@ return function(factory,data)
             local find=factory(n,l,cfg,nil,function()return stats end)
             local function path()return find(n[a],n[b],false)end
             local route=assert(path(),"Missing stair from "..a)
+            check(route[1].StartId==a and route[1].Steps,"Starting directly at a stair requires a precise on-foot launch")
             local count=0
             for _,w in ipairs(route)do
                 if w.Label=="Jump"then count+=1 else assert(w.Label=="","Unexpected shortcut")end
             end
             check(count==(r[5]and 2 or 1),"One grounded jump per rise")
             check(l[a][b]==original and not cfg.vars.jumpshortcuts,"Supplied graph and shortcut setting unchanged")
+            if a==3084 then
+                local approach=Vector3.new(427,88,-276)
+                local cast=env.workspace.Raycast
+                env.workspace.Raycast=function(world,p,d,params)
+                    if p.Z==-276 and p.X<445 and d.Y==-12 then
+                        return {Position=Vector3.new(p.X,85,p.Z),Normal={Y=1}}
+                    end
+                    return cast(world,p,d,params)
+                end
+                local more={[1]=approach,[a]=n[a],[b]=n[b]}
+                local edges={[1]={[a]={label=""}},[a]=l[a],[b]=l[b]}
+                local entry=assert(factory(more,edges,cfg,nil,function()return stats end)(approach,n[b],false))
+                check(entry[2].ToId==a and entry[2].Steps and entry[3].Label=="Jump","No glide into the first Dapper stair")
+                env.workspace.Raycast=cast
+            end
             stats.jumpHeight=4;check(not path(),"Insufficient vertical reach");stats.jumpHeight=10
             missing=true;check(not path(),"Missing support");missing=false
             locked=true;check(not path(),"Closed gate");locked=false
@@ -54,6 +70,23 @@ return function(factory,data)
                 narrow=true;check(not path(),"Narrow takeoff is not admissible")
             end
         end
+        -- Doorway floor and higher shop interior are distinct surfaces.
+        env.workspace={Gates=gates,Map={},Decorations={},FindFirstChild=function()end,
+            Raycast=function(_,p,d,params)
+                if params.FilterDescendantsInstances[1]==gates or d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+                local y=p.X>526 and 137.34 or 134.86
+                if p.Y>=y and p.Y+d.Y<=y then return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1}}end
+            end}
+        local n={[3121]=nodes[3121],[3123]=nodes[3123]}
+        local l={[3121]={[3123]=links[3121][3123]},[3123]={[3121]=links[3123][3121]}}
+        local center=Vector3.new(530,140.34,-316)
+        local cfg={vars={cannon=false,jumpshortcuts=false},goalPart={Name="Terrain",Parent={Name="DapperPlanterShop"},
+            Size=Vector3.new(22,10,16),CFrame={PointToObjectSpace=function(_,p)return p-center end}}}
+        local route=assert(factory(n,l,cfg)(n[3121],center,false))
+        check(#route==2 and route[2].ToId==3123,"Dapper region goal has no duplicate terminal point")
+        check(route[1].Steps and route[2].Steps,"Approach and entrance exclude glide and glide lookahead")
+        check(math.abs(route.Destination.Y-137.86)<.001 and (route[2].Position-route.Destination).Magnitude<.001,
+            "Precise arrival uses the supported doorway height")
     end
     local ok,why=pcall(run)
     env.workspace=old

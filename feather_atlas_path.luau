@@ -433,7 +433,32 @@ return function(from, to, useCannon, nodes, links, rejected)
 	end
 
 	table.insert(pathPoints, 1, { Position = standingNode(nodePositions[startNode]), Label = "", StartId=startNode })
-	table.insert(pathPoints, { Position = finalDestination, Label = "" })
+    -- A glide ending at the foot of a stair can carry past the surveyed
+    -- launch. Keep ordinary approaches precise, including the start node.
+    if supplied then
+        for i=1,#pathPoints-1 do
+            local point,nextPoint=pathPoints[i],pathPoints[i+1]
+            local id=point.ToId or point.StartId
+            if point.Label==""and stairs[id]and nextPoint.FromId==id and nextPoint.Label=="Jump"then
+                point.Steps=true
+            end
+        end
+    end
+    local part=cfg.goalPart
+    if part and part.Name=="Terrain"and part.Parent and part.Parent.Name=="DapperPlanterShop"then
+        -- A glide across the doorway can land on a higher interior surface.
+        -- Keep the approach and threshold on foot at their raycast standing
+        -- heights. A region goal already ends at the interaction point.
+        for i=math.max(1,#pathPoints-1),#pathPoints do
+            local point=pathPoints[i]
+            if point.Label==""then point.Steps=true end
+        end
+        if (pathPoints[#pathPoints].Position-finalDestination).Magnitude>.001 then
+            table.insert(pathPoints,{Position=finalDestination,Label="",Steps=true})
+        end
+    else
+        table.insert(pathPoints, { Position = finalDestination, Label = "" })
+    end
 	return pathPoints
 end
 
