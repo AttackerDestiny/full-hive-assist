@@ -88,6 +88,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_feather_settings.luau')+')()(compile('+(Literal 'feather_settings.luau')+')());total+=r.passed;print("featherSettings",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_walk.luau')+')()(function(H,createPath,createFollow)return compile('+(Literal 'feather_walk.luau')+')()(H,createPath,createFollow or compile('+(Literal 'artifacts/atlas_walk_follow.luau')+')())end,compile('+(Literal 'feather_settings.luau')+')());total+=r.passed;print("featherWalk",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_walk_step.luau')+')()(compile('+(Literal 'feather_atlas_path.luau')+')());total+=r.passed;print("walkStep",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_dapper_stairs.luau')+')()(compile('+(Literal 'feather_atlas_path.luau')+')(),compile('+(Literal 'feather_walk_data.luau')+')());total+=r.passed;print("dapperStairs",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_secure_call.luau')+')()(compile('+(Literal 'atlas_secure_call.luau')+')());total+=r.passed;print("secureCall",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_hive_conversion.luau')+')()(compile('+(Literal 'atlas_hive_conversion.luau')+')());total+=r.passed;print("hiveConversion",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_atlas_path.luau')+')()(compile('+(Literal 'feather_atlas_path.luau')+')());total+=r.passed;print("atlasPath",r.passed)end'+"`n"

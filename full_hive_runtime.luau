@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.328"
+local SCRIPT_VERSION = "1.8.329"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -943,13 +943,16 @@ local function move(part,pickup)
             error(MOVEMENT_TIMEOUT,0)
         end
     end
+    local dapperShop=destination=="Workspace.Shops.DapperPlanterShop.Terrain"
     Report.Activity=pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
+        or dapperShop and "Walking to Dapper's shop"
         or "Moving to "..part.Name
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
     local guild=destination=="Workspace.Badge Guild.Walls.Floor"
     local ticketShop=destination=="Workspace.Map.Buildings.Ticket Bee Shop.Floor"
-    interactionGoalPart=destination=="Workspace.Badge Guild.Walls.FloorMRoom"and part or nil
+    interactionGoalPart=(destination=="Workspace.Badge Guild.Walls.FloorMRoom"
+        or dapperShop)and part or nil
     local blender=destination=="Workspace.Toys.Blender.Platform"
     local blueHQ=destination=="Workspace.Map.Ground.BlueHQShopFloor"
     local checkFloor=guild or ticketShop or blueHQ or destination=="Workspace.Shops.Mountaintop.FloorPart"
@@ -3083,7 +3086,12 @@ local function runWithCharacterRecovery()
             Report.MovementRecoveries=(Report.MovementRecoveries or 0)+1
             Report.LastMovementFailure=movement
             Report.Phase="waiting-movement"
-            Report.Activity="Atlas farming; assist travel to "..(destination:match("[^.]+$")or destination).." needs a new approach"
+            local place=destination=="Workspace.Shops.DapperPlanterShop.Terrain" and "Dapper's shop"
+                or destination:match("%.([^.]+)%.Terrain$") or destination:match("[^.]+$") or destination
+            local why=movement.Requirement and ("requires "..movement.Requirement)
+                or tostring(movement.Failure or "no route"):gsub("^.-:%d+:%s*","")
+            local point=movement.Waypoint and (" at step "..movement.Waypoint.."/"..tostring(movement.Waypoints)) or ""
+            Report.Activity=place.." · "..why..point..". Atlas resumed."
             -- The failed trip is over. Atlas owns normal farming again. A new
             -- approach must actually be observed; elapsed time never retries it.
             local originalRoot=characterRoot()
