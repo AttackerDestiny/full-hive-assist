@@ -21367,7 +21367,12 @@ return function(H)
         for _,d in ipairs(H.policy.plan(f))do
             if H.blocked()then report.Deferred=true;break end
             if H.enabled and not H.enabled(d.key)then
-                report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+                if d.kind=="toggle" and H.disable then
+                    local ok,why=pcall(function()H.disable(d)end)
+                    report.Controls[d.key]={Managed=false,Observed=ok and false or "unknown",Error=not ok and tostring(why)or nil}
+                else
+                    report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+                end
                 H.wait()
                 continue
             end
@@ -60036,6 +60041,18 @@ local function initializeAtlasConditions()
         wait=function()task.wait()end,
         report=function(r)Report.AtlasConditions=r end,
         enabled=atlasFeatureEnabled,
+        disable=function(d)
+            assert(d.kind=="toggle","Only toggle Atlas features can be disabled directly")
+            return atlasAccess(function()
+                local row=atlasNamedToggleRaw(d.label,d.key)
+                if row.NativeDirect then row.Set(false);return end
+                local current=rawget(row.Cell,row.Key)
+                if current==true then row.Callback()end
+                local deadline=os.clock()+2
+                repeat task.wait(0.05) until rawget(row.Cell,row.Key)==false or os.clock()>=deadline
+                assert(rawget(row.Cell,row.Key)==false,"Atlas feature did not turn off: "..d.label)
+            end)
+        end,
         jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
         blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
             or env.FullHivePending~=nil and env.FullHivePending.Name~="RetrievePlayerStats"or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
@@ -61341,10 +61358,28 @@ local function setSuperMaterialFarm(enabled)
 end
 local function setAtlasFeature(key,enabled)
     assert(type(key)=="string" and atlasFeatureState[key]~=nil,"Unknown Atlas feature: "..tostring(key))
-    atlasFeatureState[key]=enabled==true
+    local desired=enabled==true
+    if not desired then
+        local descriptor
+        for _,candidate in ipairs(AtlasConditionPolicy.featureList or{})do if candidate.key==key then descriptor=candidate;break end end
+        if descriptor and descriptor.key~="viciousmax" and descriptor.key~="windymax" and descriptor.key~="mondochicktime" then
+            local ok,why=pcall(function()
+                atlasAccess(function()
+                    local row=atlasNamedToggleRaw(descriptor.label,descriptor.key)
+                    if row.NativeDirect then row.Set(false);return end
+                    if rawget(row.Cell,row.Key)==true then row.Callback()end
+                    local deadline=os.clock()+2
+                    repeat task.wait(0.05) until rawget(row.Cell,row.Key)==false or os.clock()>=deadline
+                    assert(rawget(row.Cell,row.Key)==false,"Atlas feature did not turn off: "..descriptor.label)
+                end)
+            end)
+            if not ok then Report.AtlasFeatureError=tostring(why);return false end
+        end
+    end
+    atlasFeatureState[key]=desired
     Config.AtlasFeatures=atlasFeatureState
     env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.AtlasFeatures=atlasFeatureState
-    saveSettings()
+    saveSettings();return true
 end
 local function hiveSnapshot()
     if not Cache or not Types then return nil end

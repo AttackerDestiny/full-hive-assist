@@ -73,7 +73,12 @@ return function(H)
         for _,d in ipairs(H.policy.plan(f))do
             if H.blocked()then report.Deferred=true;break end
             if H.enabled and not H.enabled(d.key)then
-                report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+                if d.kind=="toggle" and H.disable then
+                    local ok,why=pcall(function()H.disable(d)end)
+                    report.Controls[d.key]={Managed=false,Observed=ok and false or "unknown",Error=not ok and tostring(why)or nil}
+                else
+                    report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+                end
                 H.wait()
                 continue
             end
