@@ -1,4 +1,4 @@
--- Feather loader v1.4.51. Feather assist only; start Atlas separately.
+-- Feather loader v1.4.52. Feather assist only; start Atlas separately.
 local env=(type(getgenv)=="function" and getgenv()) or _G
 if env.FullHiveLoaderBusy or env.FullHiveReloadBusy then
     warn("[Feather] A script reload is already in progress")

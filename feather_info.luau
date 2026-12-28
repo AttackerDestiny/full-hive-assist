@@ -4,7 +4,7 @@ return function(H)
     local R,report={},H.report
     local closed=false
     local listeners,connections={},{}
-    local metrics={Updates=0,Wakes=0,Changes=0,Revision=0}
+    local metrics={Updates=0,Wakes=0,Changes=0,Revision=0,InventoryRevision=0}
     report.InfoUpdates=metrics
     local wake,previousHoney,ready,queueSample,waitingTimer
     local inventory,columns={},{}
@@ -34,6 +34,7 @@ return function(H)
         report.Honey=value
         local before=previousHoney
         previousHoney=value
+        if before~=nil and before~=value then report.HoneyRevision=(report.HoneyRevision or 0)+1 end
         local star=report.StarEggFunding
         if star and star.Target then
             star.Honey=value
@@ -55,7 +56,6 @@ return function(H)
                 changed("funded")
             end
         end
-        R.mark()
     end
     -- A completion and its deadline share one continuation. A late completion
     -- cannot resume a replacement worker or clear an outstanding request.
@@ -162,6 +162,7 @@ return function(H)
                 if itemChanged(name,n,0)then important=true end
             end
         end
+        if dirty then metrics.InventoryRevision+=1;report.InventoryRevision=metrics.InventoryRevision end
         report.RoyalJelly=s.Eggs.RoyalJelly or 0
         local q=type(s.Quests)=="table"and s.Quests or {}
         local b=type(s.BlenderState)=="table"and s.BlenderState or {}
@@ -179,7 +180,11 @@ return function(H)
             changed(hive and "hive"or conditions and "progression"or "inventory",hive or conditions)
         end
         ready=true
-        if dirty or important or conditions or hive or force then R.mark()end
+        -- Ordinary cache mutations remain visible through the short local UI
+        -- tick. Only objective/condition changes notify subscribers, avoiding
+        -- a callback per token or honey increment while preserving immediate
+        -- planner wakes at meaningful thresholds.
+        if important or conditions or hive or force then R.mark()end
     end
     local function connect(signal,fn)
         if signal then connections[#connections+1]=signal:Connect(fn)end

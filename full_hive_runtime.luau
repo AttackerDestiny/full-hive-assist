@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.344"
+local SCRIPT_VERSION = "1.8.345"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3530,7 +3530,7 @@ end
 local function watchUI(gui,render,isVisible)
     -- Direct status writers include nested quest status. Compare only displayed
     -- scalar fields here, never scan the hive, native controls or UI tree.
-    local fields={"Activity","Phase","Stage","Error","CleanupError","PauseRequested","UnloadStatus",
+    local fields={"Activity","Phase","Stage","Error","CleanupError","PauseRequested","UnloadStatus","HoneyRevision","InventoryRevision",
         "RestartError","SettingsError","AtlasFeatureError","RoyalJelly","Slots","Actions","RoyalJellyUsed"}
     local bgFields={"Amulet","Fireflies","Quest","Vicious","CoconutCrab"}
     local last,dirty={},false

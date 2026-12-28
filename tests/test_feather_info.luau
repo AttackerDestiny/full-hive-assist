@@ -87,6 +87,7 @@ do
     local f=fixture()
     check(f.report.Honey==10 and f.report.RoyalJelly==4 and f.published==1,"Initial attach publishes current data")
     local initial=f.draws
+    local inventoryRevision=f.metrics.InventoryRevision
     for i=1,100 do
         f.events.ReceiveItems.OnClientEvent:fire()
         f.events.BeeLevelUp.OnClientEvent:fire()
@@ -94,18 +95,18 @@ do
     f.stats.Eggs.Oil=4
     check(f.reads==1 and #f.queue==1,"Bursts queue exactly one deferred cache read")
     f.flush()
-    check(f.reads==2 and f.draws==initial+1,"Deferred sample sees late in-place mutation")
+    check(f.reads==2 and f.metrics.InventoryRevision==inventoryRevision+1 and f.draws==initial,"Deferred sample sees late in-place mutation without render spam")
     f.heartbeat:fire(0.1)
     check(f.reads==2,"No per-frame cache scans")
     f.stats.Eggs.Oil=5
     f.events.GiveItemPackage.OnClientEvent:fire()
     f.flush()
-    check(f.draws==initial+2,"An event during heartbeat cooldown is retained")
+    check(f.metrics.InventoryRevision==inventoryRevision+2 and f.draws==initial,"An event during heartbeat cooldown is retained")
     f.stats.Eggs.Oil=6
     f.heartbeat:fire(0.11)
-    check(f.reads==4 and f.checks==1 and f.draws==initial+3,"Heartbeat catches unsignaled inventory change")
+    check(f.reads==4 and f.checks==1 and f.metrics.InventoryRevision==inventoryRevision+3 and f.draws==initial,"Heartbeat catches unsignaled inventory change")
     f.heartbeat:fire(0.2)
-    check(f.draws==initial+3 and f.published==1,"Unchanged cache publishes nothing")
+    check(f.draws==initial and f.published==1,"Unchanged cache publishes nothing")
     f.api.sample(f.stats,true)
     check(f.published==2 and f.metrics.Changes==0,"Forced publication does not wake unchanged planner")
 end
