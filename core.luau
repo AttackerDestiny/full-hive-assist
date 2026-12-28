@@ -20734,6 +20734,13 @@ local function clean(values)
     if type(values.AtlasFeatures)=="table"then
         out.AtlasFeatures={}
         for _,key in ipairs(featureKeys)do if type(values.AtlasFeatures[key])=="boolean"then out.AtlasFeatures[key]=values.AtlasFeatures[key]end end
+        local revision=tonumber(values.AtlasFeaturesRevision)or 0
+        if revision<2 then
+            out.AtlasFeatures.night=false
+            out.AtlasFeatures.killtunnelbear=false
+            revision=2
+        end
+        out.AtlasFeaturesRevision=revision
     end
     return out
 end
@@ -56034,7 +56041,7 @@ P.stages = {
 -- stays intact below that capacity; this catch-up intentionally puts Red
 -- before Blue in the order given by the newer instruction.
 P.planterCatchup={"Candy Planter","Red Clay Planter","Blue Clay Planter","TackyPlanter"}
-P.capacityRequirements={["Golden Gushers"]=36,["Pesticide Planter"]=45,["Porcelain Port-O-Hive"]=35,["Diamond Mask"]=40,["Coconut Canister"]=46}
+P.capacityRequirements={["Golden Gushers"]=36,["Pesticide Planter"]=45,["Porcelain Dipper"]=33,["Porcelain Port-O-Hive"]=35,["Diamond Mask"]=40,["Coconut Canister"]=46}
 P.inventoryRequirements={["Petal Belt"]={item="SpiritPetal",amount=1}}
 P.ownershipRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Coconut Canister"]="Diamond Mask",["Pesticide Planter"]="Diamond Mask",
     ["Red Clay Planter"]="Porcelain Dipper",["Blue Clay Planter"]="Porcelain Dipper"}

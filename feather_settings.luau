@@ -10,6 +10,13 @@ local function clean(values)
     if type(values.AtlasFeatures)=="table"then
         out.AtlasFeatures={}
         for _,key in ipairs(featureKeys)do if type(values.AtlasFeatures[key])=="boolean"then out.AtlasFeatures[key]=values.AtlasFeatures[key]end end
+        local revision=tonumber(values.AtlasFeaturesRevision)or 0
+        if revision<2 then
+            out.AtlasFeatures.night=false
+            out.AtlasFeatures.killtunnelbear=false
+            revision=2
+        end
+        out.AtlasFeaturesRevision=revision
     end
     return out
 end

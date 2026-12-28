@@ -1088,7 +1088,7 @@ return function(P,workerSource,BlenderReceipt)
         check(#filtered==1 and filtered[1]==other,"Crafting ignores obsolete badge metadata while preserving other conditions")
         check(#P.craftingRequirements(nil)==0 and P.craftingRequirements("bad")==nil,"Absent recipe metadata is allowed but malformed metadata fails closed")
         for _,stage in ipairs(P.stages)do check(stage.gate==0,"Default gear stages never impose custom bee counts")end
-        check(P.capacityRequirements["Pesticide Planter"]==45 and P.inventoryRequirements["Petal Belt"].amount==1,"Latest requested Pesticide capacity and Petal inventory gates remain explicit")
+        check(P.capacityRequirements["Pesticide Planter"]==45 and P.capacityRequirements["Porcelain Dipper"]==33 and P.inventoryRequirements["Petal Belt"].amount==1,"Latest requested Pesticide capacity and Petal inventory gates remain explicit")
     end
     if workerSource then
         local source=assert(workerSource:match("(    local function craft%(a,c,s%).-)\n    local function collect"))
@@ -1622,5 +1622,6 @@ return function(P,workerSource,BlenderReceipt)
     end
     return {passed=passed}
 end
+
 
 
