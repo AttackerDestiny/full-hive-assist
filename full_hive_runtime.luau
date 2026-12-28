@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.331"
+local SCRIPT_VERSION = "1.8.332"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -508,7 +508,19 @@ end
 local lastInteractionPart
 local function near(part)
     local gap=distance(part)
-    if gap<=math.min(Config.NearDistance,6)then lastInteractionPart=part;return end
+    local inside=gap<=math.min(Config.NearDistance,6)
+    if inside and part.Name=="Part"and part:GetFullName()==ProgressionPolicy.shopPaths.DiamondMaskShop then
+        local p=root().Position
+        local localPos=part.CFrame:PointToObjectSpace(p)
+        local params=RaycastParams.new()
+        params.RespectCanCollide=true
+        params.FilterDescendantsInstances={player.Character}
+        local floor=workspace:Raycast(p,Vector3.new(0,-6,0),params)
+        inside=math.abs(localPos.X)<=part.Size.X/2 and math.abs(localPos.Z)<=part.Size.Z/2
+            and floor and floor.Instance==part and player.Character:FindFirstChildOfClass("Humanoid").FloorMaterial~=Enum.Material.Air
+        if inside and Report.Movement then Report.Movement.ShopFloorConfirmed=true end
+    end
+    if inside then lastInteractionPart=part;return end
     local movement=Report.Movement or {}
     movement.Destination=part:GetFullName();movement.Arrived=false
     movement.Distance=gap;movement.Failure="Lost proximity before action"
@@ -954,7 +966,8 @@ local function move(part,pickup)
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
     -- Gear shops use a walkable point inside the actual shop floor. Dispensers
     -- are rotated pads and keep their own center target.
-    interactionGoalPart=not pickup and shop and not destination:find(".round peace",1,true) and part or nil
+    interactionGoalPart=not pickup and shop and shop~="DiamondMaskShop"
+        and not destination:find(".round peace",1,true) and part or nil
     local blender=destination=="Workspace.Toys.Blender.Platform"
     local r=root()
     -- Hive and Blender pads are rotated: local Size.Y is not their world height.
@@ -1170,6 +1183,9 @@ end
 local function hiveHoneyReserve(s,excludeEvent)
     local reserve=Config.HoneyReserve
     if postStarRebuild(s)then return reserve end
+    if Report.SavingStarEggHoney and not env.FullHiveStarRunning then
+        reserve=math.max(reserve,Config.StarEggHoney)
+    end
     if progression then
         local decision=progression.inspect(s)
         reserve=math.max(reserve,decision.reserveHoney or 0)
@@ -1226,7 +1242,7 @@ local function plan(s,publishGoal)
     Report.StarEggRoute=ctx.legendaryRoute
     -- The exception activates only when the actual Star handoff is funded,
     -- has a verified egg budget and still has a missing gifted Mythic outcome.
-    local starEligible=slots>=44 and ctx.legendaryRoute=="eggs" and not Policy.hasCollectorUpgrade(cells)
+    local starEligible=p.starCollectorsHeld
         and(s.Honey or 0)>=(Config.StarEggHoney or 100000000000)
     local starCoverage=starEligible and StarState.coverage(cells,Types)
     if starEligible and StarState.budget(s,2)>0 and #starCoverage.missingMythics>0
@@ -1271,7 +1287,7 @@ local function plan(s,publishGoal)
         end
         if not invalid and not done then done,why,safe=Policy.reconcileRollTask(rollTask,current,cells,Types,p) end
         if invalid or done then
-            if why=="target-now-reserved" or why=="post-star-rebuild-complete"or p.layout50 and why=="layout-force-held" then
+            if why=="target-now-reserved" or why=="star-legendary-coverage" or why=="post-star-rebuild-complete"or p.layout50 and why=="layout-force-held" then
                 assert(not env.FullHivePending and not env.AutoHivePendingRequest
                     and not env.FullHiveUncertain and not env.AutoHiveUncertain
                     and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
@@ -2590,14 +2606,11 @@ local function mythicDiscoveryStep(s,p)
 end
 local function starReady(s,cells,ignoreHoney)
     Report.StarEggDeferred=nil
+    Report.StarEggMissing=nil;Report.StarEggBudget=nil
     local history=StarState.read(s)
     if Policy.legendaryRoute(history,s.Eggs.Star or 0)~="eggs" then return false end
-    if Policy.hasCollectorUpgrade(cells) then
-        local bubble=Policy.count(cells,"Bubble")-Policy.count(cells,"Bubble",true)
-        local frosty=Policy.count(cells,"Frosty")-Policy.count(cells,"Frosty",true)
-        Report.StarEggDeferred=string.format("Before saving %.0fB for Star Eggs: upgrade %d normal Bubble and %d normal Frosty.",Config.StarEggHoney/1e9,bubble,frosty)
-        return false
-    end
+    local _,slots=scan(s)
+    if slots<44 or (s.Eggs.Star or 0)==0 then return false end
     local coverage=StarState.coverage(cells,Types)
     Report.StarEggPrerequisitesMissing=coverage.missing
     Report.StarEggMythicsMissing=coverage.missingMythics
@@ -2609,20 +2622,20 @@ local function starReady(s,cells,ignoreHoney)
         Report.StarEggDeferred="Existing Star Egg workflow requires an unlimited progression run"
         return false
     end
-    local _,slots=scan(s)
-    if slots<44 or not ignoreHoney and s.Honey<Config.StarEggHoney or (s.Eggs.Star or 0)==0 then return false end
     local budget,budgetReason=StarState.budget(s,2)
     if budget==0 then Report.StarEggDeferred=budgetReason;return false end
     local used=starEggUses(s)
     if used>=2 and (s.Eggs.Star or 0)~=1 then return false end
-    local missing={}
-    -- Honor the requested handoff trigger; the existing script owns its preparation rules.
-    for _,name in ipairs(Policy.legendary) do
-        if Policy.count(cells,name,true)==0 then missing[#missing+1]=name end
+    local missing=Policy.missingStarLegendaries(cells)
+    Report.StarEggMissing=missing
+    if #missing>0 then
+        Report.StarEggDeferred="Missing gifted Legendary bees: "..table.concat(missing,", ")
+        return false
     end
-    table.sort(missing); Report.StarEggMissing=missing
-    if #missing>0 then Report.StarEggDeferred="Missing gifted Legendary bees: "..table.concat(missing,", ") end
-    return #missing==0
+    -- This is entry to preparation. The embedded workflow independently
+    -- verifies the complete fresh gifted list immediately before each egg.
+    Report.StarEggBudget=budget
+    return ignoreHoney==true or s.Honey>=Config.StarEggHoney
 end
 local function useStarScript(s)
     if not jellyAvailable() then return false end
@@ -2632,6 +2645,7 @@ local function useStarScript(s)
         or hiveHoneyReserve(s)>Config.HoneyReserve) then release();return false end
     local cells=scan(s)
     if not starReady(s,cells) then release();return false end
+    if table.find(Report.StarEggPrerequisitesMissing,"Basic")then release();return false end
     previousSettings=previousSettings or jellyAvailable()
     if not previousSettings then release();return false end
     local used=starEggUses(s)
@@ -2682,6 +2696,7 @@ local function useStarScript(s)
         Report.Actions=Report.Actions+delta
     end
     Report.StarEggDeferred=child.DeferredReason
+    Report.StarEggFunding=nil;Report.SavingStarEggHoney=nil
     env.FullHiveJellyBatch=nil; Report.JellyBatch=nil
     release()
     return delta>0
@@ -2690,23 +2705,36 @@ end
 -- The embedded Star workflow owns spending once its normal entry gate is funded.
 local function starFundingStep(s)
     Report.SavingStarEggHoney=nil;Report.StarEggFunding=nil;Report.StarEggDeferred=nil
-    if rollTask or basicLock or discoveryLease or env.FullHivePending or env.FullHiveUncertain
+    if basicLock or discoveryLease or env.FullHivePending or env.FullHiveUncertain
         or env.AutoHivePendingRequest or env.AutoHiveUncertain
         or env.FullHiveStarRunning or env.AutoGiftedStarRunning then return false end
+    if rollTask and (type(rollTask)~="table"or rollTask.Reason~="convert-flexible")then return false end
     local cells,slots=scan(s)
     if not starReady(s,cells,true)then return false end
+    if rollTask then
+        -- Reconcile the exact leased coordinate through the normal task path.
+        -- An unfinished noncollector result must still finish its repair.
+        plan(s)
+        if rollTask then return false end
+    end
     -- Existing gear reservations retain their established priority.
     if progression and(not progression.allowsHive(s)or hiveHoneyReserve(s)>Config.HoneyReserve)then return false end
     local p=plan(s)
     Report.Stage=p.stage;Report.Slots=slots;Report.Bees=#cells;Report.Needs=p.needs
     Report.Honey=s.Honey;Report.RoyalJelly=s.Eggs.RoyalJelly or 0
     local target=Config.StarEggHoney
-    Report.StarEggFunding={Honey=s.Honey,Target=target,Missing=math.max(0,target-s.Honey),ReservedHoney=target}
+    Report.StarEggFunding={Honey=s.Honey,Target=target,Missing=math.max(0,target-s.Honey),ReservedHoney=target,
+        EggBudget=Report.StarEggBudget,PrerequisitesMissing=Report.StarEggPrerequisitesMissing}
     if s.Honey<target then
         Report.SavingStarEggHoney=true
-        return true,string.format("Saving honey for Star Eggs: %.2fB / %.0fB",s.Honey/1e9,target/1e9)
+        return true,string.format("Saving honey for Star Eggs: %.2fB / %.0fB (%.2fB remaining)",s.Honey/1e9,target/1e9,(target-s.Honey)/1e9)
     end
     if Config.DryRun then return true,"Star Egg entry funded (dry run)"end
+    if table.find(Report.StarEggPrerequisitesMissing or {},"Basic")then
+        if giftedBasic(s,cells,p)then return true end
+        return true,Report.JellyBlocked or "Star Egg preparation requires a gifted Basic Bee"
+    end
+    Report.Phase="star-eggs";Report.Activity="Checking gifted prerequisites for Star Eggs"
     if useStarScript(s)then return true end
     if Report.JellyBlocked then return true,Report.JellyBlocked end
     return true,"Rechecking Star Egg entry after travel"
@@ -2839,6 +2867,14 @@ local function run()
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if travelCheck()then s=refresh();continue end
         if hiveLandingCheck()then s=refresh();continue end
+        if not rebuildFirst then
+            local starFundingDid,starFundingWhy=starFundingStep(s)
+            if starFundingDid then
+                if Config.DryRun then Report.Phase="dry-run";return end
+                if starFundingWhy then waitFor(starFundingWhy)end
+                s=refresh();continue
+            end
+        end
         if background then
             local leveling,why=background.fullHiveLevel(s)
             if leveling then
@@ -2860,12 +2896,6 @@ local function run()
             if status then status.label="Paused while rebuilding hive; crafting resumes afterward" end
         end
         if not rebuildFirst then
-        local starFundingDid,starFundingWhy=starFundingStep(s)
-        if starFundingDid then
-            if Config.DryRun then Report.Phase="dry-run";return end
-            if starFundingWhy then waitFor(starFundingWhy)end
-            s=refresh();continue
-        end
         planningStarted=planningCheckpoint(planningStarted)
         if background and background.consumables(s)then s=refresh();continue end
         if progression then
@@ -3222,7 +3252,7 @@ local function readUIStatus()
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
-        jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")..FeatherWindUI.describeJelly(Report.JellyGoal),
+        jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")..FeatherWindUI.describeJelly(Report.JellyGoal,Report.StarEggFunding),
         nextSlot=FeatherWindUI.describeSlot(Report.Slots,Report.NextHiveSlotPrice),
         background="Amulets: "..tostring(bg.Amulet or "Inspecting")
             .."\nFireflies: "..tostring(bg.Fireflies or "Inspecting Sparkles quests")

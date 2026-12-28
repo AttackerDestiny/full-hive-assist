@@ -178,12 +178,28 @@ local jellyObjectives={
     ["final-surplus"]="Replacing a surplus bee in the final hive",
 }
 
-function UI.describeJelly(goal)
+function UI.describeJelly(goal,funding)
+    if funding then
+        local eggs=funding.EggBudget==1 and "1 Star Egg"or "2 Star Eggs"
+        local text="Gifted Legendary set complete • "..eggs
+        if funding.Missing>0 then
+            text..=string.format("\nSaving %.0fB honey • %s remaining",funding.Target/1e9,
+                funding.Missing<1e7 and tostring(math.ceil(funding.Missing))or string.format("%.2fB",funding.Missing/1e9))
+        else
+            text..="\nHoney saved • checking the hive before each egg"
+        end
+        if #(funding.PrerequisitesMissing or {})>0 then
+            text..="\nGifted bees still needed: "..table.concat(funding.PrerequisitesMissing,", ")
+        end
+        return text
+    end
     if not goal then return "Waiting for a hive plan" end
     local missing=goal.MissingFailsafes or {}
     local stage=goal.Stage and goal.Stage:gsub("^%l",string.upper) or "Hive"
     local objective
-    if not goal.HasTarget then
+    if goal.Reason=="star-egg-funding"then
+        objective="Gifted Legendary set complete • collector upgrades paused"
+    elseif not goal.HasTarget then
         objective="No eligible roll target"
     elseif goal.Reason=="layout50-surplus"and goal.TargetType=="Baby"and goal.BabyGoal and goal.BabyGoal<4 and goal.DiamondNeeded then
         objective="Replacing a surplus Baby for a gifted Diamond"

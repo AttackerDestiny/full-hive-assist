@@ -44,7 +44,7 @@ try {
     $code+='local Progression=compile('+(Literal 'progression_policy.luau')+')();local Facts=compile('+(Literal 'progression_facts.luau')+')()'+"`n"
     $code+='local Funds=compile('+(Literal 'progression_funds.luau')+')()'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_shop_without_jelly.luau')+')()(runtime,compile('+(Literal 'progression_runtime.luau')+')(),Funds,Progression,bundle);total+=r.passed;print("shopWithoutJelly",r.passed)end'+"`n"
-    $code+='do local r=compile('+(Literal 'tests/test_star_funding_runtime.luau')+')()(runtime);total+=r.passed;print("starFunding",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_star_funding_runtime.luau')+')()(runtime,P,T,compile('+(Literal 'star_progress.luau')+')());total+=r.passed;print("starFunding",r.passed)end'+"`n"
     $code+='local HatchReceipt=compile('+(Literal 'progression_hatch_receipt.luau')+')()'+"`n"
     $code+='local BlenderReceipt=compile('+(Literal 'progression_blender_receipt.luau')+')()'+"`n"
     $code+='local Amulets=compile('+(Literal 'amulet_policy.luau')+')();local QuestAssist=compile('+(Literal 'quest_assist_policy.luau')+')()'+"`n"

@@ -50,14 +50,15 @@ return function(H,nodes,handlers,report)
     end
     local offsets={Vector3.zero,Vector3.new(1.25,0,0),Vector3.new(-1.25,0,0),Vector3.new(0,0,1.25),Vector3.new(0,0,-1.25)}
     local function support(point,filter)
-        local first
+        local first,platform
         for _,offset in ipairs(offsets)do
             local hit=world:Raycast(point+offset+Vector3.new(0,3,0),Vector3.new(0,-12,0),filter)
             if not hit or not hit.Instance or not hit.Instance.CanCollide or hit.Normal.Y<.65
                 or math.abs(hit.Position.Y+3-point.Y)>3.5 or first and math.abs(hit.Position.Y-first.Y)>2 then return nil end
             first=first or hit.Position
+            platform=platform or hit.Instance
         end
-        return first+Vector3.new(0,3,0)
+        return first+Vector3.new(0,3,0),platform
     end
     local function endpoints(e,filter)
         if H.diamondAvailable()~=true then return nil end
@@ -159,8 +160,14 @@ return function(H,nodes,handlers,report)
             while active()or not ground()do check();H.wait()end
             check()
             state.LandingDistance=flat().Magnitude
-            assert(flat().Magnitude<=5 and math.abs(root.Position.Y-goal.Y)<=3
-                and support(root.Position,filter)and support(goal,filter),"Diamond landing missed")
+            -- A native glide can carry through the edge waypoint into the
+            -- middle of the same island. Verify the actual platform, then
+            -- walk to the next launch or the shop centre on the ground.
+            local standing,actualPart=support(root.Position,filter)
+            local expected,platform=support(goal,filter)
+            assert(standing and expected and actualPart==platform
+                and math.abs(root.Position.Y-goal.Y)<=3,"Diamond landing missed")
+            state.PlatformConfirmed=true
             state.Phase="landed";state.Landed=true
             status.DiamondCrossings=(status.DiamondCrossings or 0)+1
         end

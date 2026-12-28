@@ -212,6 +212,11 @@ function P.startRollTask(target, cells, plan)
 end
 -- The task belongs to one coordinate. Candidate sorting never ends a task.
 function P.rollTaskDone(task, cell, cells, types, plan)
+    if plan.starCollectorsHeld and task.Reason=="convert-flexible"and cell and cell.bee
+        and P.key(task)==P.key(cell) and not P.gifted(cell)
+        and (cell.bee.Type=="Bubble"or cell.bee.Type=="Frosty")then
+        return true,"star-legendary-coverage"
+    end
     if plan.discoveryLease and task.DiscoveryMythic and cell and cell.bee
         and P.key(task)==P.key(plan.discoveryLease)then
         if cell.bee.Type==task.DiscoveryMythic then return true,"discovery-target"end
@@ -427,6 +432,14 @@ function P.hasCollectorUpgrade(cells)
         if c.bee and not P.gifted(c) and (c.bee.Type=="Bubble" or c.bee.Type=="Frosty") then return true end
     end
     return false
+end
+function P.missingStarLegendaries(cells)
+    local missing={}
+    for _,name in ipairs(P.legendary)do
+        if P.count(cells,name,true)<1 then missing[#missing+1]=name end
+    end
+    table.sort(missing)
+    return missing
 end
 function P.refill(slots)
     if slots >= 50 then return 500000, 100000 end
@@ -691,7 +704,9 @@ function P.plan(cells, types, ctx)
         end
     end
     if ctx.layout50==true and P.layoutShyReduced(ctx.slots)then questRetired.Shy=true;slotCaps.Shy=1 end
-    local collectorFallback=P.refill(ctx.slots)>100 and ctx.collectorFallback==true
+    local starCollectorsHeld=stage=="late"and ctx.slots>=44 and ctx.legendaryRoute=="eggs"
+        and #P.missingStarLegendaries(cells)==0
+    local collectorFallback=not starCollectorsHeld and P.refill(ctx.slots)>100 and ctx.collectorFallback==true
     local recoveryMode,recoveryReason=P.recoveryMode(ctx.honey)
     local post = stage == "blue" or stage == "final"
     local forceQuotasReady=P.forceQuotasReady(cells,questRetired,ctx.slots,ctx.layout50)
@@ -699,7 +714,7 @@ function P.plan(cells, types, ctx)
     local failsafeGoalsActive=ctx.bubbleMaskOwned==true and (post or forceQuotasReady)
     local sixOnly=ctx.legendaryRoute=="six"
     local legendaryReady=(stage=="late" and (ctx.legendaryRoute==nil or ctx.legendaryRoute=="eggs" or sixOnly)
-        or post and sixOnly) and (post or not P.hasCollectorUpgrade(cells))
+        or post and sixOnly) and (post or starCollectorsHeld or not P.hasCollectorUpgrade(cells))
     local starLegendaryCollectors=ctx.legendaryRoute=="eggs" and ctx.slots>=44
         and (legendaryReady or ctx.activeRollTask and ctx.activeRollTask.LegendaryHunt==true
             and ctx.activeRollTask.LegendaryRoute=="eggs")
@@ -915,7 +930,7 @@ function P.plan(cells, types, ctx)
     local candidates, conversion = {}, {}
     for _, c in ipairs(cells) do
         if c.bee and not keep[P.key(c)] then candidates[#candidates+1] = c end
-        if not post and stage ~= "early" and c.bee and not P.gifted(c)
+        if not starCollectorsHeld and not post and stage ~= "early" and c.bee and not P.gifted(c)
             and (c.bee.Type == "Bubble" or c.bee.Type == "Frosty") then conversion[#conversion+1] = c end
     end
     local function priority(c)
@@ -1041,6 +1056,11 @@ function P.plan(cells, types, ctx)
     end
     if P.singleJelly(cells) or quotaRolling then mode="off" end
     if ctx.enforceGrowth and not growth.CanReroll then target=nil; reason="hive-growth" end
+    if starCollectorsHeld and not ctx.starPrepare then
+        -- The Star workflow owns any remaining prerequisite preparation.
+        -- Keep its safe candidate list intact, but do not start another roll.
+        target=nil;reason="star-egg-funding";legendaryHunt=false
+    end
     local capacityStatus=P.capacityStatus(cells,keep,needs,ctx.slots)
     return {stage=stage, keep=keep, protected=protected, temporary=temporary, needs=needs, candidates=candidates,
         giftedBasicCount=P.count(cells,"Basic",true),
@@ -1049,7 +1069,7 @@ function P.plan(cells, types, ctx)
         fallbackCandidates=fallbackCandidates, collectorFallback=not basicOnly and collectorFallback and #fallbackCandidates>0,
         recoveryGifted=recoveryMode=="gifted",
         target=target, mode=mode, reason=reason, babyGoal=babyGoal,legendaryHunt=legendaryHunt,legendaryRoute=ctx.legendaryRoute,
-        starLegendaryCollectors=starLegendaryCollectors==true,
+        starLegendaryCollectors=starLegendaryCollectors==true,starCollectorsHeld=starCollectorsHeld,
         complete=stage == "final" and ctx.slots == 50 and growth.Occupied == 50
             and #needs == 0 and not cleanupTarget and not capacityStatus.Conflict}
 end

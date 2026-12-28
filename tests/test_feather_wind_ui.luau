@@ -136,6 +136,10 @@ return function(adapter)
     check(UI.describeSlot(50,152902986)=="Hive capacity · Maximum reached","Hides obsolete quotes when the hive is full")
     check(registered["Overview/Paragraph/Jelly rolling"].desc=="Mid | Looking for gifted failsafe bees (Star Jelly)\nGifted failsafes missing: Cool, Frosty",
         "Shows the current roll objective and missing gifted failsafes")
+    local funding=UI.describeJelly({Stage="late",HasTarget=true,Reason="convert-flexible"},
+        {EggBudget=2,Target=100e9,Missing=54e9,PrerequisitesMissing={"Cool"}})
+    check(funding:find("2 Star Eggs",1,true)and funding:find("54.00B remaining",1,true)
+        and funding:find("Cool",1,true)and not funding:find("Upgrading",1,true),"Star funding replaces stale upgrade text without hiding missing gifts")
     check(UI.describeJelly({Stage="early",HasTarget=false})=="Early | No eligible roll target",
         "Waiting does not claim that an eligible roll exists")
     local overviewGear=registered["Overview/Paragraph/Gear target"]

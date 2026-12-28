@@ -12,7 +12,8 @@ return function(factory,createPath,data)
             for k,e in pairs(raw[id])do if k>=3402 and k<=3409 then links[id][k]=e end end
         end
         local missing,blocked,unequipped=false,false,false
-        local solid={CanCollide=true}
+        local solid,other={CanCollide=true},{CanCollide=true}
+        local wrongPlatform=false
         local gates={}
         local world={Map={},Decorations={},Gates=gates,Gravity=196.2,FindFirstChild=function()end,GetChildren=function()return{}end}
         function world:Raycast(p,d,params)
@@ -25,7 +26,8 @@ return function(factory,createPath,data)
                 elseif p.Z>=-353 and p.Z<=-336 and not(p.X>-339 and p.Z<=-349)then y=130.3
                 elseif p.Z<=-375 then y=129 end
             end
-            if y and p.Y>=y and p.Y+d.Y<=y then return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1},Instance=solid}end
+            if y and p.Y>=y and p.Y+d.Y<=y then return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1},
+                Instance=wrongPlatform and p.Z < -296 and other or solid}end
         end
         env.workspace=world
         local now,opened,presses,jumps,ticks=0,false,0,0,0
@@ -55,7 +57,7 @@ return function(factory,createPath,data)
                 elseif ticks==3 then
                     root.Position=Vector3.new(-340,141,-288);root.AssemblyLinearVelocity=Vector3.new(0,-10,-70)
                 else
-                    h.FloorMaterial="ground";root.Position=Vector3.new(-340,133,-292)
+                    h.FloorMaterial="ground";root.Position=Vector3.new(-340,133,-298.1)
                 end
             end}
         local D=factory(H,nodes,handlers,function()return report end)
@@ -88,8 +90,12 @@ return function(factory,createPath,data)
         check(not pcall(handlers.Diamond1,nodes[3405])and jumps==0,"Revalidate before native input");missing=false
         handlers.Diamond1(nodes[3405])
         check(jumps==1 and presses==2 and report.DiamondFlight.Landed and not opened,"One jump and one open/close pair")
+        check(report.DiamondFlight.LandingDistance>6 and report.DiamondFlight.PlatformConfirmed,"Landing deeper on the correct island succeeds")
+        root.Position=Vector3.new(-340,134,-265);ticks=0;wrongPlatform=true
+        check(not pcall(handlers.Diamond1,nodes[3405])and not report.DiamondFlight.Landed,"A different platform at identical height cannot confirm landing")
+        wrongPlatform=false
         root.Position=Vector3.new(-340,134,-265);ticks=0;stuck=true
-        check(not pcall(handlers.Diamond1,nodes[3405])and presses==4 and not report.DiamondFlight.Landed,
+        check(not pcall(handlers.Diamond1,nodes[3405])and presses==6 and not report.DiamondFlight.Landed,
             "Stuck model fails without repeated inputs")
     end
     local ok,err=pcall(run)

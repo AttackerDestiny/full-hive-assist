@@ -240,9 +240,23 @@ return function(from, to, useCannon, nodes, links, rejected)
         if hit and hit.Position and hit.Normal and hit.Normal.Y>.5 then return hit.Position+Vector3.new(0,3,0)end
         return point+Vector3.new(0,.5,0)
     end
+    -- The native Pro Shop descent is blank-labelled. Flat arrival there
+    -- would turn toward the door while still high above the landing.
+    local proDrop=supplied and cfg.goalPart and cfg.goalPart.Name=="Terrain"and cfg.goalPart.Parent
+        and cfg.goalPart.Parent.Name=="ProShop"and nodePositions[3421]and nodePositions[1782]
+        and (nodePositions[3421]-v(163,160,-154)).Magnitude<.1
+        and (nodePositions[1782]-v(169,66,-126)).Magnitude<.1
+    local proLanding
     local function groundEdge(a,b,label)
         if label~=""then return true end
         local first,last=standingNode(nodePositions[a]),standingNode(nodePositions[b])
+        if proDrop and a==3421 and b==1782 then
+            for _,offset in ipairs({Vector3.zero,v(1.25,0,0),v(-1.25,0,0),v(0,0,1.25),v(0,0,-1.25)})do
+                local hit=workspace:Raycast(nodePositions[b]+offset+v(0,4,0),v(0,-12,0),raycastParams)
+                if not hit or not hit.Normal or hit.Normal.Y<.65 or math.abs(hit.Position.Y-65)>2 then return false end
+            end
+            proLanding=last
+        end
         local rise=last.Y-first.Y
         local flat=Vector3.new(last.X-first.X,0,last.Z-first.Z).Magnitude
         -- A blank graph label cannot supply a jump up a cliff.
@@ -330,6 +344,28 @@ return function(from, to, useCannon, nodes, links, rejected)
             elseif not attachmentClear(previous,p)then return false end
             previous=p
         end
+        return true
+    end
+    -- Approach the Guild wedge straight on, leaving enough flat ground for
+    -- MoveTo to turn and settle before the follower issues its single jump.
+    local guild=cfg.goalPart
+    local guildEntry=supplied and guild and (guild.Name=="Floor"or guild.Name=="FloorMRoom")
+        and guild.Parent and guild.Parent.Name=="Walls"
+    local guildSteps={}
+    local function raisedJump(a,b)
+        local first,last=nodePositions[a],nodePositions[b]
+        if not(guildEntry and b==3292 and (last-v(-184,28,53)).Magnitude<.1
+            and (a==2528 and (first-v(-179,18,43)).Magnitude<.1
+                or a==2537 and (first-v(-166,18,43)).Magnitude<.1))then
+            return nightEdge(first,last)
+        end
+        local approach=standingNode(first)
+        local launch=v(-184,20,40)
+        local landing=standingNode(last)
+        if not attachmentClear(approach,launch)or workspace:Raycast(approach,launch-approach,gateParams)
+            or workspace:Raycast(launch,landing-launch,gateParams)
+            or not nightJump(launch,landing,true,true)then return false end
+        guildSteps[a]={{Position=launch,Label="",Steps=true},{Position=landing,Label="Jump",FromId=a,ToId=b}}
         return true
     end
 
@@ -423,7 +459,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                 and (link.label~="Night"or nightEdge(currentPosition,neighborPosition))
                 and (not link.stair or stairJump(currentNode,k,currentPosition,neighborPosition))
                 and (not link.shopStep or shopCrossing(currentNode))
-                and (link.shopStep or link.stair or not((link.label=="Jump"or link.label=="Jump1")and neighborPosition.Y-currentPosition.Y>5)or nightEdge(currentPosition,neighborPosition))
+                and (link.shopStep or link.stair or not((link.label=="Jump"or link.label=="Jump1")and neighborPosition.Y-currentPosition.Y>5)or raisedJump(currentNode,k))
                 and groundEdge(currentNode,k,link.label) then
 				local baseCost = currentG
 				local newCost
@@ -461,7 +497,13 @@ return function(from, to, useCannon, nodes, links, rejected)
 		else
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
             local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
-            if cameFromEntry.connection.shopStep then
+            if parent==3292 and guildSteps[cameFromEntry.parent]then
+                local steps=guildSteps[cameFromEntry.parent]
+                table.insert(pathPoints,1,steps[2])
+                table.insert(pathPoints,1,steps[1])
+            elseif proLanding and cameFromEntry.parent==3421 and parent==1782 then
+                table.insert(pathPoints,1,{Position=proLanding,Label="Drop",FromId=3421,ToId=1782})
+            elseif cameFromEntry.connection.shopStep then
                 local steps=shopSteps[cameFromEntry.parent].steps
                 for i=#steps,1,-1 do table.insert(pathPoints,1,table.clone(steps[i]))end
             elseif cameFromEntry.connection.stair and stairApproaches[cameFromEntry.parent]then
@@ -490,7 +532,9 @@ return function(from, to, useCannon, nodes, links, rejected)
         for i=1,#pathPoints-1 do
             local point,nextPoint=pathPoints[i],pathPoints[i+1]
             local id=point.ToId or point.StartId
-            if point.Label==""and (shopSteps[id]and nextPoint.Label=="Jump"
+            if point.Label==""and (guildSteps[id]and nextPoint==guildSteps[id][1]
+                or proLanding and id==3421 and nextPoint.Label=="Drop"
+                or shopSteps[id]and nextPoint.Label=="Jump"
                 or stairs[id]and nextPoint.FromId==id and nextPoint.Label=="Jump"
                 or cfg.shopGlide and cfg.shopGlide.launch(nextPoint.Label))then
                 point.Steps=true

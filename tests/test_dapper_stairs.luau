@@ -173,6 +173,62 @@ return function(factory,data)
         crossing(3461,3462,"PetalShopFloor",hill,{{V(-303,17,345),V(-311,32.5,345)}})
         crossing(3462,2059,"PetalShopFloor",hill,
             {{V(-324,32.9,349),V(-332,45.7,351)},{V(-332,45.7,351),V(-340,50,359)}})
+        do
+            local proNodes,proLinks={},{}
+            for _,id in ipairs({3421,1782,1781,2990})do proNodes[id]=nodes[id];proLinks[id]={}end
+            for id,list in pairs(proLinks)do
+                for k,edge in pairs(links[id])do if proNodes[k]then list[k]=edge end end
+            end
+            local map,missing={},false
+            env.workspace={Gates=gates,Map=map,Decorations={},FindFirstChild=function()end,
+                Raycast=function(_,p,d,filter)
+                    if filter.FilterDescendantsInstances[1]~=map or d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+                    if missing and p.X==170.25 and p.Z==-126 then return end
+                    local y=p.Y>155 and 157 or 65.096
+                    if p.Y>=y and p.Y+d.Y<=y then return {Position=V(p.X,y,p.Z),Normal={Y=1}}end
+                end}
+            local pro={vars={cannon=false,jumpshortcuts=false},preciseGoal=true,goalPart={
+                Name="Terrain",Parent={Name="ProShop"},Size=V(10,8,12),
+                CFrame={PointToObjectSpace=function(_,point)return point-nodes[2990]end}}}
+            local search=factory(proNodes,proLinks,pro)
+            local function path()return search(nodes[3421],nodes[2990],false)end
+            local route=assert(path(),"Pro Shop approach from upper platform")
+            check(route[1].Steps and route[2].Label=="Drop"and route[2].ToId==1782 and route[3].ToId==1781,
+                "Require grounded descent before turning to the Pro Shop entrance")
+            check(math.abs(route[2].Position.Y-68.096)<.01,"Pro Shop descent uses the measured ground")
+            missing=true;check(not path(),"Cached descent still needs current landing support")
+            missing=false;pro.goalPart=nil
+            check(path()[2].Label==""and proLinks[3421][1782].label=="","No Pro Shop drop override outside this trip")
+        end
+        for _,a in ipairs({2528,2537})do
+            local pts={[a]=nodes[a],[3292]=nodes[3292]}
+            local edges={[a]={[3292]=links[a][3292]},[3292]={[a]=links[3292][a]}}
+            local map,missing,blocked={},false,false
+            env.workspace={Gates=gates,Map=map,Decorations={},FindFirstChild=function()end,
+                Raycast=function(_,p,d,filter)
+                    if filter.FilterDescendantsInstances[1]~=map then
+                        if blocked and p.X==-184 and p.Z==40 then return {}end
+                        return
+                    end
+                    if d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+                    if missing and p.X==-182.75 and p.Z==40 then return end
+                    local y=p.Z<48.5 and 17 or 24.4
+                    if p.Y>=y and p.Y+d.Y<=y then return {Position=V(p.X,y,p.Z),Normal={Y=1}}end
+                end}
+            local guild={vars={cannon=false,jumpshortcuts=true},goalPart={Name="Floor",Parent={Name="Walls"},
+                Size=V(6,6,6),CFrame={PointToObjectSpace=function(_,point)return point-pts[3292]end}}}
+            local caps={jumpHeight=18,gravity=192.5,walkSpeed=26}
+            local search=factory(pts,edges,guild,nil,function()return caps end)
+            local function path()return search(pts[a],pts[3292],false)end
+            local route=assert(path(),"Guild wedge route from "..a)
+            check(route[1].Steps and route[2].Steps and (route[2].Position-V(-184,20,40)).Magnitude<.01,
+                "Precise grounded approach before Guild jump")
+            check(route[3].Label=="Jump"and (route[3].Position-V(-184,27.4,53)).Magnitude<.01,
+                "Jump straight onto the supported Guild wedge")
+            missing=true;check(not path(),"Narrow Guild takeoff rejected");missing=false
+            blocked=true;check(not path(),"Closed gate across the adjusted approach blocks Guild jump");blocked=false
+            caps.jumpHeight=6;check(not path(),"Low jump cannot reach the Guild wedge")
+        end
     end
     local ok,why=pcall(run)
     env.workspace=old
