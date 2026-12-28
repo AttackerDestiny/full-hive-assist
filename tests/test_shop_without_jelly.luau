@@ -28,7 +28,7 @@ return function(runtime,createWorker,Funds,policy,bundle)
         local stats={Honey=118795502,Eggs={SoftWax=9,Gumdrops=617,JellyBeans=13,MagicBean=15}}
         local pkg={Category="Eggs",Type="CandyPlanter",Amount=1}
         local catalog={gear={["Candy Planter"]={part=floor,package=pkg,shopName="DapperPlanterShop",
-            honey=5000000,items={SoftWax=5,Gumdrops=30,JellyBeans=5,MagicBean=5}}}}
+            honey=5000000,items={SoftWax=5,Gumdrops=30,JellyBeans=3,MagicBean=5}}}}
         local facts={capacity=33,occupied=33,honey=stats.Honey,inventory=stats.Eggs,inventoryKnown=true,
             ownedGearKnown=true,ownedGear={},conditions={},codesKnown=true,redeemedCodes={},craft=false}
         for _,name in ipairs(policy.codes)do facts.redeemedCodes[name]=true end
@@ -37,6 +37,8 @@ return function(runtime,createWorker,Funds,policy,bundle)
         local worker=createWorker({env=env,Report=report,Policy=policy,Funds=Funds,
             Config={AutoPurchase=true,AutoProgression=true,HoneyReserve=0,MaxActions=5},
             checkStop=function()end,buildFacts=function()return facts,catalog end,
+            collectDiamond=function()error("Optional pickup preempted the shop")end,
+            collectTreasures=function()error("Gummy Lair preempted the shop")end,
             move=function(part)acquire();arrived=part==floor end,
             near=function(part)assert(arrived and part==floor)end,
             assertAtlasPaused=function()assert(paused())end,release=release,
@@ -47,7 +49,7 @@ return function(runtime,createWorker,Funds,policy,bundle)
             Packages={CanPurchase=function()return true end,CanGive=function()return true end,
                 PurchaseRequirements=function()end,GetCost=function()return {
                     {Category="Honey",Amount=5000000},{Category="Eggs",Type="SoftWax",Amount=5},
-                    {Category="Eggs",Type="Gumdrops",Amount=30},{Category="Eggs",Type="JellyBeans",Amount=5},
+                    {Category="Eggs",Type="Gumdrops",Amount=30},{Category="Eggs",Type="JellyBeans",Amount=3},
                     {Category="Eggs",Type="MagicBean",Amount=5}} end},
             invoke=function(_,action,item)
                 assert(action=="Purchase"and item==pkg and arrived and paused())

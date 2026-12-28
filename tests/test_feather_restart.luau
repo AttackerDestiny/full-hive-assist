@@ -45,7 +45,7 @@ return function(R,loader)
             check(bypass==true,"Loader uses the bypass request flag")
             downloads+=1
             check(url:find("core.luau?reload=",1,true)~=nil,"Feather bundle is fetched from the published source")
-            return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock"
+            return "-- Full Hive Assist for Atlas / Arceus X Android / Potassium. mock\n-- Version: 1.8.328\n"
         end}
         local function compile(source)
             return function()called+=1;e.FullHiveRunning=true end
@@ -56,6 +56,10 @@ return function(R,loader)
         check(not e.FullHiveLoaderBusy and e.FullHiveRunning and e.FullHiveOfficialAtlasResult==nil,"Assist startup never dispatches or fabricates Atlas startup")
         e.FullHiveRunning=false
         check(launch()and called==2 and downloads==2 and atlasCalls==0,"Reload only downloads the Feather bundle")
+        e.FullHiveVersion="1.8.328"
+        check(launch()and called==2,"The same active version is not launched twice")
+        e.FullHiveVersion="1.8.327"
+        check(launch()and called==3,"Re-execute hands a new version to the serialized restart flow")
     end
     return {passed=passed}
 end
