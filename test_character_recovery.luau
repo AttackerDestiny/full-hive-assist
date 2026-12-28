@@ -19,7 +19,8 @@ return function(runtime)
         local r={Stage="early",Phase="waiting-movement",Activity="Jelly Dispenser · No accessible Atlas walking route. Atlas resumed.\n"..line,
             ActiveTarget={X=3,Y=6,Reason="fixed-targets"},Counts={Baby=1,Music=2,Shy=3,Bubble=4,Frosty=2,NormalBasic=1},
             RefillAmount=1,Actions=0,RoyalJellyUsed=3}
-        local read=make(r,setmetatable({},{__index=function()return function()return ""end end}))
+        local read=make(r,setmetatable({inventorySummary=function(_,_,refill)return "? slots","0 jelly","? slots | 0 jelly | "..refill end},
+            {__index=function()return function()return ""end end}))
         local status=read()
         check(status.gear:find(r.Activity,1,true)and status.activity==r.Activity,"Movement diagnostic remains visible while busy")
         check(status.progress:find("Slot (3,6)",1,true)and status.progress:find("Baby 1/4 | Music 2/4 | Shy 3/3",1,true)

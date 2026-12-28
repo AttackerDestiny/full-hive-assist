@@ -42,6 +42,7 @@ try {
     $settingsSource = Get-Content -LiteralPath feather_settings.luau -Raw
     $nativeFpsSource=Get-Content -LiteralPath feather_native_fps.luau -Raw
     $fpsSource=Get-Content -LiteralPath feather_fps.luau -Raw
+    $infoSource=Get-Content -LiteralPath feather_info.luau -Raw
     $tokenVisibilitySource = Get-Content -LiteralPath feather_token_visibility.luau -Raw
     $diamondPickupSource = Get-Content -LiteralPath diamond_pickup.luau -Raw
     $gatedPickupSource = Get-Content -LiteralPath gated_treasure_pickup.luau -Raw
@@ -116,6 +117,7 @@ try {
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
     $progressionSources="local NativeFeatherFPS=(function()`n$nativeFpsSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherFPS=(function()`n$fpsSource`nend)()`n"+$progressionSources
+    $progressionSources="local createFeatherInfo=(function()`n$infoSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
     $progressionSources="local DiamondPickup = (function()`n$diamondPickupSource`nend)()`n"+$progressionSources
     $progressionSources="local GatedTreasurePickup = (function()`n$gatedPickupSource`nend)()`n"+$progressionSources

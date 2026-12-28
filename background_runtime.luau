@@ -344,6 +344,15 @@ return function(H)
     local levelTarget
     local feedQuest=H.QuestFeed({
         level=function(s)return levelTarget(s)end,
+        goal=function(item,count,available,stock)
+            if type(item)~="string"or type(count)~="number"or type(available)~="number"or type(stock)~="number"then return end
+            report.QuestFoodGoals=report.QuestFoodGoals or {}
+            local required=math.max(0,stock-available)+count
+            local old=report.QuestFoodGoals[item]
+            if not old or required>old.Required then
+                report.QuestFoodGoals[item]={Item=item,Required=required}
+            end
+        end,
         blocked=function()return pending()or env.FullHiveStop or report.PauseRequested or not H.Config.AutoQuestAssist or H.Config.DryRun end,
         available=function(s,a)
             if a.mother then return H.questFoodAvailable(s,a.item) end
@@ -629,6 +638,7 @@ return function(H)
     end
     function R.level(s)
         if pending() or H.Config.DryRun or not H.Config.AutoQuestAssist then return false end
+        if report then report.QuestFoodGoals={}end
         local goal,bee,quantity=levelTarget(s)
         if not bee then return false end
         state.Quest=goal.quest.." | Level "..goal.level.." | "..math.max(bee.treats,quantity and quantity.remaining or 0).." Treats"
@@ -636,6 +646,7 @@ return function(H)
     end
     function R.step(s)
         if pending()then return false end
+        if report then report.QuestFoodGoals={}end
         local target,quests,res=R.inspect(s)
         local gearMoonReserve=H.moonCharmGearReserve and H.moonCharmGearReserve(s)or 0
         state.MoonCharmGearReserve=gearMoonReserve

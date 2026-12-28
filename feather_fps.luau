@@ -14,8 +14,14 @@ return function(H)
  local function visual(object)
   if object:IsA("BasePart")then set(object,"CastShadow",false);set(object,"Reflectance",0)end
  end
+ local function alreadyOptimized(object)
+  return object.CastShadow==false and object.Reflectance==0
+ end
  local function enqueue(object)
   if queued[object]then return end
+  -- Keep queue capacity for parts that still need a visual change.
+  local ok,skip=pcall(alreadyOptimized,object)
+  if ok and skip then return end
   if size>=4000 then dropped+=1;return end
   tail=tail%4000+1;pending[tail]=object;queued[object]=true;size+=1
  end

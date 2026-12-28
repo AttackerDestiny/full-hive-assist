@@ -75,7 +75,7 @@ return function(backgroundSource,runtime)
     end
     local waitSource=assert(runtime:match("(local function waitFor%(reason,seconds%).-)\nlocal function run"))
     local report={};local waited
-    local wait=assert(loadstring("return function(Report,release,task,Config) "..waitSource.." return waitFor end"))()(report,
+    local wait=assert(loadstring("return function(Report,release,infoUpdates,Config) "..waitSource.." return waitFor end"))()(report,
         function()releases+=1 end,{wait=function(seconds)waited=seconds end},{PollSeconds=3})
     wait("Waiting for refill")
     check(releases==2 and waited==3 and report.Phase=="waiting","A real refill wait resumes farming")

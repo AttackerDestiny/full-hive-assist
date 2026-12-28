@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.343"
+local SCRIPT_VERSION = "1.8.344"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -274,10 +274,12 @@ local dashboardConsoleBoundary={Log=consoleAtStart,Entry=consoleAtStart and cons
 Report.MovementMode=Config.MovementMode
 Report.PauseRequested=savedPreferences.AssistEnabled==false
 if env.FullHiveStartPaused~=nil then Report.PauseRequested=env.FullHiveStartPaused==true end
+local infoUpdates
 local function saveSettings()
     settingsStore.save(Config,not Report.PauseRequested)
     Report.SettingsError=settingsStore.error
     Report.SettingsFile=settingsStore.path
+    if infoUpdates then infoUpdates.settings()end
 end
 saveSettings()
 env.FullHiveStartPaused=nil -- One-time handoff for maintenance of a paused/stopped session.
@@ -286,6 +288,46 @@ local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStora
 local player, Events, Cache, Types, EggTypes
 local progression,atlasFarmOnly
 local background,shopFloor,atlasConditions
+do
+    local previousRevision=-1
+    local function publishHive(s)
+        if not Types then return end
+        local capacityKnown,capacity=pcall(Policy.hiveCapacity,s)
+        if not capacityKnown or type(capacity)~="number"or type(s.Honeycomb)~="table"then return end
+        local counts={Baby=0,Music=0,Shy=0,Bubble=0,Frosty=0,Tadpole=0,Buoyant=0,
+            NormalBasic=0,GiftedTadpole=0,GiftedBuoyant=0}
+        local n=0
+        for _,col in pairs(s.Honeycomb)do
+            if type(col)=="table"then
+                for _,bee in pairs(col)do
+                    if type(bee)=="table"then
+                        local name=bee.Type
+                        n+=1
+                        if counts[name]then counts[name]+=1 end
+                        if name=="Basic"or name=="Tadpole"or name=="Buoyant"then
+                            local gifted=type(bee.Traits)=="table"and table.find(bee.Traits,"Gifted")~=nil
+                            if name=="Basic"then
+                                if not gifted then counts.NormalBasic+=1 end
+                            elseif gifted then counts["Gifted"..name]+=1 end
+                        end
+                    end
+                end
+            end
+        end
+        if n>capacity then return end
+        Report.Slots,Report.Bees,Report.Counts=capacity,n,counts
+        Report.DiscoveredGiftedTypes=FeatherWindUI.giftedDiscoveryCount(s,Types)
+    end
+    infoUpdates=createFeatherInfo({report=Report,defer=task.defer,delay=task.delay,cancel=task.cancel,
+        cache=function()return Cache:Get()end,publishHive=publishHive,
+        conditions=function(revision)
+            if previousRevision==revision or not atlasConditions or Report.PauseRequested
+                or env.FullHiveStop or not env.FullHiveRunning or env.FullHiveAtlasOwned then return end
+            local ok,accepted=pcall(atlasConditions,Cache:Get(),revision)
+            if not ok then Report.AtlasConditionError=tostring(accepted);previousRevision=revision
+            elseif accepted then previousRevision=revision;Report.AtlasConditionError=nil end
+        end})
+end
 local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
@@ -396,7 +438,7 @@ local function invokeRequest(remote, receiptBefore, ...)
         env.FullHiveUncertain=request -- Retain until operation-specific validation.
     end
     env.FullHivePending = request
-    local done, ok, values = false, false, nil
+    local done, ok, values, signal = false, false, nil, nil
     task.spawn(function()
         ok, values = pcall(function() return table.pack(remote:InvokeServer(table.unpack(args,1,args.n))) end)
         if not mutation then
@@ -405,9 +447,12 @@ local function invokeRequest(remote, receiptBefore, ...)
         end
         done=true
         if env.FullHivePending == request then env.FullHivePending=nil end
+        if signal then signal("completed")end
     end)
-    local deadline=os.clock()+(remote.Name=="ConstructHiveCellFromEgg" and 180 or 45)
-    while not done and os.clock()<deadline do task.wait(0.1) end
+    if not done then
+        infoUpdates.park(remote.Name=="ConstructHiveCellFromEgg"and 180 or 45,function(resume)signal=resume end)
+        signal=nil
+    end
     if not done and not mutation then
         lastTimedStatsRead=request
         Report.StatsReadFailure={Name=request.Name,Started=request.Started,At=os.time()}
@@ -440,6 +485,7 @@ local function refresh()
     end
     Cache:Set("BlenderState",s.BlenderState or nil)
     Cache:Set("IncomingAmulets",s.IncomingAmulets or nil)
+    infoUpdates.sample(s)
     return s
 end
 local function monitorStats()
@@ -2108,7 +2154,7 @@ local function initializeAtlasConditions()
         report=function(r)Report.AtlasConditions=r end,
         enabled=atlasFeatureEnabled,
         jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
-        blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
+        blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned or env.FullHiveReport~=Report
             or env.FullHivePending~=nil and env.FullHivePending.Name~="RetrievePlayerStats"or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
             or env.AutoHiveUncertain~=nil or env.FullHiveStarRunning or env.AutoGiftedStarRunning end,
         number=function(name,key)
@@ -2335,6 +2381,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     return s
 end
 local function refill()
+    Report.RefillHoneyRequired=nil
     local s=refresh()
     if progression and not progression.allowsHive(s) then return false end
     local _,cells=plan(s)
@@ -2344,8 +2391,9 @@ local function refill()
     local target=Report.RefillAmount
     local inventory=s.Eggs.RoyalJelly or 0
     local missing=target-inventory
-    if not Config.AutoPurchase or (s.Honey or 0)-hiveHoneyReserve(s)
-        <Policy.jellyCost(royalJellyPurchases(s),missing) then return false end
+    if not Config.AutoPurchase then return false end
+    local required=hiveHoneyReserve(s)+Policy.jellyCost(royalJellyPurchases(s),missing)
+    if (s.Honey or 0)<required then Report.RefillHoneyRequired=required;return false end
     local fallback=Report.CollectorFallback==true
     Report.Activity="Refilling Royal Jelly to "..target.." before starting a batch"
     while true do
@@ -2899,7 +2947,7 @@ local function starFundingStep(s)
     if progression and(not progression.allowsHive(s)or hiveHoneyReserve(s)>Config.HoneyReserve)then return false end
     local p=plan(s)
     Report.Stage=p.stage;Report.Slots=slots;Report.Bees=#cells;Report.Needs=p.needs
-    Report.Honey=s.Honey;Report.RoyalJelly=s.Eggs.RoyalJelly or 0
+    Report.Honey=Report.Honey or s.Honey;Report.RoyalJelly=s.Eggs.RoyalJelly or 0
     local target=Config.StarEggHoney
     Report.StarEggFunding={Honey=s.Honey,Target=target,Missing=math.max(0,target-s.Honey),ReservedHoney=target,
         EggBudget=Report.StarEggBudget,PrerequisitesMissing=Report.StarEggPrerequisitesMissing}
@@ -2919,7 +2967,7 @@ local function starFundingStep(s)
 end
 local function waitFor(reason,seconds)
     Report.Phase="waiting"; Report.Activity=reason
-    release(); task.wait(seconds or Config.PollSeconds)
+    release(); infoUpdates.wait(seconds or Config.PollSeconds)
 end
 -- Optional no-spend diagnostic, serviced only by the serialized main loop.
 local function travelCheck()
@@ -3023,11 +3071,7 @@ local function run()
     while not env.FullHiveStop do
         pauseCheckpoint()
         s=Cache:Get()
-        if not atlasConditions then initializeAtlasConditions()end
-        if atlasConditions then
-            local configured,why=pcall(atlasConditions,s)
-            if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
-        end
+        infoUpdates.sample(s)
         if Report.Actions>=Config.MaxActions or Report.RoyalJellyUsed>=Config.MaxRoyalJellies then break end
         local planningStarted=os.clock()
         local rebuildFirst=postStarRebuild(s)
@@ -3116,13 +3160,7 @@ local function run()
         Report.Growth=p.growth
         Report.CapacityStatus=p.capacityStatus
         hiveSlotFundingNeeded(s)
-        Report.RoyalJelly,Report.Honey=s.Eggs.RoyalJelly or 0,s.Honey
-        Report.DiscoveredGiftedTypes=FeatherWindUI.giftedDiscoveryCount(s,Types)
-        Report.Counts={Baby=Policy.count(cells,"Baby"),Music=Policy.count(cells,"Music"),Shy=Policy.count(cells,"Shy"),
-            Bubble=Policy.count(cells,"Bubble"),Frosty=Policy.count(cells,"Frosty"),
-            NormalBasic=Policy.count(cells,"Basic")-Policy.count(cells,"Basic",true),
-            Tadpole=Policy.count(cells,"Tadpole"),Buoyant=Policy.count(cells,"Buoyant"),
-            GiftedTadpole=Policy.count(cells,"Tadpole",true),GiftedBuoyant=Policy.count(cells,"Buoyant",true)}
+        infoUpdates.mark()
         Report.StarEggsUsed=starEggUses(s)
         if not Config.DryRun and Config.Layout50 and StarState.read(s).ready and Policy.rebuiltHive(cells,Types,slots)
             and not env.FullHiveRebuildMilestone and not rollTask and not basicLock
@@ -3407,9 +3445,20 @@ local function readUIStatus()
         progress..=string.format("\nBubble %d/4 | Frosty %d/4 | Normal Basic %d",c.Bubble,c.Frosty,c.NormalBasic)
     end
     local pg=Report.Progression or {}
+    local giftedTypes=Report.DiscoveredGiftedTypes
+    local uiStats={}
+    if Cache then
+        local ok,stats=pcall(function()return Cache:Get()end)
+        if ok and type(stats)=="table"then uiStats=stats;if Types and giftedTypes==nil then giftedTypes=FeatherWindUI.giftedDiscoveryCount(stats,Types)end end
+    end
+    if Report.Honey and uiStats.Honey~=Report.Honey then
+        uiStats=table.clone(uiStats);uiStats.Honey=Report.Honey
+    end
+    local gearTarget,gearRequirements=FeatherWindUI.describeGear(pg,false,uiStats)
     local status=pg.Status or {}
     local title=pg.Gear and ("Target: "..pg.Gear) or pg.AllMaterialDeferred and "Waiting for material drops or unlocks"
-        or pg.DeferredRequirementGear and next(pg.DeferredRequirementGear)and "Waiting for gear unlocks"or"Gear route complete"
+        or pg.DeferredRequirementGear and next(pg.DeferredRequirementGear)and "Waiting for gear unlocks"
+        or pg.Reason=="ordered-gear-complete"and "Gear route complete"or "Inspecting gear"
     local lines={title}
     if pg.ShopName then lines[#lines+1]="Shop · "..FeatherWindUI.shopLabel(pg.ShopName)end
     lines[#lines+1]=Report.Error and ("Stopped: "..tostring(Report.Error))
@@ -3418,7 +3467,7 @@ local function readUIStatus()
         or Report.Phase=="waiting-movement" and Report.Activity
         or status.label or pg.Reason or pg.Action or "Inspecting gear"
     if pg.Gear then
-        local requirements=FeatherWindUI.describeGear(pg,true):match("^[^\n]*\n(.*)$")
+        local requirements=(gearRequirements or FeatherWindUI.describeGear(pg,true,uiStats)):match("^[^\n]*\n(.*)$")
         if requirements then lines[#lines+1]=requirements end
     end
     if pg.FundsRequired and(pg.MissingRJ or pg.RequiredTickets)then
@@ -3428,7 +3477,7 @@ local function readUIStatus()
             return tostring(math.floor(n))
         end
         local missing=pg.RequiredTickets and(pg.RequiredTickets.." tickets")or(pg.MissingRJ.." jelly")
-        lines[#lines+1]="Need "..missing.." | Honey "..money(pg.Honey or 0).."/"..money(pg.FundsRequired)
+        lines[#lines+1]="Need "..missing.." | Honey "..money(uiStats.Honey or pg.Honey or 0).."/"..money(pg.FundsRequired)
     end
     local blender=Report.Blender
     if blender and blender.Recipe then
@@ -3436,16 +3485,9 @@ local function readUIStatus()
             ..(blender.Complete and "ready to collect" or math.ceil(blender.RemainingSeconds or 0).."s left")
     end
     local bg=Report.Background or {}
-    local slots=tostring(Report.Slots or "?").." slots"
-    local jelly=tostring(Report.RoyalJelly or 0).." jelly"
     local refill=(Report.QuotaInventoryOnly or Report.DiscoveryOwnedJelly or Report.RefillAmount==1)
         and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
-    local giftedTypes=Report.DiscoveredGiftedTypes
-    local uiStats={}
-    if Cache and Types then
-        local ok,stats=pcall(function()return Cache:Get()end)
-        if ok then uiStats=stats;if giftedTypes==nil then giftedTypes=FeatherWindUI.giftedDiscoveryCount(stats,Types)end end
-    end
+    local slots,jelly,metrics=FeatherWindUI.inventorySummary(uiStats,Report,refill)
     return {
         giftedTypes=giftedTypes,
         mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease),
@@ -3456,7 +3498,7 @@ local function readUIStatus()
             or (Report.PauseRequested and Report.Phase~="paused" and env.FullHiveRunning and "Pausing after the current action...")
             or Report.Activity or Report.Phase),
         progress=progress,gear=table.concat(lines,"\n"),
-        gearTarget=FeatherWindUI.describeGear(pg),
+        gearTarget=gearTarget,
         gearQueues=FeatherWindUI.describeQueues(pg),
         materialFarm=FeatherWindUI.describeMaterialFarm(Report.SuperMaterialFarm,
             Config.SuperMaterialFarm and not Config.DryRun,Report.PauseRequested or not env.FullHiveRunning,Report.CoconutSupply),
@@ -3472,7 +3514,7 @@ local function readUIStatus()
             .."\nQuest assist: "..tostring(bg.Quest or "Inspecting")
             .."\nVicious: "..tostring(bg.Vicious or "Waiting for Mother Bear completion")
             .."\nAtlas Coconut Crab: "..tostring(bg.CoconutCrab or "Waiting for Vicious level 12"),
-        slots=slots,jelly=jelly,refill=refill,metrics=slots.."  |  "..jelly.."  |  "..refill,
+        slots=slots,jelly=jelly,refill=refill,metrics=metrics,
         featureError=Report.SettingsError or Report.AtlasFeatureError,
         features=(function()
             local out={}
@@ -3486,15 +3528,48 @@ local function readUIStatus()
     }
 end
 local function watchUI(gui,render,isVisible)
+    -- Direct status writers include nested quest status. Compare only displayed
+    -- scalar fields here, never scan the hive, native controls or UI tree.
+    local fields={"Activity","Phase","Stage","Error","CleanupError","PauseRequested","UnloadStatus",
+        "RestartError","SettingsError","AtlasFeatureError","RoyalJelly","Slots","Actions","RoyalJellyUsed"}
+    local bgFields={"Amulet","Fireflies","Quest","Vicious","CoconutCrab"}
+    local last,dirty={},false
+    local function track(key,value)
+        if last[key]~=value then last[key]=value;dirty=true end
+    end
+    local function changed()
+        dirty=false
+        for _,key in ipairs(fields)do track(key,Report[key])end
+        local bg=Report.Background
+        for _,key in ipairs(bgFields)do track(key,bg and bg[key])end
+        local star=env.FullHiveStarRunning and env.AutoGiftedStarReport
+        track("Star",star and (star.Error or star.Activity or star.Phase))
+        track("HideTokens",Config.HideTokens)
+        track("TokenStatus",Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status))
+        track("SuperMaterialFarm",Config.SuperMaterialFarm)
+        local farm=Report.SuperMaterialFarm
+        track("FarmField",farm and farm.currentField)
+        track("FarmItem",farm and farm.item)
+        track("FarmInventory",farm and farm.held)
+        track("FarmError",farm and farm.error)
+        track("FeatureSettings",Config.AtlasFeatures)
+        track("FeatureRevision",Config.AtlasFeaturesRevision)
+        return dirty
+    end
+    local tickUI,close=FeatherWindUI.watchStatus({
+        subscribe=infoUpdates.subscribe,clock=os.clock,defer=task.defer,delay=task.delay,
+        alive=function()return gui.Parent~=nil end,visible=isVisible or function()return true end,
+        changed=changed,finished=function()return not env.FullHiveRunning end,
+        draw=function()
+            changed()
+            local state=readUIStatus()
+            if gui.Parent then render(state)end
+            return state.finished
+        end,
+    })
+    gui.Destroying:Connect(close)
     task.spawn(function()
-        while gui.Parent do
-            if not isVisible or isVisible() or not env.FullHiveRunning then
-                local state=readUIStatus()
-                render(state)
-                if state.finished then break end
-            end
-            task.wait(0.75)
-        end
+        while tickUI()do task.wait(0.2)end
     end)
 end
 local function setAssistEnabled(enabled)
@@ -3632,7 +3707,7 @@ local function startMaterialFarmBackground()
             fpsVisuals.set(Config.UltraFPS and not Config.DryRun)
             Report.FPS=Config.UltraFPS and not Config.DryRun and fpsVisuals.step()or{Enabled=false}
             if atlasConditions then
-                local configured,why=pcall(atlasConditions,Cache:Get())
+                local configured,why=pcall(atlasConditions,Cache:Get(),Report.InfoUpdates.Revision)
                 if not configured then Report.AtlasConditionError=tostring(why)else Report.AtlasConditionError=nil end
             end
             Report.MaterialFarmBackgroundAt=os.time()
@@ -3683,10 +3758,12 @@ local ok,err=xpcall(function()
     initializeModules()
     initializeProgression()
     initializeAtlasConditions()
+    infoUpdates.attach(player,Events,game:GetService("RunService").Heartbeat)
     startMaterialFarmBackground()
     startDashboardPublisher()
     runWithCharacterRecovery()
 end,function(e) return tostring(e) end)
+infoUpdates.destroy()
 if dashboardPublisher then dashboardPublisher.stop()end
 if dashboardThread then pcall(task.cancel,dashboardThread)end
 release()

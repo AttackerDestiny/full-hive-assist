@@ -20,6 +20,14 @@ return function(H)
             if type(available)~="number" or not(available>=1) then return end
             if not action.mother then count=math.min(count,available) end
             if count<1 or count%1~=0 or count>available or count>(stats.Eggs[action.item]or 0) then return end
+            -- Publish the effective stock threshold for the passive information
+            -- watcher. `available` already excludes reserved food, so the
+            -- planner wakes when the owned stock can cover those reservations
+            -- plus this complete batch. This is read-only and never authorizes
+            -- a partial feed.
+            if H.goal then
+                H.goal(action.item,count,available,stats.Eggs[action.item]or 0)
+            end
             if not chosen then
                 for _,c in ipairs(H.cells(stats))do
                     local b=c.bee

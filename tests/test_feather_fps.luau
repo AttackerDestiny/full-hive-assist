@@ -24,14 +24,29 @@ return function(factory)
  check(rendering.QualityLevel==10 and lighting.GlobalShadows and effect.Enabled and terrain.WaterWaveSize==1,"Original render settings restored")
  check(disconnected==2,"Unload disconnects every owned listener")
  local many={};for i=1,4100 do many[i]=object("Part",{CastShadow=true,Reflectance=.5})end
- root.QueryDescendants=function()return many end
+ local discovery={}
+ for i=1,4096 do discovery[i]=object("Part",{CastShadow=false,Reflectance=0})end
+ for _,item in ipairs(many)do table.insert(discovery,item)end
+ root.QueryDescendants=function()return discovery end
  local yields=0
  local r2=factory({world={FindFirstChild=function(_,name)if name=="Map"then return root end end},lighting=lighting,wait=function()yields+=1 end})
  r2.set(true);local sample=r2.step()
  check(sample.Queued==3936 and sample.Dropped==100,"Streaming queue is bounded at4000 instances")
  check(not many[64].CastShadow and many[65].CastShadow,"One poll applies at most64 parts/128 property writes")
- check(yields>=32,"Initial enumeration yields in128-instance chunks")
+ handlers[#handlers](discovery[1])
+ handlers[#handlers](many[65])
+ check(r2.step().Queued==3872,"No-op additions and duplicate changed parts consume no slots")
+ local shadow=object("Part",{CastShadow=true,Reflectance=0})
+ local reflection=object("Part",{CastShadow=false,Reflectance=.4})
+ handlers[#handlers](shadow);handlers[#handlers](reflection)
+ for i=1,61 do r2.step()end
+ check(not shadow.CastShadow and reflection.Reflectance==0,"Each single-property change still applies")
+ discovery[1].CastShadow=true
+ handlers[#handlers](discovery[1]);r2.step()
+ check(not discovery[1].CastShadow,"A previously skipped part can become eligible")
+ check(yields>=64,"Initial enumeration yields in128-instance chunks")
  local before=yields;r2.destroy()
  check(yields>before and many[64].CastShadow,"Restoration yields in bounded property chunks")
+ check(shadow.CastShadow and reflection.Reflectance==.4 and discovery[1].CastShadow,"Restore single-property changes")
  return{passed=n}
 end

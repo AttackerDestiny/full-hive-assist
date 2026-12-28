@@ -23,13 +23,23 @@ local function amount(value)
     return (digits:reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
 end
 
+function UI.inventorySummary(stats,report,refill)
+    local eggs=type(stats.Eggs)=="table"and stats.Eggs
+    local function display(n)return type(n)=="number"and amount(n)or "?"end
+    local jelly=display(eggs and (eggs.RoyalJelly or 0)or report.RoyalJelly).." jelly"
+    local honey=display(stats.Honey or report.Honey).." honey"
+    local tickets=display(eggs and (eggs.Ticket or 0)).." tickets"
+    local slots=display(report.Slots).." slots"
+    return slots,jelly,slots.."  |  "..honey.."  |  "..tickets.."\n"..jelly.."  |  "..refill
+end
+
 function UI.describeSlot(slots,price)
     if not slots then return "Next hive slot · Waiting for hive data" end
     if slots>=50 then return "Hive capacity · Maximum reached" end
     return "Slot "..(slots+1).." · "..(price and amount(price).." honey" or "Price unavailable")
 end
 
-function UI.describeGear(report,requirementsOnly)
+function UI.describeGear(report,requirementsOnly,stats)
     if not requirementsOnly and report.SSAFundedPriority then
         return report.Reason=="ssa-restore" and "Restoring borrowed bee before continuing gear preparation"
             or "SSA discovery first · gear preparation deferred"
@@ -43,7 +53,7 @@ function UI.describeGear(report,requirementsOnly)
     local lines={report.Gear}
     if report.DeferredGear then lines[#lines+1]="Deferred: "..report.DeferredGear end
     if status.gearHoney~=nil then
-        local have=report.Honey
+        local have=stats and stats.Honey or report.Honey
         local honey="Honey  "..(have and amount(have) or "?").." / "..amount(status.gearHoney)
         if have and have<status.gearHoney then
             honey=honey.."  ("..amount(status.gearHoney-have).." needed)"
@@ -56,11 +66,20 @@ function UI.describeGear(report,requirementsOnly)
     if status.gearMaterialsKnown and #materials==0 then lines[#lines+1]="No materials required" end
     for _,row in ipairs(materials) do
         local name=row.item:gsub("(%l)(%u)","%1 %2")
-        local line=name.."  "..(row.actual and amount(row.actual) or "?").." / "..amount(row.required)
+        local actual,deficit=row.actual,row.deficit
+        if stats and type(stats.Eggs)=="table"then
+            local held=stats.Eggs[row.item]or 0
+            if type(held)=="number"then
+                actual=held
+                deficit=math.max(0,row.required-held-row.queued)
+            end
+        end
+        local line=name.."  "..(actual and amount(actual) or "?").." / "..amount(row.required)
         if row.queued>0 then line=line.."  (+"..amount(row.queued).." crafting)" end
-        if row.deficit and row.deficit>0 then line=line.."  ("..amount(row.deficit).." needed)" end
+        if deficit and deficit>0 then line=line.."  ("..amount(deficit).." needed)" end
         lines[#lines+1]=line
     end
+    local requirements=table.concat(lines,"\n")
     if report.GearQueues and not requirementsOnly then
         lines[#lines+1]="Queues · "..#(report.GearQueues.A or {}).." honey / "..#(report.GearQueues.B or {}).." material"
         if report.MaterialFarmGear then lines[#lines+1]="Material prep: "..report.MaterialFarmGear
@@ -73,7 +92,9 @@ function UI.describeGear(report,requirementsOnly)
             lines[#lines+1]=report.QueueMaterialsReady and "Combined queue materials: ready" or "Preparing combined queue materials before Mythic feeding"
         end
     end
-    return table.concat(lines,"\n")
+    local target=report.GearQueues and not requirementsOnly and table.concat(lines,"\n")or requirements
+    if stats then return target,requirements end
+    return target
 end
 
 local shopLabels={BasicShop="Basic Shop",ProShop="Pro Shop",Mountaintop="Mountain Top Shop",
@@ -307,6 +328,55 @@ function UI.mountToggle(parent,overlay,onVisibility)
     UI.visibility(overlay,onVisibility,button,canActivate)
     overlay.Destroying:Connect(function() gui:Destroy() end)
     return button
+end
+
+-- Notifications never project stats or touch WindUI on the publisher's stack.
+-- One queued render consumes a burst. Changes during a yielding render stay dirty.
+function UI.watchStatus(H)
+    local dirty,scheduled,closed=true,false,false
+    local nextRender=0
+    local unsubscribe
+    local function close()
+        if closed then return end
+        closed=true
+        if unsubscribe then unsubscribe()end
+    end
+    local schedule
+    local function flush()
+        if closed then return end
+        if not H.alive()then close();return end
+        if not H.visible()then scheduled=false;return end
+        dirty=false
+        nextRender=H.clock()+0.25
+        local ok,finished=pcall(H.draw)
+        scheduled=false
+        if not ok then close();error(finished,0)end
+        if finished then close()elseif dirty then schedule()end
+    end
+    schedule=function()
+        if closed or scheduled then return end
+        local remaining=nextRender-H.clock()
+        scheduled=true
+        if remaining>0 then H.delay(remaining,flush)else H.defer(flush)end
+    end
+    local function invalidate()
+        if closed then return end
+        if not dirty then dirty=true;schedule()end
+    end
+    unsubscribe=H.subscribe(invalidate)
+    schedule()
+    return function()
+        if closed then return false end
+        if not H.alive()then close();return false end
+        if not H.visible()then
+            dirty=true
+            if H.finished()then close();return false end
+        elseif dirty or H.changed()or H.finished()then
+            dirty=true
+            schedule()
+        end
+        return true
+    end,close
 end
 
 function UI.mount(parent,overlay,version,callbacks)

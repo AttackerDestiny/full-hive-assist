@@ -60,8 +60,8 @@ return function(H)
         end
         cached[id]=result;return result
     end
-    return function(s)
-        if H.clock()<nextAt or H.blocked()then return end
+    local busy,appliedRevision
+    local function apply(s)
         nextAt=H.clock()+10
         if H.anchor then
             local current=assert(H.anchor(),"Atlas condition control anchor unavailable")
@@ -120,7 +120,18 @@ return function(H)
                 report.Controls[d.key]={Desired=d.value,Observed=after,Changed=before~=after}
             end)
             if not ok then report.Controls[d.key]={Desired=d.value,Error=tostring(why)}end
-            H.wait() -- Do not turn a full configuration pass into a frame stall.
+            if not ok or not report.Controls[d.key] or report.Controls[d.key].Changed then H.wait()end
         end
+        return not report.Deferred
+    end
+    return function(s,revision)
+        if busy or H.blocked()then return end
+        if H.clock()<nextAt and (revision==nil or revision==appliedRevision)then return true end
+        busy=true
+        local ok,complete=pcall(apply,s)
+        busy=false
+        if not ok then error(complete,0)end
+        if complete then appliedRevision=revision end
+        return complete
     end
 end

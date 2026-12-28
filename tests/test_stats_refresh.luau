@@ -2,6 +2,7 @@ return function(runtime)
  local source=assert(runtime:match('(local STATS_READ_TIMEOUT = {}.-)\nlocal function royalJellyPurchases'))
  local make=assert(loadstring('return function()'..
   'local now,calls=0,0;local queued=false;local worker;local env,Report={},{};local player={UserId=1};local game={JobId="job"};local rollTask,basicLock,discoveryLease;local state={Eggs={},Honeycomb={},Settings={},UnlockedCells=50};local native=state;local Policy={hiveCapacity=function(s)return s.UnlockedCells end};local Cache={Get=function()return state end,Set=function(_,k,v)state[k]=v end};local function checkStop()end;local os={clock=function()return now end,time=function()return now end};local task={spawn=function(f)if queued then worker=f else f()end end,wait=function(dt)now+=dt end};local Events={RetrievePlayerStats={Name="RetrievePlayerStats",InvokeServer=function()calls+=1;return native end}};'..
+  'local infoUpdates={sample=function()end,park=function(dt)now+=dt end};'..
   source..';return {refresh=refresh,monitor=monitorStats,env=env,report=Report,sentinel=STATS_READ_TIMEOUT,time=function(v)now=v end,queue=function(v)queued=v end,finish=function()local f=worker;worker=nil;f()end,read=function()return lastTimedStatsRead end,recover=function(r)recoveredStatsRead=r end,calls=function()return calls end,guard=function(v)rollTask=v end} end'))()
  local n=0;local function check(v,m)assert(v,m);n+=1 end
  local h=make();h.refresh();h.time(10);h.monitor()

@@ -48,6 +48,52 @@ return function(adapter)
     local UI=make(function(stage) if fail then error("unavailable") end; lastStage=stage; return wind end,
         {new=instance},{fromOffset=function(...) return {...} end,fromScale=function(...) return {...} end},
         {new=function(...) return {...} end},{fromRGB=function(...) return {...} end},{},function(identity)uiAccess=identity==8 end,{UserInputType={Touch="Touch",MouseButton1="MouseButton1",MouseMovement="MouseMovement"}})
+    do
+        local now,draws,cleanups,queued=0,0,0,nil
+        local notify
+        local visible,changed,finished=true,false,false
+        local function enqueue(delay,fn)
+            assert(not queued,"Duplicate render scheduled")
+            queued={at=now+delay,fn=fn}
+        end
+        local function flush()
+            local item=assert(queued)
+            queued=nil;now=item.at;item.fn()
+        end
+        local tickUI,close=UI.watchStatus({
+            clock=function()return now end,delay=enqueue,defer=function(fn)enqueue(0,fn)end,
+            subscribe=function(fn)notify=fn;return function()cleanups+=1 end end,
+            alive=function()return true end,visible=function()return visible end,
+            changed=function()return changed end,finished=function()return finished end,
+            draw=function()draws+=1;changed=false;if draws==2 then notify()end;return finished end,
+        })
+        check(draws==0 and queued.at==0,"Initial UI read is deferred without polling delay")
+        flush()
+        for i=1,100 do tickUI()end
+        check(draws==1 and not queued,"Unchanged status performs no further projection")
+        now=2
+        for i=1,100 do notify()end
+        check(draws==1 and queued.at==2,"Idle notifications defer once without running a projection")
+        flush()
+        check(draws==2 and queued.at==2.25,"Change during render is retained and rate-limited")
+        flush()
+        visible=false;tickUI();notify();tickUI()
+        check(draws==3 and not queued,"Hidden windows skip repeated reads")
+        visible=true;tickUI();flush()
+        check(draws==4,"Reopening refreshes the latest snapshot")
+        changed=true;tickUI();flush()
+        check(draws==5,"Direct activity changes refresh the window")
+        finished=true;tickUI();flush();close();notify()
+        check(draws==6 and cleanups==1 and not queued and not tickUI(),"Completion unsubscribes exactly once")
+        local stats={Honey=1200,Eggs={RoyalJelly=1234,Ticket=32,BlueExtract=11}}
+        local _,_,metrics=UI.inventorySummary(stats,{RoyalJelly=7,Slots=32},"Owned only")
+        check(metrics:find("1,200 honey",1,true)and metrics:find("1,234 jelly",1,true)and metrics:find("32 tickets",1,true),"Overview uses current cached resources")
+        local report={Gear="Diamond Mask",Honey=100,Status={gearHoney=1300,
+            materials={{item="BlueExtract",actual=5,queued=2,required=20,deficit=13}}}}
+        local target,requirements=UI.describeGear(report,false,stats)
+        check(target==requirements and target:find("100 needed",1,true)and target:find("7 needed",1,true)
+            and report.Status.materials[1].actual==5,"Fresh inventory updates deficits without changing planner facts")
+    end
     local parent,overlay,button=instance(),instance(),instance()
     local types={Basic={ID=1},Cool={ID=2},Music={ID=3}}
     check(UI.giftedDiscoveryCount({DiscGiftTypes={1,"Basic",2,"Music"}},types)==3,"Discovery deduplicates names and IDs")
