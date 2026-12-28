@@ -22,7 +22,12 @@ return function(H)
     return function(target,report,isCurrent)
         if H.canGlide()~=true then return nil end
         local character,h,root=H.character(),H.humanoid(),H.root()
-        if h.FloorMaterial==Enum.Material.Air or not h.AutoRotate or character:FindFirstChild('Glider')then return nil end
+        local function gliding()
+            if H.hasNativeGlider then return H.hasNativeGlider(character)end
+            return character:FindFirstChild('Glider')~=nil
+        end
+        if h.FloorMaterial==Enum.Material.Air or not h.AutoRotate or gliding()then return nil end
+        if H.hasNativeGlider and (not h.FloorMaterial or root:FindFirstChild('SteeringVelocity'))then return nil end
         local from=root.Position;local to=target;local delta=to-from
         local flat=Vector3.new(delta.X,0,delta.Z)
         if flat.Magnitude<20 or flat.Magnitude>90 or math.abs(delta.Y)>3 then return nil end
@@ -46,7 +51,6 @@ return function(H)
         local airborne=false;local finishing=false;local handedBack=false;local aligning=false
         local lastTick=H.clock();local lastDirection=flat
         local function owns()return H.character()==character and(not isCurrent or isCurrent())end
-        local function gliding()return character:FindFirstChild('Glider')~=nil end
         local function active()return gliding()or H.root():FindFirstChild('SteeringVelocity')~=nil end
         local function close()
             if sent and not closed and active()and owns()and H.clock()-lastInput>=.16 then

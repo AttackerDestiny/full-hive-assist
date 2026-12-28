@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.332"
+local SCRIPT_VERSION = "1.8.333"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -889,7 +889,7 @@ local function acquire()
         local c=player.Character;local h=c and c:FindFirstChildOfClass("Humanoid")
         local r=c and c:FindFirstChild("HumanoidRootPart")
         if not h or not r or h.Health<=0 then error(CHARACTER_UNAVAILABLE,0)end
-        if h.FloorMaterial~=Enum.Material.Air and not c:FindFirstChild("Glider")and not r:FindFirstChild("SteeringVelocity")then break end
+        if h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(c)and not r:FindFirstChild("SteeringVelocity")then break end
         Report.Activity="Waiting for Atlas to finish its current flight"
         game:GetService("RunService").Heartbeat:Wait()
     end
@@ -990,7 +990,7 @@ local function move(part,pickup)
     do
         if not featherWalk then
             featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
-                glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,
+                glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,hasNativeGlider=hasNativeGlider,
                     humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
                     canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
                 capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
@@ -2767,7 +2767,7 @@ local function travelCheck()
             end
             move(part);near(part)
             local character=player.Character;local h=character and character:FindFirstChildOfClass("Humanoid")
-            assert(h and h.FloorMaterial~=Enum.Material.Air and not character:FindFirstChild("Glider")
+            assert(h and h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(character)
                 and not root():FindFirstChild("SteeringVelocity"),"Audit grounded arrival not confirmed")
             result.Grounded=true
         end)
@@ -2799,7 +2799,8 @@ local function hiveLandingCheck()
         move(part);near(part)
         local character=player.Character
         local h=character and character:FindFirstChildOfClass("Humanoid")
-        assert(h and h.FloorMaterial~=Enum.Material.Air and not character:FindFirstChild("Glider"),"Native grounded arrival was not confirmed")
+        assert(h and h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(character)
+            and not root():FindFirstChild("SteeringVelocity"),"Native grounded arrival was not confirmed")
         request.Target=tostring(root().Position);request.HeldY=root().Position.Y
         request.Arrived=true
         release()

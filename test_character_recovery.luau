@@ -266,7 +266,7 @@ return function(runtime)
             local request={State='requested',Owner=7,Job='test'};local e={FullHiveLandingCheck=request}
             if flag then e[flag]={}end
             local report={Actions=4,RoyalJellyUsed=17};local moves=0;local releases=0
-            local run=make(e,report,function()return {Position={Y=4}}end,function(part)
+            local run=make(e,report,function()return {Position={Y=4},FindFirstChild=function()end}end,function(part)
                 check(part=='verified-pad',"Diagnostic uses the actual hive resolver")
                 moves+=1;report.Movement={LandingSurfaceY=1}
             end,function()releases+=1 end,{wait=function()end})

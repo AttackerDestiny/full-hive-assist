@@ -64,6 +64,25 @@ return function(factory,createPath,data)
         local cfg={vars={cannon=false,jumpshortcuts=false},shopGlide=D,diamondGoal=true}
         local path=createPath(nodes,links,cfg,nil,function()return{glider=not unequipped}end)
         local function forward()return path(nodes[3402],nodes[3409],false)end
+        do
+            local initial=world.Raycast
+            function world:Raycast(p,d,params)
+                if params.FilterDescendantsInstances[1]==gates or d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+                local y=p.Z < -245 and 203.1 or p.Z < -234 and 190 or 181.1
+                if p.Y>=y and p.Y+d.Y<=y then return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1},Instance=solid}end
+            end
+            local n,l={},{}
+            for _,id in ipairs({3398,3400,3401})do n[id]=all[id];l[id]={}end
+            l[3398][3400]=raw[3398][3400];l[3400][3401]=raw[3400][3401]
+            local caps={jumpHeight=14.6,gravity=192.5,walkSpeed=26}
+            local find=createPath(n,l,{vars={cannon=false,jumpshortcuts=true}},nil,function()return caps end)
+            local rise=assert(find(n[3398],n[3401],false))
+            check(rise[2].Steps and rise[2].Position.X==-30 and rise[3].Label=="Jump","Turn on ticket pad before jumping")
+            check(rise[4].Steps and rise[4].Position.Z==-238 and rise[5].Label=="Jump","Second climb starts on the ledge")
+            caps.jumpHeight=10
+            check(not find(n[3398],n[3401],false),"No approach without height for the second jump")
+            world.Raycast=initial
+        end
         local route=assert(forward(),"Diamond route unavailable")
         local labels={}
         for i,w in ipairs(route)do

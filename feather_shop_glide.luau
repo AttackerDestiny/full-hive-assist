@@ -86,7 +86,7 @@ return function(H,nodes,handlers,report)
             return H.character()==character and H.root()==root and (not registry or registry.Owner==owner)
         end
         local function active()
-            return character:FindFirstChild("Glider")~=nil or root:FindFirstChild("SteeringVelocity")~=nil
+            return hasNativeGlider(character)or root:FindFirstChild("SteeringVelocity")~=nil
         end
         local function ground()return h.FloorMaterial~=Enum.Material.Air end
         local function flat()
@@ -137,7 +137,7 @@ return function(H,nodes,handlers,report)
                 local frame=math.clamp(now-lastFrame,1/120,.1)
                 lastFrame=now
                 local d=flat()
-                if character:FindFirstChild("Glider")and root:FindFirstChild("SteeringVelocity")then
+                if hasNativeGlider(character)and root:FindFirstChild("SteeringVelocity")then
                     state.Opened=true
                     if not state.CloseSent then
                         state.Phase="gliding"

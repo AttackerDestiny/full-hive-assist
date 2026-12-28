@@ -59,6 +59,14 @@ crossing(3461,3462,v(-300,17,343),v(-324,33,349),{
     {Position=v(-311,32.5,345),Label="Jump"},{Position=v(-324,33,349),Label="",Steps=true}})
 crossing(3462,2059,v(-324,33,349),v(-340,48,359),{
     {Position=v(-332,45.7,351),Label="Jump"},{Position=v(-340,50,359),Label="Jump"}})
+-- The diagonal handoff from the ticket pad otherwise starts the jump
+-- already pressed against the sloping wall. Turn on the flat part of the pad.
+crossing(3398,3400,v(-34,184,-227),v(-39,194,-241),{
+    {Position=v(-30,184.1,-229),Label="",Steps=true},
+    {Position=v(-39,193,-238),Label="Jump"}})
+crossing(3400,3401,v(-39,194,-241),v(-38,206,-250),{
+    {Position=v(-39,193,-238),Label="",Steps=true},
+    {Position=v(-38,206.1,-249),Label="Jump"}})
 if cfg.shopGlide and pathNodes[3408]then
     local safe=cfg.shopGlide.position(3408)
     if safe~=pathNodes[3408]then
@@ -334,7 +342,7 @@ return function(from, to, useCannon, nodes, links, rejected)
         return true
     end
     local function shopCrossing(a)
-        if coconutLocked or a==3464 and caveLocked then return false end
+        if a~=3398 and a~=3400 and (coconutLocked or a==3464 and caveLocked)then return false end
         local previous=standingNode(nodePositions[a])
         for _,step in ipairs(shopSteps[a].steps)do
             local p=step.Position

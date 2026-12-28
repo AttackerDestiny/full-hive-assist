@@ -19,6 +19,7 @@ function Literal([string]$Path) {
 try {
     $code='local env=assert(loadstring('+(Literal 'tests/offline_runtime_shims.luau')+'))()'+"`n"
     $code+='local function compile(s) return assert(env.loadstring(s)) end'+"`n"
+    $code+='env.hasNativeGlider=compile('+(Literal 'feather_native_glider.luau')+')()'+"`n"
     $code+='local P=compile('+(Literal 'full_hive_policy.luau')+')()'+"`n"
     $code+='local T=compile('+(Literal 'tests/offline_bee_types.luau')+')()'+"`n"
     $code+='local runtime='+(Literal 'full_hive_runtime.luau')+"`n"

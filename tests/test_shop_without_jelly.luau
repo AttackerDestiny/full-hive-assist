@@ -16,8 +16,10 @@ return function(runtime,createWorker,Funds,policy,bundle)
         local function checkStop()end
         local Enum={Material={Air="air"}}
         local root={FindFirstChild=function()end}
+        local cosmetic={Name="Glider",IsA=function(_,class)return class=="Accessory"end}
         local player={Character={FindFirstChildOfClass=function()return {Health=100,FloorMaterial="ground"}end,
-            FindFirstChild=function(_,name)if name=="HumanoidRootPart"then return root end end}}
+            GetChildren=function()return{cosmetic}end,
+            FindFirstChild=function(_,name)if name=="HumanoidRootPart"then return root elseif name=="Glider"then return cosmetic end end}}
     ]]..take.."\n"..release.."\n"..jelly..[[
         return acquire,release,jellyAvailable,function()return paused end end
     ]]))()
