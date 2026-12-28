@@ -1,7 +1,7 @@
 -- Account-scoped preferences/passive planter checkpoints; request receipts are never serialized.
 local S={}
 local booleans={UltraFPS=true,UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true}
-local featureKeys={"jumpshortcuts","cannon","wealthclock","sproutsummoner","meteor","mega","night","extreme","polarbear","blackbear","pandabear","sciencebear","brownbear","spiritbear","killkingbeetle","killtunnelbear","killvicious","killwindy","killmondochick","lootmondo","highlvlpriority","maintain"}
+local featureKeys={"jumpshortcuts","cannon","wealthclock","sproutsummoner","meteor","mega","night","extreme","polarbear","blackbear","pandabear","sciencebear","brownbear","spiritbear","killkingbeetle","killtunnelbear","killvicious","killwindy","killmondochick","lootmondo","viciousmax","windymax","mondochicktime","highlvlpriority","maintain"}
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end
@@ -94,3 +94,4 @@ function S.new(H)
     return store
 end
 return S
+
