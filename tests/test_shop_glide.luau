@@ -73,6 +73,35 @@ return function(factory,createPath,data)
         local path=createPath(nodes,links,cfg,nil,function()return{glider=not unequipped}end)
         local function forward()return path(nodes[3402],nodes[3409],false)end
         do
+            local original=world.Raycast
+            local obstruction,gate=false,true
+            local roof={CanCollide=true}
+            function world:Raycast(p,d,params)
+                if params.FilterDescendantsInstances[1]==gates then return end
+                if d.Z>300 and obstruction and p.X>85 then return {Instance=other}end
+                if d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+                local y=p.Z>250 and 62.1 or 173
+                if p.Y>=y and p.Y+d.Y<=y then
+                    return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1},Instance=y==173 and solid or roof}
+                end
+            end
+            local n,l={[3173]=all[3173],[2488]=all[2488]},{[3173]={},[2488]={}}
+            local controls={}
+            H.starAvailable=function()return gate end
+            local glide=factory(H,n,controls,function()return report end)
+            local cfg={vars={cannon=false,jumpshortcuts=false},shopGlide=glide,starGoal=true}
+            local find=createPath(n,l,cfg,nil,function()return {glider=not unequipped}end)
+            local function cross()return find(n[3173],n[2488],false)end
+            local route=assert(cross(),"Star Hall route unavailable")
+            check(route[1].Steps and route[2].Label=="StarHallGlide"and controls.StarHallGlide,"Grounded Mountain Top departure")
+            cfg.starGoal=false;check(not cross(),"No glide to the roof on unrelated trips");cfg.starGoal=true
+            unequipped=true;check(not cross(),"Glider required to leave Mountain Top");unequipped=false
+            gate=false;check(not cross(),"Closed 25 Bee Gate prevents the trip")
+            check(not pcall(controls.StarHallGlide,n[2488])and jumps==0,"Recheck access before takeoff");gate=true
+            obstruction=true;check(not cross(),"Blocked side of Star Hall approach prevents departure")
+            world.Raycast=original
+        end
+        do
             local initial=world.Raycast
             function world:Raycast(p,d,params)
                 if params.FilterDescendantsInstances[1]==gates or d.X~=0 or d.Z~=0 or d.Y>=0 then return end

@@ -283,14 +283,30 @@ return function(H)
     local function canSpendHoney(s,cost)
         return s.Honey>=cost+H.honeyReserve(s)
     end
+    local deferredStar
     local function generate(name,s,expected,quest)
         if name=="Moon Amulet Generator"and H.moonGearReady and not H.moonGearReady(s)then
             state.MoonAmulet="Waiting for owned Cobalt Guard, Crimson Guard, Diamond Mask and Petal Belt"
             return false
         end
-        local t,part=toy(name,s);if not t then return false end
+        local star=name:match(" Star Amulet Generator$")~=nil
+        local t,part=toy(name,s)
+        if not t then
+            if star then deferredStar=name;state.Amulet=name.." · Waiting for generator access"end
+            return false
+        end
         if H.Config.DryRun then return false end
         if expected and expected.category=="Honey" and not canSpendHoney(s,expected.amount)then return false end
+        if star then
+            local ok,reachable=pcall(H.starReachable,part)
+            if not ok or reachable~=true then
+                deferredStar=name
+                state.Amulet=name.." · Waiting for a route to Star Hall"
+                return false
+            end
+            deferredStar=nil
+            if pending()or env.FullHiveStop or report.PauseRequested then return false end
+        end
         H.move(part);H.near(part);s=H.refresh()
         if pending()or #offers(s)>0 then H.release();return false end
         local again,freshPart=toy(name,s)
@@ -422,10 +438,12 @@ return function(H)
         end
         return false
     end
-    function R.allowsHive(s)
+    function R.allowsHive(s,ownedItem)
         if H.Config.AutoAmulets==false then return true end
         local target=A.starTarget(type(s.DiscGiftTypes)=="table"and #s.DiscGiftTypes or nil,(s.Amulets or{}).Star)
-        return target==nil or not canSpendHoney(s,target.price)
+        -- A deferred trip never consumes the reserved price. Only an item
+        -- already in inventory may proceed while that generator is funded.
+        return target==nil or not canSpendHoney(s,target.price)or (ownedItem==true and deferredStar==target.name)
     end
     local function treatMultiplier(s)
         local cells=H.scan(s)
@@ -677,6 +695,7 @@ return function(H)
                     state.Amulet..=string.format(" (%.0f%% / %.0f%% pollen)",state.StarPollenTotal*100,target.minimumPollenTotal*100)
                 end
                 if canSpendHoney(s,target.price) then
+                    deferredStar=nil
                     if generate(target.name,s,{category="Honey",amount=target.price})then return true end
                 end
             else

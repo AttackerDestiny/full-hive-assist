@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.337"
+local SCRIPT_VERSION = "1.8.338"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -490,6 +490,18 @@ end
 local CHARACTER_UNAVAILABLE = {}
 local MOVEMENT_TIMEOUT = {}
 local ATLAS_UNAVAILABLE = {}
+local function movementPlace(destination,shop)
+    if shop then return shop end
+    if destination:match("^Workspace%.HivePlatforms%.")or destination:match("^Workspace%.Honeycombs%.")then return "Own hive"end
+    return destination:match("^Workspace%.Toys%.(.-)%.Platform$")
+        or destination:match("%.([^.]+)%.Platform$")or destination:match("%.([^.]+)%.Terrain$")
+        or destination:match("[^.]+$")or destination
+end
+local function routeCoordinates(failure,from,target)
+    if not failure:find("No accessible Atlas walking route",1,true)then return end
+    return string.format("(%d,%d,%d) → (%d,%d,%d)",math.round(from.X),math.round(from.Y),math.round(from.Z),
+        math.round(target.X),math.round(target.Y),math.round(target.Z))
+end
 local function characterRoot()
     local c=player.Character
     local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -937,6 +949,110 @@ local function assistAreaAllowed(part)
     end
     return true
 end
+local starTravel={}
+function starTravel.available()
+    local stats=Cache:Get()
+    if stats.EquippedParachute~="Glider"or Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)~=true then return false end
+    local gate=ProgressionPolicy.shopGate(workspace.Gates,"25 Bee Gate",loadModule)
+    local req=gate and gate:FindFirstChild("Requirements")
+    local door=gate and gate:FindFirstChild("Door")
+    return req~=nil and door~=nil and door:IsA("BasePart")and not door.CanCollide and Reqs.Check(stats,loadModule(req))==true
+end
+function starTravel.prepare()
+    if not featherWalk then
+        featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
+            glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,hasNativeGlider=hasNativeGlider,
+                humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
+                canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
+            capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
+            data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
+            shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
+            starAvailable=starTravel.available,
+            diamondAvailable=function()
+                local shop=workspace.Shops:FindFirstChild("DiamondMaskShop")
+                local floor=shop and shop:FindFirstChild("Floor")
+                local part=floor and floor:IsA("ObjectValue")and floor.Value
+                local s=Cache:Get()
+                return part and part:GetFullName()==ProgressionPolicy.shopPaths.DiamondMaskShop
+                    and assistAreaAllowed(part)==true and s.EquippedParachute=="Glider"
+                    and Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},s)==true
+            end,
+            glideInput=function()
+                local controls=player.PlayerScripts:FindFirstChild("Controls")
+                local press=controls and type(getsenv)=="function"and getsenv(controls).onJumpRequest
+                assert(type(press)=="function","Native glider input unavailable")
+                atlasAccess(press)
+            end,
+            jump=function()
+                local controls=player.PlayerScripts:FindFirstChild("Controls")
+                assert(controls and type(getsenv)=="function","Native jump input unavailable")
+                local press=getsenv(controls).onJumpRequest
+                assert(type(press)=="function","Native jump controller unavailable")
+                local h=player.Character:FindFirstChildOfClass("Humanoid")
+                assert(h and h.FloorMaterial~=Enum.Material.Air,"Ordinary jump requires actual ground")
+                atlasAccess(press)
+                -- Controls owns parachute input; Roblox's normal Humanoid
+                -- jump flag supplies takeoff, as in the supplied Atlas source.
+                h.Jump=true
+            end,
+            drop=function(target)
+                local h=player.Character:FindFirstChildOfClass("Humanoid")
+                h:MoveTo(target)
+                local deadline=os.clock()+8
+                while (root().Position-target).Magnitude>10 or math.abs(root().Position.Y-target.Y)>3 or h.FloorMaterial==Enum.Material.Air do
+                    pauseCheckpoint();assert(os.clock()<deadline,"Native descent landing not confirmed")
+                    game:GetService("RunService").Heartbeat:Wait()
+                end
+            end,
+            alive=function(cfg)return (atlasWindow(uiParent())~=nil)and type(cfg.vars)=="table"end,
+            root=root,character=function()return player.Character end,
+            humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,
+            check=pauseCheckpoint,clock=os.clock,wait=function()game:GetService("RunService").Heartbeat:Wait()end,
+            gate=walkGate,closedGates=function()
+                local blocked={};local stats=Cache:Get()
+                for _,gate in ipairs(workspace.Gates:GetChildren())do
+                    local req=gate:FindFirstChild("Requirements")
+                    if req then
+                        local ok,allowed=pcall(function()return Reqs.Check(stats,loadModule(req))end)
+                        if not ok or allowed~=true then blocked[#blocked+1]=gate end
+                    end
+                end
+                return blocked
+            end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow,createFeatherShopGlide)
+    end
+end
+function starTravel.padHeight(part)
+    local cf,size=part.CFrame,part.Size
+    return math.abs(cf.RightVector.Y)*size.X/2+math.abs(cf.UpVector.Y)*size.Y/2
+        +math.abs(cf.LookVector.Y)*size.Z/2
+end
+function starTravel.reachable(part)
+    local character=player.Character
+    local r=characterRoot()
+    local h=character and character:FindFirstChildOfClass("Humanoid")
+    local function grounded()
+        return r and h and characterRoot()==r and h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air
+            and not hasNativeGlider(character)and not r:FindFirstChild("SteeringVelocity")
+    end
+    if not grounded()then return false end
+    local from=r.Position
+    local hall=from.X>=50 and from.X<=270 and from.Y>=62 and from.Y<=88 and from.Z>=250 and from.Z<=450
+    if not hall and not starTravel.available()then return false end
+    local target=part.Position+Vector3.new(0,starTravel.padHeight(part)+3,0)
+    local last=starTravel.blocked
+    if last and last.root==r and last.part==part and last.hall==hall and (last.target-target).Magnitude<.1
+        and last.power==h.JumpPower and last.speed==h.WalkSpeed and (last.from-from).Magnitude<32 then return false end
+    starTravel.prepare()
+    local path=featherPlan(target,{Destination=part:GetFullName()})
+    -- Equipment is only an eligibility check. Require a real route, and
+    -- don't repeat a failed search until the approach or capability changes.
+    if type(path)~="table"or #path==0 then
+        starTravel.blocked={root=r,part=part,hall=hall,target=target,from=from,power=h.JumpPower,speed=h.WalkSpeed}
+        return false
+    end
+    starTravel.blocked=nil
+    return grounded()and (r.Position-from).Magnitude<32 and (hall or starTravel.available())
+end
 local function move(part,pickup)
     -- Only a literal boolean opts into token pickup; ignore leaked helper varargs.
     pickup=pickup==true
@@ -966,7 +1082,7 @@ local function move(part,pickup)
     Report.Activity=pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
         or shop and ("Walking to "..FeatherWindUI.shopLabel(shop))
-        or "Moving to "..part.Name
+        or "Moving to "..movementPlace(destination)
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
     if hivePad and lastInteractionPart==part and hiveFloor()==part and distance(part)<=math.min(Config.NearDistance,6)then
         local h=player.Character:FindFirstChildOfClass("Humanoid")
@@ -983,9 +1099,7 @@ local function move(part,pickup)
     local blender=destination=="Workspace.Toys.Blender.Platform"
     local r=root()
     -- Hive and Blender pads are rotated: local Size.Y is not their world height.
-    local cf,size=part.CFrame,part.Size
-    local height=math.abs(cf.RightVector.Y)*size.X/2+math.abs(cf.UpVector.Y)*size.Y/2
-        +math.abs(cf.LookVector.Y)*size.Z/2
+    local height=starTravel.padHeight(part)
     local target=pickup and part.Position or part.Position+Vector3.new(0,height+3,0)
     -- Native shop Terrain parts describe the entire interaction volume, not a roof to stand on.
     if not pickup and part.Name=="Terrain"
@@ -1000,66 +1114,8 @@ local function move(part,pickup)
         Distance=(target-r.Position).Magnitude,Arrived=false,
         PreciseGoal=not pickup and (shop~=nil or hivePad or blender)}
     do
-        if not featherWalk then
-            featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
-                glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,hasNativeGlider=hasNativeGlider,
-                    humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
-                    canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
-                capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
-                data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
-                shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
-                diamondAvailable=function()
-                    local shop=workspace.Shops:FindFirstChild("DiamondMaskShop")
-                    local floor=shop and shop:FindFirstChild("Floor")
-                    local part=floor and floor:IsA("ObjectValue")and floor.Value
-                    local s=Cache:Get()
-                    return part and part:GetFullName()==ProgressionPolicy.shopPaths.DiamondMaskShop
-                        and assistAreaAllowed(part)==true and s.EquippedParachute=="Glider"
-                        and Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},s)==true
-                end,
-                glideInput=function()
-                    local controls=player.PlayerScripts:FindFirstChild("Controls")
-                    local press=controls and type(getsenv)=="function"and getsenv(controls).onJumpRequest
-                    assert(type(press)=="function","Native glider input unavailable")
-                    atlasAccess(press)
-                end,
-                jump=function()
-                    local controls=player.PlayerScripts:FindFirstChild("Controls")
-                    assert(controls and type(getsenv)=="function","Native jump input unavailable")
-                    local press=getsenv(controls).onJumpRequest
-                    assert(type(press)=="function","Native jump controller unavailable")
-                    local h=player.Character:FindFirstChildOfClass("Humanoid")
-                    assert(h and h.FloorMaterial~=Enum.Material.Air,"Ordinary jump requires actual ground")
-                    atlasAccess(press)
-                    -- Controls owns parachute input; Roblox's normal Humanoid
-                    -- jump flag supplies takeoff, as in the supplied Atlas source.
-                    h.Jump=true
-                end,
-                drop=function(target)
-                    local h=player.Character:FindFirstChildOfClass("Humanoid")
-                    h:MoveTo(target)
-                    local deadline=os.clock()+8
-                    while (root().Position-target).Magnitude>10 or math.abs(root().Position.Y-target.Y)>3 or h.FloorMaterial==Enum.Material.Air do
-                        pauseCheckpoint();assert(os.clock()<deadline,"Native descent landing not confirmed")
-                        game:GetService("RunService").Heartbeat:Wait()
-                    end
-                end,
-                alive=function(cfg)return (atlasWindow(uiParent())~=nil)and type(cfg.vars)=="table"end,
-                root=root,character=function()return player.Character end,
-                humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,
-                check=pauseCheckpoint,clock=os.clock,wait=function()game:GetService("RunService").Heartbeat:Wait()end,
-                gate=walkGate,closedGates=function()
-                    local blocked={};local stats=Cache:Get()
-                    for _,gate in ipairs(workspace.Gates:GetChildren())do
-                        local req=gate:FindFirstChild("Requirements")
-                        if req then
-                            local ok,allowed=pcall(function()return Reqs.Check(stats,loadModule(req))end)
-                            if not ok or allowed~=true then blocked[#blocked+1]=gate end
-                        end
-                    end
-                    return blocked
-                end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow,createFeatherShopGlide)
-        end
+        starTravel.prepare()
+        local from=root().Position
         local ok,why=pcall(featherWalk,target,Report.Movement)
         local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
         if h then h:MoveTo(root().Position)end
@@ -1067,6 +1123,7 @@ local function move(part,pickup)
             if why==PAUSE_REQUESTED or env.FullHiveStop then error(why,0)end
             failedTravelTarget=target
             Report.Movement.Failure=tostring(why);Report.Movement.FailurePosition=tostring(root().Position)
+            Report.Movement.RouteCoordinates=routeCoordinates(Report.Movement.Failure,from,target)
             error(MOVEMENT_TIMEOUT,0)
         end
         Report.Movement.Arrived=true;Report.LastMovementArrival=destination
@@ -1926,6 +1983,7 @@ local function initializeProgression()
             end)
         end
         background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,QuestFeed=createQuestFeed,LevelPolicy=HiveLevelPolicy,
+            starReachable=starTravel.reachable,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
             enabled=atlasFeatureEnabled,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,
@@ -2004,14 +2062,14 @@ local function spend(cell,item,validate,expectedTask,eventBee)
         or not eventBee and progression.allowsHive(preview,item))then
         Report.LastUnsentSpend={Item=item,Reason="progression-priority"};return false
     end
-    if not eventBee and background and not postStarRebuild(preview)and not background.allowsHive(preview)then
+    if not eventBee and background and not postStarRebuild(preview)and not background.allowsHive(preview,true)then
         Report.LastUnsentSpend={Item=item,Reason="amulet-priority"};return false
     end
     acquire(); move(hiveFloor()); near(hiveFloor())
     local s=refresh()
     if progression and not (eventBee and progression.eventCurrency(s,"Ticket")~=nil
         or not eventBee and progression.allowsHive(s,item)) then release();return false end
-    if not eventBee and background and not postStarRebuild(s)and not background.allowsHive(s) then release();return false end
+    if not eventBee and background and not postStarRebuild(s)and not background.allowsHive(s,true) then release();return false end
     local p,cells=plan(s)
     local current=find(cells,cell)
     if not current or not validate(current,cells,p,s) then
@@ -3072,7 +3130,7 @@ local function run()
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
             s=refresh(); continue
         end
-        Report.Phase="rolling"; Report.Activity=p.reason
+        Report.Phase="rolling"; Report.Activity=p.reason=="fixed-targets"and "Rolling for hive targets"or p.reason
         ensureRollTask(p)
         mode(item=="StarJelly" and "off" or p.mode,p)
         local taskCell=rollTask and {x=rollTask.x,y=rollTask.y} or p.target
@@ -3182,12 +3240,12 @@ local function runWithCharacterRecovery()
             Report.MovementRecoveries=(Report.MovementRecoveries or 0)+1
             Report.LastMovementFailure=movement
             Report.Phase="waiting-movement"
-            local place=movement.Shop
-                or destination:match("%.([^.]+)%.Terrain$") or destination:match("[^.]+$") or destination
+            local place=movementPlace(destination,movement.Shop)
             local why=movement.Requirement and ("requires "..movement.Requirement)
                 or tostring(movement.Failure or "no route"):gsub("^.-:%d+:%s*","")
             local point=movement.Waypoint and (" at step "..movement.Waypoint.."/"..tostring(movement.Waypoints)) or ""
             Report.Activity=place.." · "..why..point..". Atlas resumed."
+            if movement.RouteCoordinates then Report.Activity..="\n"..movement.RouteCoordinates end
             -- The failed trip is over. Atlas owns normal farming again. A new
             -- approach must actually be observed; elapsed time never retries it.
             local originalRoot=characterRoot()
@@ -3243,8 +3301,14 @@ local function readUIStatus()
         or string.format("Actions %d | Jelly used %d",Report.Actions,Report.RoyalJellyUsed)
     local active=Report.ActiveTarget
     if active then
-        progress=string.format("Slot (%d,%d) | %s",active.X,active.Y,
-            Report.CollectorFallback and (active.Reason=="gifted-collector-fallback" and "100-jelly gifted recovery" or "100-jelly collector recovery") or active.Reason)
+        local slot=string.format("Slot (%d,%d)",active.X,active.Y)
+        if Report.Stage=="early"then
+            progress=slot.." | "..progress
+        else
+            local label=Report.CollectorFallback and (active.Reason=="gifted-collector-fallback" and "100-jelly gifted recovery" or "100-jelly collector recovery")
+                or active.Reason=="fixed-targets"and "Hive targets"or active.Reason
+            progress=slot..(label and " | "..label or "")
+        end
     end
     if Report.Stage=="early" and c.Bubble then
         progress..=string.format("\nBubble %d/4 | Frosty %d/4 | Normal Basic %d",c.Bubble,c.Frosty,c.NormalBasic)
@@ -3281,7 +3345,8 @@ local function readUIStatus()
     local bg=Report.Background or {}
     local slots=tostring(Report.Slots or "?").." slots"
     local jelly=tostring(Report.RoyalJelly or 0).." jelly"
-    local refill=(Report.QuotaInventoryOnly or Report.DiscoveryOwnedJelly)and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
+    local refill=(Report.QuotaInventoryOnly or Report.DiscoveryOwnedJelly or Report.RefillAmount==1)
+        and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
     local giftedTypes=Report.DiscoveredGiftedTypes
     local uiStats={}
     if Cache and Types then

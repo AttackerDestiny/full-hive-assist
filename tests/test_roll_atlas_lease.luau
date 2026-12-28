@@ -23,6 +23,56 @@ return function(backgroundSource,runtime)
     check(step({Eggs={}})and generated==1,"Actually funded amulet work retains its existing priority")
     blocked=true
     check(not step({Eggs={}})and generated==1 and releases==1,"Pending work is not retried or released by passive step")
+    do
+        local helpers=assert(runtime:match("(function starTravel%.padHeight.-)\nlocal function move%(part,pickup%)"))
+        local factory=assert(loadstring("return function(starTravel,player,characterRoot,featherPlan) "..helpers.." return starTravel.reachable end"))()
+        local v=Vector3.new
+        local glider,plans,path=false,0,nil
+        local root={Position=v(-100,70,0),FindFirstChild=function()end}
+        local h={FloorMaterial="ground",JumpPower=75,WalkSpeed=25}
+        local player={Character={FindFirstChildOfClass=function()return h end,FindFirstChild=function()end}}
+        local part={Position=v(130,66,300),Size=v(6,2,6),CFrame={RightVector=v(1,0,0),UpVector=v(0,1,0),LookVector=v(0,0,1)},
+            GetFullName=function()return "Workspace.Toys.Gold Star Amulet Generator.Platform"end}
+        local access=factory({available=function()return glider end,prepare=function()end},player,function()return root end,
+            function(goal,report)
+                plans+=1
+                assert(goal.Y==70 and report.Destination==part:GetFullName())
+                return path
+            end)
+        check(not access(part)and plans==0,"Outside Star Hall without verified equipment, no planner work")
+        glider=true
+        check(not access(part)and plans==1,"Equipment does not authorize a disconnected Star Hall")
+        check(not access(part)and plans==1,"No repeated search at an unchanged approach")
+        root.Position=v(-60,70,0);path={{Position=v(130,70,300)}}
+        check(access(part)and plans==2,"A changed approach with a real planner route permits travel")
+        glider=false;root.Position=v(112,69,280)
+        check(access(part)and plans==3,"Grounded Hall trips can use a connected local path without a glider")
+        h.FloorMaterial=Enum.Material.Air
+        check(not access(part)and plans==3,"Preflight never interrupts native flight")
+    end
+    do
+        local generateSource=assert(backgroundSource:match("(    local function canSpendHoney.-)\n    local feedQuest"))
+        local allowSource=assert(backgroundSource:match("(    function R.allowsHive.-)\n    local function treatMultiplier"))
+        local factory=assert(loadstring("return function(H,state,A,env,report,toy,pending) local R={}\n"..generateSource.."\n"..allowSource.."\nreturn generate,R.allowsHive end"))()
+        local s={Honey=target.price+10,DiscGiftTypes={"A","B","C","D","E"}}
+        local state={ReserveHoney=target.price}
+        local part,toy={},{}
+        local moves,probes,admit=0,0,false
+        local work={Config={AutoAmulets=true},honeyReserve=function()return 10 end,
+            starReachable=function(p)assert(p==part);probes+=1;return admit end,
+            move=function(p)assert(p==part);moves+=1 end,near=function()end,refresh=function()return s end,release=function()end}
+        local generate,allows=factory(work,state,{starTarget=function()return target end},env,{},
+            function()return toy,part end,function()return moves>0 end)
+        local price={category="Honey",amount=target.price}
+        check(not allows(s,true),"Funded generator retains priority before admission")
+        check(not generate(target.name,s,price)and moves==0 and probes==1,"Disconnected generator never takes movement")
+        check(allows(s,true)and not allows(s)and state.ReserveHoney==target.price,"Owned hive items continue without releasing the honey reserve")
+        check(env.FullHiveRollTask==lease,"Deferred generator preserves the active slot")
+        s.Honey-=1
+        check(not generate(target.name,s,price)and probes==1,"Existing honey reserve runs before route planning")
+        s.Honey+=1;admit=true
+        check(not generate(target.name,s,price)and moves==1 and not allows(s,true),"Reachable generator regains priority and still checks pending work")
+    end
     local waitSource=assert(runtime:match("(local function waitFor%(reason,seconds%).-)\nlocal function run"))
     local report={};local waited
     local wait=assert(loadstring("return function(Report,release,task,Config) "..waitSource.." return waitFor end"))()(report,

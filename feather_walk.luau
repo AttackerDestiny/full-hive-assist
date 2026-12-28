@@ -55,20 +55,24 @@ return function(H,createPath,createFollow,createShopGlide)
     end
     assert(type(createFollow)=="function","Native Atlas follower unavailable")
     local follow
-    local function plan(target,report)
-        local b=binding();b.cfg.goalPart=H.goalPart and H.goalPart()or nil
-        if H.data and report then
-            b.cfg.preciseGoal=report.PreciseGoal==true
-            b.cfg.diamondGoal=report.Destination=="Workspace.Decorations.Diamond Mask Hall.Part"
+    local function configure(report)
+        local b=binding()
+        if H.data then
+            local destination=report and report.Destination or ""
+            b.cfg.preciseGoal=report and report.PreciseGoal==true or false
+            b.cfg.diamondGoal=destination=="Workspace.Decorations.Diamond Mask Hall.Part"
+            b.cfg.starGoal=destination:match("^Workspace%.Toys%..+ Star Amulet Generator%.Platform$")~=nil
+            if H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
         end
-        if H.data and H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
+        b.cfg.goalPart=not b.cfg.starGoal and H.goalPart and H.goalPart()or nil
+        return b
+    end
+    local function plan(target,report)
+        local b=configure(report)
         return b.find(H.root().Position,target,false)
     end
     local function walk(target,report)
-        local b=binding();currentReport=report;b.cfg.goalPart=H.goalPart and H.goalPart()or nil
-        if H.data then b.cfg.preciseGoal=report and report.PreciseGoal==true or false end
-        if H.data then b.cfg.diamondGoal=report and report.Destination=="Workspace.Decorations.Diamond Mask Hall.Part"or false end
-        if H.data and H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
+        local b=configure(report);currentReport=report
         if not follow then follow=createFollow({cfg=b.cfg,find=b.find,handlers=b.handlers,jump=b.jump,
             steer=H.steer,glide=H.glide,clear=H.clear,begin=function()end,root=H.root,humanoid=H.humanoid,character=H.character,
             clock=H.clock,wait=H.wait,check=H.check,gate=H.gate,call=H.call,

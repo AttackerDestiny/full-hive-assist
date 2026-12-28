@@ -542,7 +542,7 @@ return function(from, to, useCannon, nodes, links, rejected)
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
                 and (not link.shopFlight or capability.glider==true and
-                    cfg.shopGlide.admit(link.label,cfg.diamondGoal,startNode))
+                    cfg.shopGlide.admit(link.label,cfg.diamondGoal,startNode,cfg.starGoal))
                 and not(link.label=="DiamondGlider"and capability.glider~=true)
                 and not(gliderExits[link.label]and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")

@@ -7,6 +7,28 @@ return function(runtime)
     local checked=0
     local function check(value,message) assert(value,message); checked+=1 end
     do
+        local place,coords=assert(loadstring(helpers.."\nreturn movementPlace,routeCoordinates"))()
+        check(place("Workspace.HivePlatforms.Hive2.Platform")=="Own hive","Hive waiting status names the hive")
+        check(place("Workspace.Toys.Jelly Dispenser.Platform")=="Jelly Dispenser","Waiting status names the actual toy")
+        check(place("Workspace.Shops.Ticket.Terrain","Ticket Shop")=="Ticket Shop","Keep verified shop labels")
+        local from,target=Vector3.new(-66.49,125.705,-182.774),Vector3.new(50.9,4.2,-8.6)
+        local line=coords("walk:42: No accessible Atlas walking route",from,target)
+        check(line=="(-66,126,-183) → (51,4,-9)"and not coords("Walking blocked",from,target),"Show rounded coordinates only on missing routes")
+        local source=assert(runtime:match("(local function readUIStatus%(%).-)%s*local function watchUI"))
+        local make=assert(loadstring("return function(Report,FeatherWindUI) local Config,env,AtlasConditionPolicy={},{},{};local MythicDiscovery={status=function()end};"..source.." return readUIStatus end"))()
+        local r={Stage="early",Phase="waiting-movement",Activity="Jelly Dispenser · No accessible Atlas walking route. Atlas resumed.\n"..line,
+            ActiveTarget={X=3,Y=6,Reason="fixed-targets"},Counts={Baby=1,Music=2,Shy=3,Bubble=4,Frosty=2,NormalBasic=1},
+            RefillAmount=1,Actions=0,RoyalJellyUsed=3}
+        local read=make(r,setmetatable({},{__index=function()return function()return ""end end}))
+        local status=read()
+        check(status.gear:find(r.Activity,1,true)and status.activity==r.Activity,"Movement diagnostic remains visible while busy")
+        check(status.progress:find("Slot (3,6)",1,true)and status.progress:find("Baby 1/4 | Music 2/4 | Shy 3/3",1,true)
+            and status.progress:find("Bubble 4/4 | Frosty 2/4 | Normal Basic 1",1,true),"Active early slot keeps all quota counts")
+        check(status.refill=="Owned jelly only"and not status.metrics:find("1 / refill",1,true),"Single rolls never display a one-jelly refill")
+        r.Stage="mid";r.RefillAmount=50
+        check(not read().progress:find("fixed-targets",1,true)and read().refill=="50 / refill","Readable active slot and real batch amount")
+    end
+    do
         local body=assert(runtime:match('(local function planningCheckpoint%(started%).-)\nlocal function run%(%)'))
         local time,waits=0,0;local report={}
         local checkpoint=assert(loadstring('return function(Report,os,task) '..body..' return planningCheckpoint end'))()(report,{clock=function()return time end},{wait=function()waits+=1;time+=0.01 end})
