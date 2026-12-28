@@ -350,6 +350,22 @@ function UI.mount(parent,overlay,version,callbacks)
         local giftedTypes=statsTab:Paragraph({Title="Different Gifted type",Desc="Waiting for discovery data..."})
         local mythicProgress=statsTab:Paragraph({Title="SSA discovery",Desc="Waiting for post-Star preparation"})
         local controls=window:Tab({Title="Controls",Icon="settings"})
+        local featureTab=window:Tab({Title="Feature",Icon="settings"})
+        local featureControls={}
+        local featureUpdating=false
+        local featureStatus=featureTab:Paragraph({Title="Atlas feature management",Desc="All Atlas feature managers are enabled by default. Turn one off to leave its native Atlas setting unmanaged."})
+        local featureRows=callbacks.atlasFeatures and callbacks.atlasFeatures() or {}
+        local lastGroup
+        for _,feature in ipairs(featureRows)do
+            if feature.group~=lastGroup then
+                featureTab:Paragraph({Title=feature.group,Desc="Native Atlas controls"})
+                lastGroup=feature.group
+            end
+            featureControls[feature.key]=featureTab:Toggle({Title=feature.label,Icon="settings",Value=feature.enabled~=false,
+                Desc="Feather manages this Atlas feature when enabled.",Callback=function(value)
+                    if not featureUpdating and callbacks.setAtlasFeature then callbacks.setAtlasFeature(feature.key,value) end
+                end})
+        end
         local restarting=false
         controls:Button({Title="Re-execute script",Icon="repeat",Desc="Reload the latest source after a safe stop. Keeps paused accounts paused.",
             Callback=function()
@@ -433,6 +449,16 @@ function UI.mount(parent,overlay,version,callbacks)
                 update(background,"SetDesc","background",state.background)
                 update(giftedTypes,"SetDesc","giftedTypes",state.giftedTypes~=nil and tostring(state.giftedTypes).." discovered gifted bee types" or "Waiting for discovery data...")
                 update(mythicProgress,"SetDesc","mythicProgress",state.mythicDiscovery or "Waiting for post-Star preparation")
+                if state.features then
+                    featureUpdating=true
+                    for _,feature in ipairs(state.features)do
+                        local control=featureControls[feature.key]
+                        if control and last["feature:"..feature.key]~=feature.enabled then
+                            control:Set(feature.enabled==true);last["feature:"..feature.key]=feature.enabled
+                        end
+                    end
+                    featureUpdating=false
+                end
                 if state.finished and not last.finished then
                     -- Finished status is informational. Keep controls interactive so
                     -- the user can resume or change ticket/assist preferences.
@@ -446,3 +472,4 @@ function UI.mount(parent,overlay,version,callbacks)
     return nil,tostring(result)
 end
 return UI
+

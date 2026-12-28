@@ -72,6 +72,11 @@ return function(H)
         H.report(report)
         for _,d in ipairs(H.policy.plan(f))do
             if H.blocked()then report.Deferred=true;break end
+            if H.enabled and not H.enabled(d.key)then
+                report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+                H.wait()
+                continue
+            end
             local ok,why=pcall(H.access,function()
                 local row=binding(d);local before=row.NativeDirect and row.Read()or not row.NativeDirect and rawget(row.Cell,row.Key)
                 assert(type(before)==type(d.value),"Native setting type changed")

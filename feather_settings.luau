@@ -1,11 +1,16 @@
 -- Account-scoped preferences/passive planter checkpoints; request receipts are never serialized.
 local S={}
 local booleans={UltraFPS=true,UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true}
+local featureKeys={"jumpshortcuts","cannon","wealthclock","sproutsummoner","meteor","mega","night","extreme","polarbear","blackbear","pandabear","sciencebear","brownbear","spiritbear","killkingbeetle","killtunnelbear","killvicious","killwindy","killmondochick","lootmondo","highlvlpriority","maintain"}
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end
     if values.MovementMode=="Walk"then out.MovementMode="Walk"end
     for key in pairs(booleans) do if type(values[key])=="boolean" then out[key]=values[key] end end
+    if type(values.AtlasFeatures)=="table"then
+        out.AtlasFeatures={}
+        for _,key in ipairs(featureKeys)do if type(values.AtlasFeatures[key])=="boolean"then out.AtlasFeatures[key]=values.AtlasFeatures[key]end end
+    end
     return out
 end
 function S.new(H)

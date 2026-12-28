@@ -1,5 +1,33 @@
 -- Read-only thresholds requested by the user. Discovery counts are unique species.
 local P={}
+P.featureList={
+    {group="Config",label="Use Jump Shortcuts",key="jumpshortcuts"},
+    {group="Config",label="Use Red Cannon",key="cannon"},
+    {group="Toys",label="Auto Wealth Clock",key="wealthclock"},
+    {group="Toys",label="Auto Sprout Summoner",key="sproutsummoner"},
+    {group="Toys",label="Auto Meteor Shower",key="meteor"},
+    {group="Toys",label="Auto Mega Memory Match",key="mega"},
+    {group="Toys",label="Auto Night Memory Match",key="night"},
+    {group="Toys",label="Auto Extreme Memory Match",key="extreme"},
+    {group="Quests",label="Auto Polar Bear",key="polarbear"},
+    {group="Quests",label="Auto Black Bear",key="blackbear"},
+    {group="Quests",label="Auto Panda Bear",key="pandabear"},
+    {group="Quests",label="Auto Science Bear",key="sciencebear"},
+    {group="Quests",label="Auto Brown Bear",key="brownbear"},
+    {group="Quests",label="Auto Spirit Bear",key="spiritbear"},
+    {group="Combat",label="Auto Kill King Beetle",key="killkingbeetle"},
+    {group="Combat",label="Auto Kill Tunnel Bear",key="killtunnelbear"},
+    {group="Combat",label="Auto Kill Vicious Bee",key="killvicious"},
+    {group="Combat",label="Auto Kill Windy Bee",key="killwindy"},
+    {group="Combat",label="Vicious Bee Max Level",key="viciousmax"},
+    {group="Combat",label="Windy Bee Max Level",key="windymax"},
+    {group="Combat",label="Mondo Chick Time",key="mondochicktime"},
+    {group="Combat",label="Auto Kill Mondo Chick",key="killmondochick"},
+    {group="Combat",label="Collect Mondo Chick Loot",key="lootmondo"},
+    {group="Farming",label="Farm Puffshrooms",key="enabled"},
+    {group="Farming",label="High Level Puffshroom Priority",key="highlvlpriority"},
+    {group="Farming",label="Maintain 100x Blessing",key="maintain"},
+}
 function P.plan(f)
     local rows={}
     local function put(tab,label,key,value,kind)

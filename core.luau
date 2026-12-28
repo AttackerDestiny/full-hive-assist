@@ -18825,6 +18825,22 @@ function UI.mount(parent,overlay,version,callbacks)
         local giftedTypes=statsTab:Paragraph({Title="Different Gifted type",Desc="Waiting for discovery data..."})
         local mythicProgress=statsTab:Paragraph({Title="SSA discovery",Desc="Waiting for post-Star preparation"})
         local controls=window:Tab({Title="Controls",Icon="settings"})
+        local featureTab=window:Tab({Title="Feature",Icon="settings"})
+        local featureControls={}
+        local featureUpdating=false
+        local featureStatus=featureTab:Paragraph({Title="Atlas feature management",Desc="All Atlas feature managers are enabled by default. Turn one off to leave its native Atlas setting unmanaged."})
+        local featureRows=callbacks.atlasFeatures and callbacks.atlasFeatures() or {}
+        local lastGroup
+        for _,feature in ipairs(featureRows)do
+            if feature.group~=lastGroup then
+                featureTab:Paragraph({Title=feature.group,Desc="Native Atlas controls"})
+                lastGroup=feature.group
+            end
+            featureControls[feature.key]=featureTab:Toggle({Title=feature.label,Icon="settings",Value=feature.enabled~=false,
+                Desc="Feather manages this Atlas feature when enabled.",Callback=function(value)
+                    if not featureUpdating and callbacks.setAtlasFeature then callbacks.setAtlasFeature(feature.key,value) end
+                end})
+        end
         local restarting=false
         controls:Button({Title="Re-execute script",Icon="repeat",Desc="Reload the latest source after a safe stop. Keeps paused accounts paused.",
             Callback=function()
@@ -18908,6 +18924,16 @@ function UI.mount(parent,overlay,version,callbacks)
                 update(background,"SetDesc","background",state.background)
                 update(giftedTypes,"SetDesc","giftedTypes",state.giftedTypes~=nil and tostring(state.giftedTypes).." discovered gifted bee types" or "Waiting for discovery data...")
                 update(mythicProgress,"SetDesc","mythicProgress",state.mythicDiscovery or "Waiting for post-Star preparation")
+                if state.features then
+                    featureUpdating=true
+                    for _,feature in ipairs(state.features)do
+                        local control=featureControls[feature.key]
+                        if control and last["feature:"..feature.key]~=feature.enabled then
+                            control:Set(feature.enabled==true);last["feature:"..feature.key]=feature.enabled
+                        end
+                    end
+                    featureUpdating=false
+                end
                 if state.finished and not last.finished then
                     -- Finished status is informational. Keep controls interactive so
                     -- the user can resume or change ticket/assist preferences.
@@ -18921,6 +18947,7 @@ function UI.mount(parent,overlay,version,callbacks)
     return nil,tostring(result)
 end
 return UI
+
 
 end)()
 
@@ -20308,7 +20335,7 @@ function M.eventsGifted(cells,types,allowed)
 end
 -- Existing, unreserved Star Treats/tickets can finish SSA without spending crafting fruit.
 function M.fundedSSA(stats,cells,types,decision)
-    if not decision.discoveryPreparation or not M.eventsGifted(cells,types,decision.layoutEvents)then return false end
+    if not decision.discoveryPreparation then return false end
     local seen=M.discovered(stats,types)
     if not seen then return false end
     local discovered=0;for _ in pairs(seen)do discovered+=1 end
@@ -20698,11 +20725,16 @@ local FeatherSettings = (function()
 -- Account-scoped preferences/passive planter checkpoints; request receipts are never serialized.
 local S={}
 local booleans={UltraFPS=true,UseBlenderTickets=true,SuperMaterialFarm=true,AssistEnabled=true,HideTokens=true}
+local featureKeys={"jumpshortcuts","cannon","wealthclock","sproutsummoner","meteor","mega","night","extreme","polarbear","blackbear","pandabear","sciencebear","brownbear","spiritbear","killkingbeetle","killtunnelbear","killvicious","killwindy","killmondochick","lootmondo","highlvlpriority","maintain"}
 local function clean(values)
     local out={}
     if type(values)~="table" then return out end
     if values.MovementMode=="Walk"then out.MovementMode="Walk"end
     for key in pairs(booleans) do if type(values[key])=="boolean" then out[key]=values[key] end end
+    if type(values.AtlasFeatures)=="table"then
+        out.AtlasFeatures={}
+        for _,key in ipairs(featureKeys)do if type(values.AtlasFeatures[key])=="boolean"then out.AtlasFeatures[key]=values.AtlasFeatures[key]end end
+    end
     return out
 end
 function S.new(H)
@@ -21144,6 +21176,34 @@ end
 local AtlasConditionPolicy=(function()
 -- Read-only thresholds requested by the user. Discovery counts are unique species.
 local P={}
+P.featureList={
+    {group="Config",label="Use Jump Shortcuts",key="jumpshortcuts"},
+    {group="Config",label="Use Red Cannon",key="cannon"},
+    {group="Toys",label="Auto Wealth Clock",key="wealthclock"},
+    {group="Toys",label="Auto Sprout Summoner",key="sproutsummoner"},
+    {group="Toys",label="Auto Meteor Shower",key="meteor"},
+    {group="Toys",label="Auto Mega Memory Match",key="mega"},
+    {group="Toys",label="Auto Night Memory Match",key="night"},
+    {group="Toys",label="Auto Extreme Memory Match",key="extreme"},
+    {group="Quests",label="Auto Polar Bear",key="polarbear"},
+    {group="Quests",label="Auto Black Bear",key="blackbear"},
+    {group="Quests",label="Auto Panda Bear",key="pandabear"},
+    {group="Quests",label="Auto Science Bear",key="sciencebear"},
+    {group="Quests",label="Auto Brown Bear",key="brownbear"},
+    {group="Quests",label="Auto Spirit Bear",key="spiritbear"},
+    {group="Combat",label="Auto Kill King Beetle",key="killkingbeetle"},
+    {group="Combat",label="Auto Kill Tunnel Bear",key="killtunnelbear"},
+    {group="Combat",label="Auto Kill Vicious Bee",key="killvicious"},
+    {group="Combat",label="Auto Kill Windy Bee",key="killwindy"},
+    {group="Combat",label="Vicious Bee Max Level",key="viciousmax"},
+    {group="Combat",label="Windy Bee Max Level",key="windymax"},
+    {group="Combat",label="Mondo Chick Time",key="mondochicktime"},
+    {group="Combat",label="Auto Kill Mondo Chick",key="killmondochick"},
+    {group="Combat",label="Collect Mondo Chick Loot",key="lootmondo"},
+    {group="Farming",label="Farm Puffshrooms",key="enabled"},
+    {group="Farming",label="High Level Puffshroom Priority",key="highlvlpriority"},
+    {group="Farming",label="Maintain 100x Blessing",key="maintain"},
+}
 function P.plan(f)
     local rows={}
     local function put(tab,label,key,value,kind)
@@ -21305,6 +21365,11 @@ return function(H)
         H.report(report)
         for _,d in ipairs(H.policy.plan(f))do
             if H.blocked()then report.Deferred=true;break end
+            if H.enabled and not H.enabled(d.key)then
+                report.Controls[d.key]={Managed=false,Observed="unmanaged"}
+                H.wait()
+                continue
+            end
             local ok,why=pcall(H.access,function()
                 local row=binding(d);local before=row.NativeDirect and row.Read()or not row.NativeDirect and rawget(row.Cell,row.Key)
                 assert(type(before)==type(d.value),"Native setting type changed")
@@ -58240,7 +58305,7 @@ local Config = {DryRun=false, PollSeconds=3, NearDistance=16,MovementMode="Walk"
     MaxActions=math.huge, MaxRoyalJellies=math.huge, AutoPurchase=true,
     HoneyReserve=0, RollDelay=0.3, StarEggHoney=100000000000,
     AtlasInitiallyStopped=false, PreserveUniqueGifted=false, AutoProgression=true,
-    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=false,AssistEnabled=true}
+    UltraFPS=true,Layout50=true, UseBlenderTickets=false, AutoAmulets=true, AutoQuestAssist=true, SuperMaterialFarm=true,HideTokens=true,AutoPlanters=false,AssistEnabled=true,AtlasFeatures={}}
 local settingsPlayer=game:GetService("Players").LocalPlayer
 local settingsHttp=game:GetService("HttpService")
 local settingsStore=FeatherSettings.new({userId=settingsPlayer.UserId,read=readfile,write=writefile,exists=isfile,
@@ -58262,6 +58327,12 @@ end
 Config.PreserveUniqueGifted=false
 Config.MovementMode="Walk" -- Legacy saved movement preferences cannot enable removed motion.
 Config.StarEggHoney=math.max(100000000000,tonumber(Config.StarEggHoney)or 100000000000) -- Human entry minimum cannot be lowered by session overrides.
+local atlasFeatureState={}
+for _,feature in ipairs(AtlasConditionPolicy.featureList or{})do
+    atlasFeatureState[feature.key]=Config.AtlasFeatures and Config.AtlasFeatures[feature.key]~=false or true
+end
+Config.AtlasFeatures=atlasFeatureState
+local function atlasFeatureEnabled(key)return atlasFeatureState[key]~=false end
 if AmuletReconcile and env.FullHiveUncertain and env.FullHiveUncertain.Kind=="keep-amulet"then
     local events=game.ReplicatedStorage:FindFirstChild("Events")
     local amulets=loadModule(game.ReplicatedStorage:FindFirstChild("Amulets"))
@@ -59578,7 +59649,7 @@ local function initializeProgression()
     local function buildFacts(s,includeRoute)
         local facts,catalog=makeFacts(s,includeRoute)
         facts.featherPlanters=false
-        facts.disablePlanters=true
+        facts.disablePlanters=false
         local cells,capacity=scan(s)
         facts.discoveryPreparation=MythicDiscovery.unlocked(StarState.read(s),s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types))
         if background and (s.Eggs.Gold or 0)>0 then
@@ -59958,6 +60029,7 @@ local function initializeAtlasConditions()
         anchor=function()return atlasToggleRaw()end,
         wait=function()task.wait()end,
         report=function(r)Report.AtlasConditions=r end,
+        enabled=atlasFeatureEnabled,
         jumpPower=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower end,
         blocked=function()return Config.DryRun or Report.PauseRequested or env.FullHiveStop or env.FullHiveAtlasOwned
             or env.FullHivePending~=nil and env.FullHivePending.Name~="RetrievePlayerStats"or env.AutoHivePendingRequest~=nil or env.FullHiveUncertain~=nil
@@ -60219,12 +60291,17 @@ local function eventAction(s,cells,p,mythicOnly)
     end
     if mythicOnly then return false end
     local normalEvent=Policy.eventGiftTarget(cells)
+    local fundedSSA=false
+    if progression and Report.Progression and Report.Progression.DiscoveryPreparation then
+        local d=progression.inspect(s)
+        fundedSSA=MythicDiscovery.fundedSSA(s,cells,Types,{discoveryPreparation=true,reservedItems=d.reservedItems or{},layoutEvents=Policy.layoutEvents})==true
+    end
     local eventCanWork=canPlace or not basicLock and Report and Report.Progression and Report.Progression.DiscoveryPreparation
         and not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
         and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning
         and normalEvent and(not rollTask or Policy.key(normalEvent)~=Policy.key(rollTask))
     if eventCanWork and normalEvent and (s.Eggs.StarTreat or 0)>0
-        and(not progression or progression.allowsHive(s,"StarTreat"))then
+        and((not progression or progression.allowsHive(s,"StarTreat")) or fundedSSA)then
         mode("off")
         if spend(normalEvent,"StarTreat",function(c,freshCells,fresh)
             local first=Policy.eventGiftTarget(freshCells)
@@ -60322,6 +60399,10 @@ local function eventAction(s,cells,p,mythicOnly)
         end
         local tickets=available(s)
         if not tickets then return false end
+        if progression and not fundedSSA then
+            local d=progression.inspect(s)
+            if d.saveCraftingJelly or d.savingGearHoney or d.requiredTickets then return false end
+        end
         if tickets>=1000 then
             return buy("StarTreat",1,"TicketShop",nil,function(fresh) return (available(fresh) or 0)>=1000 end)~=false
         end
@@ -61210,6 +61291,13 @@ local function readUIStatus()
             .."\nVicious: "..tostring(bg.Vicious or "Waiting for Mother Bear completion")
             .."\nAtlas Coconut Crab: "..tostring(bg.CoconutCrab or "Waiting for Vicious level 12"),
         slots=slots,jelly=jelly,refill=refill,metrics=slots.."  |  "..jelly.."  |  "..refill,
+        features=(function()
+            local out={}
+            for _,feature in ipairs(AtlasConditionPolicy.featureList or{})do
+                out[#out+1]={group=feature.group,label=feature.label,key=feature.key,enabled=atlasFeatureEnabled(feature.key)}
+            end
+            return out
+        end)(),
         finished=not env.FullHiveRunning,
         enabled=not Report.PauseRequested and env.FullHiveRunning,
     }
@@ -61244,6 +61332,13 @@ local function setSuperMaterialFarm(enabled)
     env.FullHiveConfig.SuperMaterialFarm=Config.SuperMaterialFarm
     saveSettings()
     if not enabled and materialFarm and not materialFarmBusy then materialFarm.restore() end
+end
+local function setAtlasFeature(key,enabled)
+    assert(type(key)=="string" and atlasFeatureState[key]~=nil,"Unknown Atlas feature: "..tostring(key))
+    atlasFeatureState[key]=enabled==true
+    Config.AtlasFeatures=atlasFeatureState
+    env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.AtlasFeatures=atlasFeatureState
+    saveSettings()
 end
 local function hiveSnapshot()
     if not Cache or not Types then return nil end
@@ -61299,6 +61394,8 @@ local function makeUI()
             env.FullHiveConfig=env.FullHiveConfig or{};env.FullHiveConfig.HideTokens=Config.HideTokens
             saveSettings();syncHideTokens()
         end,
+        atlasFeatures=function()return readUIStatus().features end,
+        setAtlasFeature=setAtlasFeature,
     })
     if wind then
         gui:SetAttribute("FeatherRenderer","WindUI")
@@ -61406,6 +61503,7 @@ if not ok then
     if not stoppedByUser then Report.Error=err; warn("[Full Hive] "..err) end
 end
 env.FullHiveRunning=false
+
 
 
 

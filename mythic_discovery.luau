@@ -103,7 +103,7 @@ function M.eventsGifted(cells,types,allowed)
 end
 -- Existing, unreserved Star Treats/tickets can finish SSA without spending crafting fruit.
 function M.fundedSSA(stats,cells,types,decision)
-    if not decision.discoveryPreparation or not M.eventsGifted(cells,types,decision.layoutEvents)then return false end
+    if not decision.discoveryPreparation then return false end
     local seen=M.discovered(stats,types)
     if not seen then return false end
     local discovered=0;for _ in pairs(seen)do discovered+=1 end
