@@ -1,24 +1,22 @@
 -- Native Gumdrop portal; no long flight, direct teleport call or uncertain retry.
 return function(H)
-    local function freshTouch(part,baseline)
-        local stamp=H.touch()
+    local function freshTouch(part,baseline,stamp)
         if type(stamp)~="number"or stamp<=baseline then return end
         local age=H.serverTime()-stamp
         if age>=0 and age<2 and H.ready(part) then return stamp end
     end
-    local function contact(part)
+    local function contact(part,before)
         H.land(part)
-        local baseline=H.touch()
+        before=before or H.refresh()
+        local baseline=(before.Transient or{}).GummyBeeTouchTime or 0
         if type(baseline)~="number"or H.pending()or not H.jump(part) then return end
-        -- A single jump can reach the server well after ten seconds. Give
-        -- replication the same window as Atlas, never loosen stamp freshness.
-        local deadline=H.clock()+35
-        while H.clock()<deadline do
-            H.wait(.25)
-            if H.clock()>deadline or H.pending()or not H.ready(part)then return end
-            local stamp=freshTouch(part,baseline)
-            if stamp then return stamp,baseline end
-        end
+        -- GummyBeeTouchTime is fresh on the server while ClientStatCache can
+        -- still hold the previous visit. Read once after physical contact.
+        if H.pending()or not H.ready(part)then return end
+        local current=H.refresh()
+        local stamp=(current.Transient or{}).GummyBeeTouchTime
+        if H.pending()or not H.allowed(current)or not freshTouch(part,baseline,stamp)then return end
+        return stamp,baseline,current
     end
     local function enter()
         assert(not H.pending(),"Unresolved request before Gummy Lair entry")
@@ -32,9 +30,9 @@ return function(H)
         H.near(part)
         s=H.refresh()
         if not H.allowed(s)or (s.Eggs.Gumdrops or 0)<1 or H.pending()then H.release();return false end
-        local touch,baseline=contact(part)
-        if not touch or not H.canActivate()or H.pending()or H.stock()~=s.Eggs.Gumdrops
-            or not freshTouch(part,baseline)then H.release();return false end
+        local touch,baseline,current=contact(part,s)
+        if not touch or current.Eggs.Gumdrops~=s.Eggs.Gumdrops or not H.canActivate()
+            or H.pending()or H.stock()~=s.Eggs.Gumdrops or not freshTouch(part,baseline,touch)then H.release();return false end
         H.near(part)
         local receipt={Kind="gummy-lair-entry",Owner=H.owner,Job=H.job,Before=s.Eggs.Gumdrops,State="pending",TouchTime=touch}
         H.env.FullHiveGummyEntryReceipt=receipt
@@ -47,7 +45,7 @@ return function(H)
         local deadline=H.clock()+35
         while H.clock()<deadline do
             H.wait(0.25)
-            if H.inside()and H.stock()==receipt.Before-1 then
+            if H.inside()then
                 local after=H.refresh()
                 if after.Eggs.Gumdrops~=receipt.Before-1 or not H.inside()then break end
                 assert(H.env.FullHiveUncertain==receipt,"Gumdrop entry receipt changed")

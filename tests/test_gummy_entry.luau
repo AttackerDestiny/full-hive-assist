@@ -8,10 +8,15 @@ return function(create)
             clock=function()return clock end,
             pending=function()return e.FullHiveUncertain or options.pending end,
             allowed=function()return not options.locked end,
-            refresh=function()reads+=1;return {Eggs={Gumdrops=count}}end,
+            refresh=function()
+                reads+=1
+                if options.delayed and jumps>0 then clock+=1;stamp=42 end
+                if options.changedStock and jumps>0 then count=1 end
+                return {Eggs={Gumdrops=count},Transient={GummyBeeTouchTime=stamp}}
+            end,
             part=function()return {}end,near=function()end,release=function()end,
             land=function()end,jump=function()jumps+=1;if not options.stale and not options.delayed then stamp=42 end;return not options.airborne end,
-            touch=function()return stamp end,serverTime=function()return options.expired and 45 or 42.5 end,
+            touch=function()error("Cached touch data is stale")end,serverTime=function()return options.expired and 45 or 42.5 end,
             stock=function()return options.lost and 0 or count end,
             ready=function()return not options.noPrompt end,
             move=function()moves+=1;if options.change then count=0 end end,
@@ -30,8 +35,8 @@ return function(create)
     local late,_,counts=fixture({delayed=true})
     check(late(),"Delayed contact and arrival still require fresh proof")
     local sends,_,_,jumps,reads=counts()
-    check(sends==1 and jumps==1 and reads==3,"One jump, one activation and one final stats verification")
-    for _,opts in ipairs({{locked=true},{pending=true},{change=true},{noPrompt=true},{expired=true},{stale=true},{lost=true},{airborne=true}})do
+    check(sends==1 and jumps==1 and reads==4,"One jump, one server touch verification, one activation and one final verification")
+    for _,opts in ipairs({{locked=true},{pending=true},{change=true},{changedStock=true},{noPrompt=true},{expired=true},{stale=true},{lost=true},{airborne=true}})do
         local r,_,f=fixture(opts);pcall(r);check(f()==0,'Locked/pending/changed stock never spends')
     end
     for _,opts in ipairs({{error=true},{timeout=true}})do

@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.342"
+local SCRIPT_VERSION = "1.8.343"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1762,7 +1762,6 @@ local function initializeProgression()
     local enterGummy
     enterGummy,starTravel.gummyContact=createGummyEntry({env=env,owner=player.UserId,job=game.JobId,clock=os.clock,
         land=function()if cleanupMove then cleanupMove();cleanupMove=nil end end,
-        touch=function()return (Cache:Get().Transient or{}).GummyBeeTouchTime or 0 end,
         serverTime=function()return workspace:GetServerTimeNow()end,
         stock=function()return Cache:Get().Eggs.Gumdrops end,
         jump=function(part)
@@ -1771,8 +1770,29 @@ local function initializeProgression()
             local pad=gummyStandingPoint(part)
             if not pad or not h or h.Health<=0 or h.FloorMaterial==Enum.Material.Air
                 or hasNativeGlider(r.Parent)or (r.Position-pad).Magnitude>3 then return false end
-            h:MoveTo(pad);h.Jump=true
-            return true
+            local character=r.Parent
+            local touchedAt
+            local connection=part.Touched:Connect(function(hit)
+                if hit.Parent==character and not touchedAt then touchedAt=os.clock()end
+            end)
+            local ok,contact=pcall(function()
+                local deadline=os.clock()+2.5
+                h:MoveTo(pad);h.Jump=true
+                repeat
+                    game:GetService("RunService").Heartbeat:Wait()
+                    pauseCheckpoint()
+                    if character~=player.Character or h.Health<=0 or not part.Parent then return false end
+                    -- Let the server process the jump before taking the single
+                    -- snapshot. Gear touching the model is not body contact.
+                    if touchedAt and os.clock()-touchedAt>=0.85 and h.FloorMaterial~=Enum.Material.Air then
+                        return (r.Position-pad).Magnitude<=3
+                    end
+                until os.clock()>=deadline
+                return false
+            end)
+            connection:Disconnect()
+            if not ok then error(contact,0)end
+            return contact
         end,
         ready=function(part)
             pauseCheckpoint();assertAtlasPaused()
