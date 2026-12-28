@@ -87,6 +87,92 @@ return function(factory,data)
         check(route[1].Steps and route[2].Steps,"Approach and entrance exclude glide and glide lookahead")
         check(math.abs(route.Destination.Y-137.86)<.001 and (route[2].Position-route.Destination).Magnitude<.001,
             "Precise arrival uses the supported doorway height")
+        -- A shop floor can still require reaching the exact supported centre.
+        -- Its last approach is on foot without altering distant waypoints.
+        n[1]=Vector3.new(470,138,-324);l[1]={[3121]={label=""}}
+        cfg.goalPart=nil;cfg.preciseGoal=true
+        local find=factory(n,l,cfg)
+        local direct=assert(find(n[1],center,false))
+        check(#direct==4 and not direct[1].Steps and direct[2].Steps and direct[3].Steps and direct[4].Steps,
+            "Distant route stays glide eligible while the shop approach stays on foot")
+        check((direct.Destination-center).Magnitude<.001,"Precise approach does not grant region arrival")
+        cfg.preciseGoal=false
+        local normal=assert(find(n[1],center,false))
+        check(not normal[2].Steps and not normal[3].Steps and not normal[4].Steps,"Other destinations retain normal glide")
+
+        -- Retain the filtered links for each measured shop approach in
+        -- isolation. No unrelated graph path can rescue a rejected crossing.
+        local V=Vector3.new
+        local function hill(x,z)
+            if x>-307 then return 14.1 end
+            if x>-319 then return 29.5 end
+            if x>-328 then return 29.9 end
+            if x>-336 then return 42.7 end
+            return 47
+        end
+        local function crossing(a,b,shop,surface,expected)
+            local points={[a]=nodes[a],[b]=nodes[b]}
+            local edges={[a]={[b]=links[a][b]},[b]={[a]=links[b][a]}}
+            local oldEdge=edges[a][b]
+            local capability={jumpHeight=18,walkSpeed=30,gravity=192.5}
+            local cfg35={goalPart={Name=shop},vars={cannon=false,jumpshortcuts=false}}
+            local closed,missing={},nil
+            local map={}
+            env.workspace={Gates=gates,Map=map,Decorations={},FindFirstChild=function()end,
+                Raycast=function(_,p,d,params)
+                    if params.FilterDescendantsInstances[1]~=map then return end
+                    if d.X~=0 or d.Z~=0 then
+                        -- The Petal seam blocks a direct walk attachment.
+                        if a==2091 and (p.X+471.3)*(p.X+d.X+471.3)<0 then
+                            return {Normal={Y=0},Position=p+d*.5}
+                        end
+                        return
+                    end
+                    if missing and math.abs(p.X-missing.X)<.1 and math.abs(p.Z-missing.Z)<.1 then return end
+                    local y=surface(p.X,p.Z)
+                    if d.Y<0 and p.Y>=y and p.Y+d.Y<=y then return {Position=V(p.X,y,p.Z),Normal={Y=1}}end
+                end}
+            local search=factory(points,edges,cfg35,function()return closed end,function()return capability end)
+            local function plan()return search(points[a],points[b],false)end
+            local route=assert(plan(),"Missing supported shop approach from "..a)
+            local jumps={}
+            for i,w in ipairs(route)do
+                if w.Label=="Jump"or w.Label=="Jump1"then
+                    table.insert(jumps,{route[i-1].Position,w.Position})
+                else assert(w.Label=="","Unexpected shortcut from "..a)end
+            end
+            check(#jumps==#expected,"One grounded jump per measured rise from "..a)
+            for i,leg in ipairs(expected)do
+                check((jumps[i][1]-leg[1]).Magnitude<.6 and (jumps[i][2]-leg[2]).Magnitude<.6,
+                    "Supported launch and landing from "..a.." rise "..i)
+                missing=leg[2]
+                check(not plan(),"Missing landing surface from "..a.." rise "..i)
+                missing=leg[1]+V(1.25,0,0)
+                check(not plan(),"Incomplete takeoff footprint from "..a.." rise "..i)
+                missing=leg[2]+V(-1.25,0,0)
+                check(not plan(),"Incomplete landing footprint from "..a.." rise "..i)
+                missing=nil
+            end
+            check(edges[a][b]==oldEdge and cfg35.vars.jumpshortcuts==false,"Preserve native edge and disabled shortcuts")
+            capability.jumpHeight=1
+            check(not plan(),"Reject insufficient jump height from "..a)
+            capability.jumpHeight=18;capability.walkSpeed=1
+            check(not plan(),"Reject insufficient horizontal reach from "..a)
+            capability.walkSpeed=30
+            closed={{Name="35 Bee Gate"}}
+            check(not plan(),"Closed 35 Bee Gate blocks shop crossing from "..a)
+            if a==3464 then
+                closed={{Name="Coconut Gate"}}
+                check(not plan(),"Coconut approach requires open Coconut Gate")
+            end
+        end
+        crossing(2091,2085,"PetalShopFloor",function(x)return x>-471.3 and 47 or 48.5 end,
+            {{V(-466,50,397),V(-477,51.5,397)}})
+        crossing(3464,2144,"ShopFloor",function(_,z)return z<411 and 47 or z<424 and 56.6 or 68.5 end,
+            {{V(-434,50,407),V(-432,59.6,416)},{V(-432,59.6,416),V(-432,71.5,426)}})
+        crossing(3461,3462,"PetalShopFloor",hill,{{V(-303,17,345),V(-311,32.5,345)}})
+        crossing(3462,2059,"PetalShopFloor",hill,
+            {{V(-324,32.9,349),V(-332,45.7,351)},{V(-332,45.7,351),V(-340,50,359)}})
     end
     local ok,why=pcall(run)
     env.workspace=old

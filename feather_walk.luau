@@ -1,14 +1,18 @@
 -- Atlas graph routing, with bounded Feather arrival and cancellation handling.
-return function(H,createPath,createFollow)
-    local cached
+return function(H,createPath,createFollow,createShopGlide)
+    local cached,currentReport
     local function binding()
         if cached and H.alive(cached.cfg)then return cached end
         if H.data then
             local nodes,links=H.data()
             assert(type(nodes)=='table'and type(links)=='table','Assist waypoint data unavailable')
             local cfg={vars={cannon=false,jumpshortcuts=H.shortcuts and H.shortcuts()==true},autofarm={}}
+            local handlers={Drop=H.drop,Wait=H.drop}
+            if createShopGlide and H.diamondAvailable and H.glideInput then
+                cfg.shopGlide=createShopGlide(H,nodes,handlers,function()return currentReport end)
+            end
             cached={cfg=cfg,find=createPath(nodes,links,cfg,H.closedGates,H.capabilities),
-                handlers={Drop=H.drop,Wait=H.drop},jump=H.jump}
+                handlers=handlers,jump=H.jump}
             return cached
         end
         local maintained=H.nativeBinding and H.nativeBinding()
@@ -50,14 +54,20 @@ return function(H,createPath,createFollow)
         cached=matches[1];return cached
     end
     assert(type(createFollow)=="function","Native Atlas follower unavailable")
-    local follow,currentReport
-    local function plan(target)
+    local follow
+    local function plan(target,report)
         local b=binding();b.cfg.goalPart=H.goalPart and H.goalPart()or nil
+        if H.data and report then
+            b.cfg.preciseGoal=report.PreciseGoal==true
+            b.cfg.diamondGoal=report.Destination=="Workspace.Decorations.Diamond Mask Hall.Part"
+        end
         if H.data and H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
         return b.find(H.root().Position,target,false)
     end
     local function walk(target,report)
         local b=binding();currentReport=report;b.cfg.goalPart=H.goalPart and H.goalPart()or nil
+        if H.data then b.cfg.preciseGoal=report and report.PreciseGoal==true or false end
+        if H.data then b.cfg.diamondGoal=report and report.Destination=="Workspace.Decorations.Diamond Mask Hall.Part"or false end
         if H.data and H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
         if not follow then follow=createFollow({cfg=b.cfg,find=b.find,handlers=b.handlers,jump=b.jump,
             steer=H.steer,glide=H.glide,clear=H.clear,begin=function()end,root=H.root,humanoid=H.humanoid,character=H.character,

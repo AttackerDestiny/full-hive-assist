@@ -1,0 +1,99 @@
+return function(factory,createPath,data)
+    local env=getfenv(createPath)
+    local old,freefall=env.workspace,Enum.HumanoidStateType.Freefall
+    Enum.HumanoidStateType.Freefall="fall"
+    local count=0
+    local function check(ok,msg)assert(ok,msg);count+=1 end
+    local function run()
+        local all,raw=data()
+        local nodes,links={},{}
+        for id=3402,3409 do
+            nodes[id]=all[id];links[id]={}
+            for k,e in pairs(raw[id])do if k>=3402 and k<=3409 then links[id][k]=e end end
+        end
+        local missing,blocked,unequipped=false,false,false
+        local solid={CanCollide=true}
+        local gates={}
+        local world={Map={},Decorations={},Gates=gates,Gravity=196.2,FindFirstChild=function()end,GetChildren=function()return{}end}
+        function world:Raycast(p,d,params)
+            if params.FilterDescendantsInstances[1]==gates or d.X~=0 or d.Z~=0 or d.Y>=0 then return end
+            local y
+            if math.abs(p.X+130)<4 then y=226
+            elseif math.abs(p.X+340)<6 then
+                if p.Z>=-269 and p.Z<=-244 then y=131
+                elseif p.Z>=-307 and p.Z<=-290 and not(missing and p.X<-341)then y=130
+                elseif p.Z>=-353 and p.Z<=-336 and not(p.X>-339 and p.Z<=-349)then y=130.3
+                elseif p.Z<=-375 then y=129 end
+            end
+            if y and p.Y>=y and p.Y+d.Y<=y then return {Position=Vector3.new(p.X,y,p.Z),Normal={Y=1},Instance=solid}end
+        end
+        env.workspace=world
+        local now,opened,presses,jumps,ticks=0,false,0,0,0
+        local character={FindFirstChild=function(_,name)return name=="Glider"and opened or nil end}
+        local root={Position=Vector3.new(-340,134,-265),CFrame={LookVector=Vector3.new(0,0,-1)},
+            FindFirstChild=function(_,name)return name=="SteeringVelocity"and opened or nil end}
+        local h={Health=100,WalkSpeed=25,AutoRotate=true,FloorMaterial="ground",MoveTo=function()end,GetState=function()return "fall"end}
+        local handlers,report={},{}
+        local stuck=false
+        local H={world=world,clock=function()return now end,check=function()end,gate=function()end,
+            character=function()return character end,root=function()return root end,humanoid=function()return h end,
+            diamondAvailable=function()return not blocked and not unequipped end,
+            jump=function()assert(h.FloorMaterial=="ground");jumps+=1 end,
+            glideInput=function()
+                assert(h.FloorMaterial==Enum.Material.Air)
+                presses+=1
+                if not stuck or not opened then opened=not opened end
+            end,
+            wait=function()
+                now+=.1;ticks+=1
+                if ticks==1 then
+                    h.FloorMaterial=Enum.Material.Air
+                    root.Position=Vector3.new(-340,140,-268);root.AssemblyLinearVelocity=Vector3.new(0,25,-25)
+                elseif ticks==2 then
+                    assert(presses==(jumps-1)*2,"No glide before actual freefall")
+                    root.Position=Vector3.new(-340,144,-273);root.AssemblyLinearVelocity=Vector3.new(0,-1,-25)
+                elseif ticks==3 then
+                    root.Position=Vector3.new(-340,141,-288);root.AssemblyLinearVelocity=Vector3.new(0,-10,-70)
+                else
+                    h.FloorMaterial="ground";root.Position=Vector3.new(-340,133,-292)
+                end
+            end}
+        local D=factory(H,nodes,handlers,function()return report end)
+        local cfg={vars={cannon=false,jumpshortcuts=false},shopGlide=D,diamondGoal=true}
+        local path=createPath(nodes,links,cfg,nil,function()return{glider=not unequipped}end)
+        local function forward()return path(nodes[3402],nodes[3409],false)end
+        local route=assert(forward(),"Diamond route unavailable")
+        local labels={}
+        for i,w in ipairs(route)do
+            if D.launch(w.Label)then
+                table.insert(labels,w.Label)
+                check(route[i-1].Steps,"Precise launch before "..w.Label)
+            end
+        end
+        check(table.concat(labels,",")=="DiamondGlider,Diamond1,Diamond2,Diamond3","Directed island approach")
+        check(route[#route-2].ToId==3408 and route[#route-2].Position.Z==-346 and nodes[3408].Z==-349,
+            "Launch uses the supported island interior without changing native data")
+        check(not links[3402][3403]and not links[3404][3405],"No changes to filtered source")
+        cfg.diamondGoal=false
+        check(not forward(),"No unrelated Diamond shortcut")
+        local back=assert(path(nodes[3409],nodes[3403],false))
+        labels={}
+        for _,w in ipairs(back)do if D.launch(w.Label)then table.insert(labels,w.Label)end end
+        check(table.concat(labels,",")=="Diamond4,Diamond5,Diamond6","Reverse island crossings")
+        check(back[2].Label=="Diamond4"and back[2].Position.Z==-346,"Reverse landing uses the supported footprint")
+        cfg.diamondGoal=true
+        blocked=true;check(not forward(),"Closed gate cannot launch");blocked=false
+        unequipped=true;check(not forward(),"Missing Glider blocks launch");unequipped=false
+        missing=true;check(not forward(),"Missing side support blocks launch")
+        check(not pcall(handlers.Diamond1,nodes[3405])and jumps==0,"Revalidate before native input");missing=false
+        handlers.Diamond1(nodes[3405])
+        check(jumps==1 and presses==2 and report.DiamondFlight.Landed and not opened,"One jump and one open/close pair")
+        root.Position=Vector3.new(-340,134,-265);ticks=0;stuck=true
+        check(not pcall(handlers.Diamond1,nodes[3405])and presses==4 and not report.DiamondFlight.Landed,
+            "Stuck model fails without repeated inputs")
+    end
+    local ok,err=pcall(run)
+    env.workspace=old;Enum.HumanoidStateType.Freefall=freefall
+    assert(ok,err)
+    return{passed=count}
+end

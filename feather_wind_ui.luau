@@ -72,9 +72,17 @@ function UI.describeGear(report,requirementsOnly)
     return table.concat(lines,"\n")
 end
 
+local shopLabels={BasicShop="Basic Shop",ProShop="Pro Shop",Mountaintop="Mountain Top Shop",
+    RedHQ="Red HQ",BlueHQ="Blue HQ",DapperPlanterShop="Dapper's Shop",
+    BadgeBearersGuild="Badge Bearer's Guild",MasterRoomShop="Master Room",
+    DiamondMaskShop="Diamond Mask Hall",CoconutShop="Coconut Cave",TicketShop="Ticket Tent"}
+function UI.shopLabel(name)
+    return shopLabels[name] or (name:gsub("(%l)(%u)","%1 %2"))
+end
 function UI.describeRouteGear(row,honey)
     local lines={row.owned==true and "Owned / superseded" or row.current and "Current purchase target"
         or row.owned==nil and "Ownership not yet known" or "Upcoming gear"}
+    if row.shopName then lines[#lines+1]="Shop · "..UI.shopLabel(row.shopName) end
     if row.honey~=nil then
         lines[#lines+1]="Honey  "..(honey and amount(honey) or "?").." / "..amount(row.honey)
     else lines[#lines+1]="Cost unavailable in this server" end

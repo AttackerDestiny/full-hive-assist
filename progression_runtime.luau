@@ -3,6 +3,12 @@
 return function(H)
     local P,env,report=H.Policy,H.env,H.Report
     local R={}
+    local function vendor(a)
+        if a.kind=="buy-gear"then return P.gearShops[a.gear] end
+        if a.kind=="buy-hive-slot"then return P.hiveSlotShop end
+        if a.kind=="buy-basic-egg"then return P.itemShops.Basic end
+        if a.kind=="purchase-pack"or a.kind=="purchase-material"then return P.itemShops[a.item] end
+    end
     function R.route(s)
         local facts,catalog=H.buildFacts(s,true)
         return P.routeStatus(facts,catalog,P.plan(facts,catalog))
@@ -13,6 +19,7 @@ return function(H)
         report.NextHiveSlotPrice=slot and slot.cost and slot.cost.Honey
         local decision=P.plan(facts,catalog)
         report.Progression={Gear=decision.gear,DeferredGear=decision.deferredGear,Stage=decision.stage,Action=decision.action.kind,
+            ShopName=vendor(decision.action)or P.gearShops[decision.gear],
             Reason=decision.reason or decision.action.reason,ReserveHoney=decision.reserveHoney,
             ReservedItems=decision.reservedItems,MissingItems=decision.missingItems,GrowthHoney=decision.growthHoney,
             GearQueues=decision.gearQueues,CraftingBlocked=decision.craftingBlocked,MaterialFarmGear=decision.materialFarmGear,
@@ -68,20 +75,36 @@ return function(H)
         end
         return true
     end
-    local function destination(a,c)
-        if a.kind=="buy-gear" then return c.gear[a.gear].part end
+    local function shopEntry(a,c)
+        if a.kind=="buy-gear" then return c.gear[a.gear] end
         if a.kind=="purchase-pack" then
             if a.packId=="custom-royal-jelly" then
-                local entry=c.customRoyalJelly and c.customRoyalJelly(a.amount)
-                return entry and entry.part
+                return c.customRoyalJelly and c.customRoyalJelly(a.amount)
             end
             for _,pack in ipairs((c.packs or {})[a.item] or {}) do
-                if pack.amount==a.amount and pack.id==a.packId then return pack.part end
+                if pack.amount==a.amount and pack.id==a.packId then return pack end
             end
         end
-        if a.kind=="purchase-material" then return c.purchases[a.item].part end
-        if a.kind=="buy-hive-slot" then return c.hiveSlot.part end
-        if a.kind=="buy-basic-egg" then return c.basicEgg.part end
+        if a.kind=="purchase-material" then return c.purchases[a.item] end
+        if a.kind=="buy-hive-slot" then return c.hiveSlot end
+        if a.kind=="buy-basic-egg" then return c.basicEgg end
+    end
+    local function destination(a,c,s)
+        if a.kind=="buy-gear"or a.kind=="purchase-pack"or a.kind=="purchase-material"
+            or a.kind=="buy-hive-slot"or a.kind=="buy-basic-egg"then
+            local entry=shopEntry(a,c)
+            local expected=vendor(a)
+            if not expected or not entry or entry.shopName~=expected or not entry.part
+                or not c.verifyShop(entry,expected,s,a.packId=="custom-royal-jelly")then return nil end
+            local p=entry.package
+            local item=a.kind=="buy-gear"and (P.gearAliases[a.gear]or a.gear)
+                or a.kind=="buy-basic-egg"and "Basic"or a.item
+            if a.kind=="buy-hive-slot"then
+                if p.Category~="HiveSlot"or p.Type~="Hive Slot"then return nil end
+            elseif p.Type~=item or a.kind~="buy-gear"and p.Category~="Eggs"then return nil end
+            if p.Amount~=(a.amount or 1)then return nil end
+            return entry.part,{shop=entry.shop,node=entry.node,category=p.Category,item=p.Type,amount=p.Amount,entry=entry}
+        end
         if a.kind=="craft" or a.kind=="collect-craft" or a.kind=="speedup-blender" or a.kind=="cancel-craft" then return H.toyPart("Blender") end
         if a.kind=="acquire-material" then return (c.sources[a.item] or {}).part end
         return H.hiveFloor()
@@ -118,14 +141,8 @@ return function(H)
         until os.clock()>=deadline
         error("Progression outcome uncertain; receipt retained; no retry",0)
     end
-    local function purchase(a,c,s,decision)
-        local entry
-        if a.kind=="buy-gear" then entry=c.gear[a.gear]
-        elseif a.kind=="buy-hive-slot" then entry=c.hiveSlot
-        elseif a.kind=="buy-basic-egg" then entry=c.basicEgg
-        elseif a.kind=="purchase-material" then entry=c.purchases[a.item]
-        elseif a.packId=="custom-royal-jelly" then entry=c.customRoyalJelly and c.customRoyalJelly(a.amount)
-        else for _,pack in ipairs(c.packs[a.item] or {}) do if pack.amount==a.amount and pack.id==a.packId then entry=pack;break end end end
+    local function purchase(a,c,s,decision,part,route)
+        local entry=route.entry
         assert(entry and entry.package,"Verified shop package unavailable")
         local package=entry.package
         if package.Category=="Eggs" and a.packId~="custom-royal-jelly" then
@@ -144,6 +161,12 @@ return function(H)
         local beforeAmount=package.Category=="Eggs" and (s.Eggs[package.Type] or 0) or nil
         local beforeSlots=s.UnlockedCells
         local beforePurchased=((s.Totals or {}).Purchases or {}).HiveSlots or 0
+        if package.Type~=route.item or package.Category~=route.category or package.Amount~=route.amount
+            or entry.part~=part or entry.node~=route.node or entry.shop~=route.shop
+            or not c.verifyShop(entry,vendor(a),s,a.packId=="custom-royal-jelly")then
+            return false,"Shop or package changed before purchase"
+        end
+        H.near(part)
         local accepted=H.invoke(H.Events.ItemPackageEvent,"Purchase",package)
         local receipt=env.FullHiveUncertain
         if a.kind=="buy-hive-slot" and receipt then
@@ -275,13 +298,17 @@ return function(H)
             return true,"Purchases disabled; saving for "..tostring(decision.gear or action.item)
         end
         H.checkStop()
-        local part=assert(destination(action,catalog),"Verified progression destination unavailable")
+        local part,route=destination(action,catalog,s)
+        if not part then return true,"Verified progression destination unavailable" end
         H.move(part);H.near(part)
         s=H.refresh()
         local fresh,f,c=replan(s)
         if not same(action,fresh.action) then H.release();return true,"Progression decision changed during travel" end
-        local freshPart=destination(fresh.action,c)
-        if freshPart~=part then H.release();return true,"Progression destination changed during travel" end
+        local freshPart,freshRoute=destination(fresh.action,c,s)
+        if freshPart~=part or route and (not freshRoute or route.shop~=freshRoute.shop or route.node~=freshRoute.node
+            or route.item~=freshRoute.item or route.category~=freshRoute.category or route.amount~=freshRoute.amount)then
+            H.release();return true,"Progression destination changed during travel"
+        end
         assert(report.Actions<H.Config.MaxActions,"Action limit reached")
         H.near(freshPart)
         H.assertAtlasPaused()
@@ -308,7 +335,7 @@ return function(H)
                     and left and duration-left>=43199
             end,{Name="NectarCondenser",Kind="acquire-material",Item=action.item,Amount=1,Started=os.clock()})
         else
-            local purchased,why=purchase(action,c,s,fresh)
+            local purchased,why=purchase(action,c,s,fresh,freshPart,freshRoute)
             if purchased==false then H.release();return true,why end
         end
         if (action.kind=="cancel-craft"or action.kind=="collect-craft")and not env.FullHivePending

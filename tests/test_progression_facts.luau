@@ -14,8 +14,23 @@ return function(factory,Policy)
     local function item(id,category,amount)
         return node(id,"Part",{val("ItemCategory",category),val("ItemType",id),val("ItemAmount",amount or 1)})
     end
+    -- Independent shop inventory, in the same order as the native route.
+    local vendors={
+        BasicShop={"Clippers","Jar","Canister","Vacuum","Basic Boots","Belt Pocket","Helmet"},
+        ProShop={"Super-Scooper","Compressor","Electro-Magnet","Port-O-Hive","Honey Dipper","Propeller Hat","Hiking Boots","Brave Guard","Looker Guard"},
+        BlueHQ={"Bubble Wand","Blue Port-O-Hive","Blue Clay Planter","Bubble Mask"},
+        Mountaintop={"Beekeeper's Mask","Glider","Mondo Belt Bag","Beekeeper's Boots","Porcelain Dipper","Porcelain Port-O-Hive"},
+        DapperPlanterShop={"Plastic Planter","Candy Planter","TackyPlanter","Pesticide Planter"},
+        RedHQ={"Red Clay Planter"},MasterRoomShop={"Cobalt Guard","Crimson Guard"},
+        BadgeBearersGuild={"Basic Sprinkler","Silver Soakers","Golden Gushers","Diamond Drenchers","The Supreme Saturator"},
+        DiamondMaskShop={"Diamond Mask"},["Petal Shop"]={"Petal Belt"},CoconutShop={"Coconut Canister"},
+    }
     local function shop(name,list)
-        return node(name,"Folder",{node("Floor","ObjectValue",nil,node(name.."Floor","Part")),node("Items","Folder",list)})
+        local terrain=name=="DapperPlanterShop"or name=="ProShop"
+        local physical=node(terrain and "Terrain"or name.."Floor","Part")
+        physical.path=Policy.shopPaths[name]or "Workspace.Shops."..name..".Floor"
+        function physical:GetFullName()return self.path end
+        return node(name,"Folder",{terrain and physical or node("Floor","ObjectValue",nil,physical),node("Items","Folder",list)})
     end
     local function fixture()
         local packages={}
@@ -32,20 +47,23 @@ return function(factory,Policy)
         function packages.PurchaseRequirements() return {} end
         function packages.CanGive() return true end
         function packages.CanPurchase() return true end
-        local top={item("Clippers","Collectors"),item("Porcelain Dipper","Collectors"),item("Bubble Wand","Collectors"),
-            item("Jar","Accessories"),item("Porcelain Port-O-Hive","Accessories"),item("Basic Boots","Accessories"),
-            item("Beekeeper's Boots","Accessories"),item("Blue ClayPlanter","Eggs"),item("Red ClayPlanter","Eggs"),
-            item("CandyPlanter","Eggs"),item("TackyPlanter","Eggs"),item("PesticidePlanter","Eggs"),
-            node("Hive Slot","Part",{val("ItemCategory","HiveSlot"),val("ItemType","Hive Slot"),val("ItemAmount",1)})}
-        for _,id in ipairs({"Brave Guard","Blue Guard","Elite Blue Guard","Bucko Guard","Cobalt Guard",
-            "Looker Guard","Red Guard","Elite Red Guard","Riley Guard","Crimson Guard",
-            "Belt Pocket","Belt Bag","Mondo Belt Bag","Honeycomb Belt","Petal Belt"}) do
-            top[#top+1]=item(id,"Accessories")
+        local top={item("Hive Slot","HiveSlot")}
+        for _,id in ipairs({"Blue Guard","Elite Blue Guard","Bucko Guard","Red Guard","Elite Red Guard","Riley Guard","Belt Bag","Honeycomb Belt"})do
+            top[#top+1]=item(id,"Accessory")
         end
-        local shops=node("Shops","Folder",{shop("GearShop",top),shop("EggDispenser",{item("Basic","Eggs")}),
+        local shops=node("Shops","Folder",{shop("Mountaintop",top),shop("EggDispenser",{item("Basic","Eggs")}),
             shop("JellyDispenser",{item("RoyalJelly","Eggs",1),item("RoyalJelly","Eggs",10)}),
             shop("GumdropDispenser",{item("Gumdrops","Eggs",3),item("Gumdrops","Eggs",30),item("Gumdrops","Eggs",300)}),
             shop("TicketShop",{item("Diamond","Eggs")}),shop("TicketDispenser",{item("Ticket","Eggs",1),item("Ticket","Eggs",10),item("Ticket","Eggs",100)})})
+        local collectors={Clippers=true,Vacuum=true,["Super-Scooper"]=true,["Electro-Magnet"]=true,
+            ["Honey Dipper"]=true,["Bubble Wand"]=true,["Porcelain Dipper"]=true}
+        for name,items in pairs(vendors)do for _,id in ipairs(items)do
+            local vendor=shops:FindFirstChild(name)
+            if not vendor then vendor=shop(name,{});table.insert(shops.list,vendor)end
+            local category=collectors[id]and "Collector"or name=="BadgeBearersGuild"and "Sprinkler"
+                or id=="Glider"and "Parachute"or id:find("Planter",1,true)and "Eggs"or "Accessory"
+            table.insert(vendor:FindFirstChild("Items").list,item(Policy.gearAliases[id]or id,category))
+        end end
         local defs={Oil={Time=300,AutoCompletePerTicket=1,Ingredients={{Category="Eggs",Type="SunflowerSeed",Amount=50},{Category="Eggs",Type="RoyalJelly",Amount=10}},Requirements={}}}
         local cells=node("Cells","Folder",{})
         local deps={Policy=Policy,Packages=packages,Recipes={Get=function(id) return defs[id] end},
@@ -67,6 +85,51 @@ return function(factory,Policy)
             Totals={Purchases={Eggs={RoyalJelly=75},HiveSlots=0}},BlenderState=false,PlaytimeAtLoad=500,LoadTime=1000}
         for _,code in ipairs(Policy.codes) do s.Codes[#s.Codes+1]=string.lower(code) end
         return deps,s,cells,defs
+    end
+    do
+        local deps,s=fixture()
+        local build=factory(deps)
+        local f,c=build(s,true)
+        local route=Policy.routeStatus(f,c,{gear="Beekeeper's Mask"})
+        for _,group in ipairs(route.stages)do for _,row in ipairs(group.gear)do
+            local entry=c.routeGear[row.id]
+            check(entry and row.shopName==entry.shopName and table.find(vendors[row.shopName],row.id),"Physical shop for "..row.id)
+            check(c.verifyShop(entry,row.shopName,s)and entry.part:GetFullName()==Policy.shopPaths[row.shopName],"Verified floor for "..row.id)
+        end end
+        check(c.verifyShop(c.hiveSlot,"Mountaintop",s)and c.hiveSlot.package.Type=="Hive Slot","Hive slots use the Mountain Top vendor")
+        check(c.verifyShop(c.basicEgg,"EggDispenser",s)and c.verifyShop(c.purchases.Diamond,"TicketShop",s),"Egg and ticket vendor floors")
+        for id,packs in pairs(c.packs)do for _,entry in ipairs(packs)do
+            check(c.verifyShop(entry,Policy.itemShops[id],s),"Fixed pack physical destination for "..id)
+        end end
+        check(c.verifyShop(c.customRoyalJelly(23),"JellyDispenser",s,true),"Custom amount retains native base row")
+        local name="Beekeeper's Mask"
+        local mask=c.gear[name]
+        local top=mask.shop
+        local floor=top:FindFirstChild("Floor")
+        local list=top:FindFirstChild("Items").list
+        local original=floor.Value
+        floor.Value=c.gear.Clippers.part
+        check(not c.verifyShop(mask,"Mountaintop",s),"Changed floor invalidates cached route")
+        local _,wrong=factory(deps)(s)
+        check(not wrong.gear[name]and not wrong.hiveSlot,"Wrong floor blocks both package and hive slot")
+        floor.Value=nil
+        local _,missing=factory(deps)(s)
+        check(not missing.gear[name],"Item display part cannot substitute for a missing shop floor")
+        floor.Value=original
+        table.insert(list,item(name,"Accessory"))
+        local _,duplicate=factory(deps)(s)
+        check(not duplicate.gear[name]and not c.verifyShop(mask,"Mountaintop",s),"Duplicate listing blocks stale and fresh routes")
+        table.remove(list)
+        table.insert(deps.Shops.list,shop("Mountaintop",{item(name,"Accessory")}))
+        local _,ambiguous=factory(deps)(s)
+        check(not ambiguous.gear[name]and not c.verifyShop(mask,"Mountaintop",s),"Ambiguous vendor fails closed")
+        table.remove(deps.Shops.list)
+        local moved=table.remove(list,assert(table.find(list,mask.node)))
+        table.insert(c.gear.Clippers.shop:FindFirstChild("Items").list,moved)
+        local _,misplaced=factory(deps)(s)
+        check(not misplaced.gear[name]and not c.verifyShop(mask,"Mountaintop",s),"No matching-item fallback to a different shop")
+        s.Accessories={name}
+        check(factory(deps)(s).ownedGear[name]==true,"Purchased unequipped ownership survives unavailable route")
     end
     do
         local deps,s=fixture();s.owns["Cobalt Guard"]=true

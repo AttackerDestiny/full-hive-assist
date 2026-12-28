@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.330"
+local SCRIPT_VERSION = "1.8.331"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -907,14 +907,17 @@ local function walkGate(from,to,label)
 end
 local function assistAreaAllowed(part)
     local path=part:GetFullName();local names={}
-    if path:find("CoconutCave",1,true)then names={"35 Bee Gate","Coconut Gate"}
+    local shop=ProgressionPolicy.shopByPath[path]
+    if shop then names=ProgressionPolicy.shopGates[shop]or{}
+    elseif path:find("CoconutCave",1,true)then names={"35 Bee Gate","Coconut Gate"}
     elseif path=="Workspace.FlowerZones.Coconut Field"or path:find("PetalShopFloor",1,true)or path:find("Nectar Condenser",1,true)then names={"35 Bee Gate"}
     elseif path:find("Diamond Mask Hall",1,true)or path:find("Lava Shop",1,true)then names={"30 Bee Gate"}
     elseif path:find("FloorMRoom",1,true)then names={"Badge Build Gate","Master Room Gate"}end
     for _,name in ipairs(names)do
         local gate=workspace.Gates:FindFirstChild(name);local requirements=gate and gate:FindFirstChild("Requirements")
         local ok,allowed=pcall(function()return requirements and Reqs.Check(Cache:Get(),loadModule(requirements))end)
-        if not ok or allowed~=true then return false,name end
+        local door=gate and gate:FindFirstChild("Door")
+        if not ok or allowed~=true or shop and (not door or not door:IsA("BasePart") or door.CanCollide)then return false,name end
     end
     return true
 end
@@ -943,20 +946,16 @@ local function move(part,pickup)
             error(MOVEMENT_TIMEOUT,0)
         end
     end
-    local dapperShop=destination=="Workspace.Shops.DapperPlanterShop.Terrain"
+    local shop=ProgressionPolicy.shopByPath[destination]
     Report.Activity=pickup and "Moving to a treasure token"
         or destination:match("^Workspace%.HivePlatforms%.") and "Moving to your hive"
-        or dapperShop and "Walking to Dapper's shop"
+        or shop and ("Walking to "..FeatherWindUI.shopLabel(shop))
         or "Moving to "..part.Name
     local hivePad=destination:match("^Workspace%.HivePlatforms%.")~=nil
-    local guild=destination=="Workspace.Badge Guild.Walls.Floor"
-    local ticketShop=destination=="Workspace.Map.Buildings.Ticket Bee Shop.Floor"
-    interactionGoalPart=(destination=="Workspace.Badge Guild.Walls.FloorMRoom"
-        or dapperShop)and part or nil
+    -- Gear shops use a walkable point inside the actual shop floor. Dispensers
+    -- are rotated pads and keep their own center target.
+    interactionGoalPart=not pickup and shop and not destination:find(".round peace",1,true) and part or nil
     local blender=destination=="Workspace.Toys.Blender.Platform"
-    local blueHQ=destination=="Workspace.Map.Ground.BlueHQShopFloor"
-    local checkFloor=guild or ticketShop or blueHQ or destination=="Workspace.Shops.Mountaintop.FloorPart"
-    local grounded=checkFloor or blender or destination=="Workspace.Shops.ProShop.Terrain"
     local r=root()
     -- Hive and Blender pads are rotated: local Size.Y is not their world height.
     local cf,size=part.CFrame,part.Size
@@ -972,8 +971,9 @@ local function move(part,pickup)
         assert(floor and floor.Normal.Y>.5,"Shop floor support unavailable")
         target=floor.Position+Vector3.new(0,3,0)
     end
-    Report.Movement={Destination=part:GetFullName(),Target=tostring(target),StartedAt=os.time(),
-        Distance=(target-r.Position).Magnitude,Arrived=false}
+    Report.Movement={Destination=part:GetFullName(),Shop=shop and FeatherWindUI.shopLabel(shop),Target=tostring(target),StartedAt=os.time(),
+        Distance=(target-r.Position).Magnitude,Arrived=false,
+        PreciseGoal=not pickup and (shop~=nil or hivePad or blender)}
     do
         if not featherWalk then
             featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
@@ -983,6 +983,21 @@ local function move(part,pickup)
                 capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
                 data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
                 shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
+                diamondAvailable=function()
+                    local shop=workspace.Shops:FindFirstChild("DiamondMaskShop")
+                    local floor=shop and shop:FindFirstChild("Floor")
+                    local part=floor and floor:IsA("ObjectValue")and floor.Value
+                    local s=Cache:Get()
+                    return part and part:GetFullName()==ProgressionPolicy.shopPaths.DiamondMaskShop
+                        and assistAreaAllowed(part)==true and s.EquippedParachute=="Glider"
+                        and Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},s)==true
+                end,
+                glideInput=function()
+                    local controls=player.PlayerScripts:FindFirstChild("Controls")
+                    local press=controls and type(getsenv)=="function"and getsenv(controls).onJumpRequest
+                    assert(type(press)=="function","Native glider input unavailable")
+                    atlasAccess(press)
+                end,
                 jump=function()
                     local controls=player.PlayerScripts:FindFirstChild("Controls")
                     assert(controls and type(getsenv)=="function","Native jump input unavailable")
@@ -1018,7 +1033,7 @@ local function move(part,pickup)
                         end
                     end
                     return blocked
-                end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow)
+                end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow,createFeatherShopGlide)
         end
         local ok,why=pcall(featherWalk,target,Report.Movement)
         local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -1405,10 +1420,7 @@ local function initializeProgression()
         window=function() return atlasWindow(uiParent()) end,
         upvalues=reader,connections=getconnections,activate=activate})
     local lastGateRefresh
-    local shopGates={BlueHQ="Blue HQ Gate",BadgeBearersGuild="Badge Build Gate",DapperPlanterShop="Dapper Shop"}
-    local function shopAccess(shop,s)
-        local gateName=shopGates[shop]
-        if not gateName then return nil end
+    local function gateOpen(gateName,s)
         local gates=workspace:FindFirstChild("Gates")
         local gate=gates and gates:FindFirstChild(gateName)
         local requirements=gate and gate:FindFirstChild("Requirements")
@@ -1426,6 +1438,11 @@ local function initializeProgression()
             end
         end
         return not door.CanCollide
+    end
+    local function shopAccess(shop,s)
+        local gates=ProgressionPolicy.shopGates[shop]
+        for _,gateName in ipairs(gates or{})do if not gateOpen(gateName,s)then return false end end
+        return true
     end
     env.FullHiveMaterialFarm=env.FullHiveMaterialFarm or {}
     local function fieldAccess(callback,...)
@@ -3086,7 +3103,7 @@ local function runWithCharacterRecovery()
             Report.MovementRecoveries=(Report.MovementRecoveries or 0)+1
             Report.LastMovementFailure=movement
             Report.Phase="waiting-movement"
-            local place=destination=="Workspace.Shops.DapperPlanterShop.Terrain" and "Dapper's shop"
+            local place=movement.Shop
                 or destination:match("%.([^.]+)%.Terrain$") or destination:match("[^.]+$") or destination
             local why=movement.Requirement and ("requires "..movement.Requirement)
                 or tostring(movement.Failure or "no route"):gsub("^.-:%d+:%s*","")
@@ -3111,7 +3128,7 @@ local function runWithCharacterRecovery()
                     -- route is now possible. Observe a valid native walk plan
                     -- without pausing Atlas or sending movement inputs.
                     origin=current.Position;originalRoot=current
-                    local planned,path=pcall(featherPlan,failedTravelTarget)
+                    local planned,path=pcall(featherPlan,failedTravelTarget,movement)
                     changed=planned and type(path)=="table"and #path>0
                     if changed and movement.WaypointTarget then
                         for _,waypoint in ipairs(path)do
@@ -3155,6 +3172,7 @@ local function readUIStatus()
     local title=pg.Gear and ("Target: "..pg.Gear) or pg.AllMaterialDeferred and "Waiting for material drops or unlocks"
         or pg.DeferredRequirementGear and next(pg.DeferredRequirementGear)and "Waiting for gear unlocks"or"Gear route complete"
     local lines={title}
+    if pg.ShopName then lines[#lines+1]="Shop · "..FeatherWindUI.shopLabel(pg.ShopName)end
     lines[#lines+1]=Report.Error and ("Stopped: "..tostring(Report.Error))
         or Report.CleanupError and ("Cleanup failed: "..tostring(Report.CleanupError))
         or Report.PauseRequested and "Assist paused"

@@ -39,6 +39,33 @@ stair(3095,3098,384,101,-323,384,115,-340,Vector3.new(382,107.1,-330))
 stair(3102,3103,448,117,-405,455,123,-413)
 stair(3103,3104,455,123,-413,461,130,-408)
 stair(3117,3118,447,130,-332,460,137,-320)
+-- Surveyed shop steps use the actual ground heights. Keep the Atlas source
+-- nodes unchanged, including the low nominal Y on the Petal Shop floor.
+local shopSteps={}
+local function crossing(a,b,first,last,steps)
+    if pathNodes[a]and pathNodes[b]and pathLinks[a]and pathLinks[b]
+        and (pathNodes[a]-first).Magnitude<.1 and (pathNodes[b]-last).Magnitude<.1 then
+        shopSteps[a]={goal=b,steps=steps}
+    end
+end
+local v=Vector3.new
+crossing(2091,2085,v(-458,48,397),v(-484,48,397),{
+    {Position=v(-466,50,397),Label="",Steps=true},
+    {Position=v(-477,51.5,397),Label="Jump"},{Position=v(-484,51.5,397),Label="",Steps=true}})
+crossing(3464,2144,v(-434,50,407),v(-432,70,426),{
+    {Position=v(-432,59.6,416),Label="Jump"},{Position=v(-432,71.5,426),Label="Jump"}})
+crossing(3461,3462,v(-300,17,343),v(-324,33,349),{
+    {Position=v(-303,17,345),Label="",Steps=true},
+    {Position=v(-311,32.5,345),Label="Jump"},{Position=v(-324,33,349),Label="",Steps=true}})
+crossing(3462,2059,v(-324,33,349),v(-340,48,359),{
+    {Position=v(-332,45.7,351),Label="Jump"},{Position=v(-340,50,359),Label="Jump"}})
+if cfg.shopGlide and pathNodes[3408]then
+    local safe=cfg.shopGlide.position(3408)
+    if safe~=pathNodes[3408]then
+        interiorNodes=interiorNodes or table.clone(pathNodes)
+        interiorNodes[3408]=safe
+    end
+end
 -- These native cannon exits explicitly open a glider. A discovery threshold
 -- enabling the cannon does not provide the missing equipment.
 local gliderExits={}
@@ -70,6 +97,10 @@ return function(from, to, useCannon, nodes, links, rejected)
             graph[2803][interiorId]={bidirectional=true,label=""}
         end
         if supplied then
+            if cfg.shopGlide then cfg.shopGlide.connect(graph)end
+            for a,route in pairs(shopSteps)do
+                graph[a][route.goal]={label="Jump",shopStep=true}
+            end
             for a,staircase in pairs(stairs)do
                 local b,step=staircase.goal,staircase.step
                 if step then
@@ -108,9 +139,10 @@ return function(from, to, useCannon, nodes, links, rejected)
 	raycastParams.RespectCanCollide = true
     local gateParams=RaycastParams.new()
     local blockedGates=closedGates and closedGates()or{workspace.Gates}
-    local coconutLocked=false
+    local coconutLocked,caveLocked=false,false
     for _,gate in ipairs(blockedGates)do
         if gate.Name=="35 Bee Gate"then coconutLocked=true end
+        if gate.Name=="Coconut Gate"then caveLocked=true end
     end
     gateParams.FilterDescendantsInstances=blockedGates
     gateParams.FilterType=Enum.RaycastFilterType.Include
@@ -287,6 +319,19 @@ return function(from, to, useCannon, nodes, links, rejected)
             {Position=landing,Label="Jump"},{Position=last,Label="",Steps=true}}
         return true
     end
+    local function shopCrossing(a)
+        if coconutLocked or a==3464 and caveLocked then return false end
+        local previous=standingNode(nodePositions[a])
+        for _,step in ipairs(shopSteps[a].steps)do
+            local p=step.Position
+            if workspace:Raycast(previous,p-previous,gateParams)then return false end
+            if step.Label=="Jump"then
+                if not nightJump(previous,p,true,true)then return false end
+            elseif not attachmentClear(previous,p)then return false end
+            previous=p
+        end
+        return true
+    end
 
 	for k, nodePosition in pairs(nodePositions) do
         if os.clock()-attachmentStarted>.008 then task.wait();attachmentStarted=os.clock()end
@@ -362,6 +407,8 @@ return function(from, to, useCannon, nodes, links, rejected)
 			local neighborPosition = nodePositions[k]
 
 			if nodePositions[k] and not closedSet[k] and link.label~="Reset"
+                and (not link.shopFlight or capability.glider==true and
+                    cfg.shopGlide.admit(link.label,cfg.diamondGoal,startNode))
                 and not(link.label=="DiamondGlider"and capability.glider~=true)
                 and not(gliderExits[link.label]and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
@@ -369,13 +416,14 @@ return function(from, to, useCannon, nodes, links, rejected)
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
                 and not (cfg.vars.jumpshortcuts ~= true and
                     (link.label == "MultiJump" or link.label == "CoconutJump"
-                    or (not link.stair and (link.label == "Jump" or link.label == "Jump1")
+                    or (not link.stair and not link.shopStep and (link.label == "Jump" or link.label == "Jump1")
                         and (math.abs(neighborPosition.Y-currentPosition.Y)>5
                             or (neighborPosition-currentPosition).Magnitude>18))))
                 and not workspace:Raycast(currentPosition+Vector3.new(0,3,0),neighborPosition-currentPosition,gateParams)
                 and (link.label~="Night"or nightEdge(currentPosition,neighborPosition))
                 and (not link.stair or stairJump(currentNode,k,currentPosition,neighborPosition))
-                and (link.stair or not((link.label=="Jump"or link.label=="Jump1")and neighborPosition.Y-currentPosition.Y>5)or nightEdge(currentPosition,neighborPosition))
+                and (not link.shopStep or shopCrossing(currentNode))
+                and (link.shopStep or link.stair or not((link.label=="Jump"or link.label=="Jump1")and neighborPosition.Y-currentPosition.Y>5)or nightEdge(currentPosition,neighborPosition))
                 and groundEdge(currentNode,k,link.label) then
 				local baseCost = currentG
 				local newCost
@@ -413,7 +461,10 @@ return function(from, to, useCannon, nodes, links, rejected)
 		else
             local geometry=entry.geometry[cameFromEntry.parent]and entry.geometry[cameFromEntry.parent][parent]
             local approach=nightApproaches[tostring(nodePositions[cameFromEntry.parent])..":"..tostring(nodePositions[parent])]
-            if cameFromEntry.connection.stair and stairApproaches[cameFromEntry.parent]then
+            if cameFromEntry.connection.shopStep then
+                local steps=shopSteps[cameFromEntry.parent].steps
+                for i=#steps,1,-1 do table.insert(pathPoints,1,table.clone(steps[i]))end
+            elseif cameFromEntry.connection.stair and stairApproaches[cameFromEntry.parent]then
                 local steps=stairApproaches[cameFromEntry.parent]
                 for i=#steps,1,-1 do table.insert(pathPoints,1,steps[i])end
             elseif approach then
@@ -439,13 +490,15 @@ return function(from, to, useCannon, nodes, links, rejected)
         for i=1,#pathPoints-1 do
             local point,nextPoint=pathPoints[i],pathPoints[i+1]
             local id=point.ToId or point.StartId
-            if point.Label==""and stairs[id]and nextPoint.FromId==id and nextPoint.Label=="Jump"then
+            if point.Label==""and (shopSteps[id]and nextPoint.Label=="Jump"
+                or stairs[id]and nextPoint.FromId==id and nextPoint.Label=="Jump"
+                or cfg.shopGlide and cfg.shopGlide.launch(nextPoint.Label))then
                 point.Steps=true
             end
         end
     end
     local part=cfg.goalPart
-    if part and part.Name=="Terrain"and part.Parent and part.Parent.Name=="DapperPlanterShop"then
+    if cfg.preciseGoal or part and part.Name=="Terrain"and part.Parent and part.Parent.Name=="DapperPlanterShop"then
         -- A glide across the doorway can land on a higher interior surface.
         -- Keep the approach and threshold on foot at their raycast standing
         -- heights. A region goal already ends at the interaction point.

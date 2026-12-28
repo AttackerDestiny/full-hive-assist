@@ -2,9 +2,7 @@
 -- This module never invokes remotes, moves, touches, equips, or changes Cache.
 return function(deps)
     local Policy=assert(deps.Policy,"Progression policy required")
-    local aliases={CandyPlanter="CandyPlanter",["Candy Planter"]="CandyPlanter",["Plastic Planter"]="PlasticPlanter",
-        ["Blue Clay Planter"]="Blue ClayPlanter",["Red Clay Planter"]="Red ClayPlanter",
-        ["Pesticide Planter"]="PesticidePlanter"}
+    local aliases=table.clone(Policy.gearAliases)
     for name,id in pairs(deps.ItemAliases or {}) do aliases[name]=id end
     local function integer(n) return type(n)=="number" and n>=0 and n<math.huge and n%1==0 end
     local function finite(n) return type(n)=="number" and n==n and n>-math.huge and n<math.huge end
@@ -30,13 +28,30 @@ return function(deps)
         local ok,is=pcall(function() return object:IsA("BasePart") end)
         return ok and is and object or nil
     end
-    local function floor(shop)
-        local f=read(shop,"Floor") or read(shop,"Terrain")
-        if f then
-            local ok,is=pcall(function() return f:IsA("ObjectValue") end)
-            if ok and is then local got,v=pcall(function() return f.Value end);f=got and v or nil end
+    local function unique(parent,name)
+        local found
+        for _,child in ipairs(children(parent))do
+            if child.Name==name then
+                if found then return false end
+                found=child
+            end
         end
-        return part(f)
+        return found
+    end
+    local function floor(shop)
+        if not shop then return nil end
+        local path=Policy.shopPaths[shop.Name]
+        if not path then return nil end
+        local f=unique(shop,"Floor")
+        if shop.Name=="ProShop"or shop.Name=="DapperPlanterShop"then
+            if f~=nil then return nil end
+            f=unique(shop,"Terrain")
+        else
+            if not f or not f:IsA("ObjectValue")then return nil end
+            f=f.Value
+        end
+        if part(f)and f:GetFullName()==path then return f end
+        return nil
     end
     local function call(module,name,...)
         if type(module)~="table" or type(module[name])~="function" then return nil,false end
@@ -86,12 +101,13 @@ return function(deps)
         local index,shops={},{}
         for _,shop in ipairs(children(deps.Shops)) do
             local name=shop.Name
-            shops[name]=shop
-            local items=read(shop,"Items")
+            if shops[name]~=nil then shops[name]=false else shops[name]=shop end
+            local items=unique(shop,"Items")
+            local destination=floor(shop)
             for _,node in ipairs(children(items)) do
                 local pack=packageOf(node)
                 if pack then
-                    local entry={package=pack,part=floor(shop) or part(node),shop=shop,shopName=name}
+                    local entry={package=pack,part=destination,shop=shop,shopName=name,node=node}
                     index[pack.Type]=index[pack.Type] or {};table.insert(index[pack.Type],entry)
                 end
             end
@@ -99,6 +115,25 @@ return function(deps)
         shopCache={index=index,shops=shops};shopCacheAt=clock();shopRoot=deps.Shops
         if deps.Performance then deps.Performance.ShopIndexBuilds=(deps.Performance.ShopIndexBuilds or 0)+1 end
         return index,shops
+    end
+    -- Re-read just the selected vendor before walking and at dispatch. The
+    -- cached index cannot prove that its physical target still exists.
+    local function verifyShop(entry,expected,s,custom)
+        if not expected or not entry or entry.shopName~=expected or not entry.package then return false end
+        local shop=unique(deps.Shops,expected)
+        if not shop or shop~=entry.shop or not entry.part or floor(shop)~=entry.part then return false end
+        if deps.ShopAccess and deps.ShopAccess(expected,s)==false then return false end
+        local pack=entry.package
+        local found
+        for _,node in ipairs(children(unique(shop,"Items")))do
+            local p=packageOf(node)
+            if p and p.Type==pack.Type and (pack.Category~="Eggs"or p.Amount==(custom and 1 or pack.Amount))then
+                if found or p.Category~=pack.Category then return false end
+                if p.Amount~=(custom and 1 or pack.Amount)then return false end
+                found=node
+            end
+        end
+        return found~=nil and found==entry.node
     end
     local ownershipMemo={}
     local function knownOwnership(pack,s)
@@ -145,7 +180,7 @@ return function(deps)
         local purchaseKey="can-purchase:"..id;facts.conditions[purchaseKey]=purchasable;req[#req+1]=purchaseKey
         return {honey=cost.honey,items=cost.items,conditions=req,unlockConditions=unlockConditions,requirementText=requirementText,
             canPurchase=purchasable,package=entry.package,
-            part=entry.part,shop=entry.shop,shopName=entry.shopName}
+            part=entry.part,shop=entry.shop,shopName=entry.shopName,node=entry.node}
     end
     -- Only the explicit shared ordered collector path is a lower-bound proof;
     -- alternate endgame collectors all supersede Porcelain without ordering
@@ -172,7 +207,7 @@ return function(deps)
         local facts={honey=finite(s.Honey) and s.Honey>=0 and math.floor(s.Honey) or nil,
             honeyReserve=finite(deps.HoneyReserve or 0) and math.ceil(deps.HoneyReserve or 0) or nil,inventory={},conditions={},ownedGear={},
             redeemedCodes={},inventoryKnown=type(s.Eggs)=="table",codesKnown=type(s.Codes)=="table",craft=nil}
-        local catalog={gear={},recipes={},recipeBlockers={},useSuppliedRecipes=false,packs={},purchases={},sources={}}
+        local catalog={gear={},recipes={},recipeBlockers={},useSuppliedRecipes=false,packs={},purchases={},sources={},verifyShop=verifyShop}
         if includeRoute then catalog.routeGear={} end
         if type(s.Eggs)=="table" then for id,n in pairs(s.Eggs) do facts.inventory[id]=n end end
         -- Starter saves omit Codes until their first redemption. Only accept
@@ -229,11 +264,24 @@ return function(deps)
         local purchases=s.Totals and s.Totals.Purchases and s.Totals.Purchases.Eggs
         for _,stage in ipairs(Policy.stages) do for _,id in ipairs(stage.gear) do
             local internal=aliases[id] or id
-            local entry=(index[internal] or {})[1]
+            local name=Policy.gearShops[id]
+            local entry
+            for _,candidate in ipairs(index[internal]or{})do
+                if candidate.shopName==name and shops[name]==candidate.shop then
+                    if entry then entry=nil;break end
+                    entry=candidate
+                end
+            end
             local permanent=internal=="PlasticPlanter"or internal=="CandyPlanter" or internal=="Blue ClayPlanter"
                 or internal=="Red ClayPlanter" or internal=="TackyPlanter" or internal=="PesticidePlanter"
             local bought=permanent and type(purchases)=="table" and purchases[internal]
             if integer(bought) and bought>=1 then facts.ownedGear[id]=true end
+            local category=permanent and "Eggs"or id=="Glider"and "Parachute"or collectorRanks[id]and "Collector"
+                or sprinklerRanks[id]and "Sprinkler"or "Accessory"
+            if entry and (entry.package.Amount~=1 or entry.package.Category~=category)then entry=nil end
+            if not entry and not permanent then
+                facts.ownedGear[id]=knownOwnership({Category=category,Type=internal,Amount=1},s)
+            end
             if entry then
                 entries[id]=entry
                 local owned=knownOwnership(entry.package,s)
@@ -313,11 +361,11 @@ return function(deps)
         for _,spec in ipairs({{"RoyalJelly","JellyDispenser","Honey"},{"Gumdrops","GumdropDispenser","Ticket"},{"Ticket","TicketDispenser","Honey"}}) do
             catalog.packs[spec[1]]={}
             for _,entry in ipairs(index[spec[1]] or {}) do
-                if entry.shopName==spec[2] and entry.package.Amount<=1000000 then
+                if entry.shopName==spec[2] and shops[spec[2]]==entry.shop and entry.package.Category=="Eggs" and entry.package.Amount<=1000000 then
                     local d=descriptor(entry,s,facts,spec[1]..":"..entry.package.Amount,spec[3])
                     local cost=d and currencyCost(d)
                     if cost then catalog.packs[spec[1]][#catalog.packs[spec[1]]+1]={id=entry.part.Name,amount=entry.package.Amount,
-                        cost=cost,package=entry.package,part=entry.part,shop=entry.shop,conditions=d.conditions} end
+                        cost=cost,package=entry.package,part=entry.part,shop=entry.shop,shopName=entry.shopName,node=entry.node,conditions=d.conditions} end
                     if spec[1]=="RoyalJelly" and entry.package.Amount==1 and cost then
                         catalog.customRoyalJelly=function(amount)
                             local custom=table.clone(entry)
@@ -326,7 +374,7 @@ return function(deps)
                             local quotedCost=quote and currencyCost(quote)
                             if quotedCost then
                                 return {id="custom-royal-jelly",amount=amount,cost=quotedCost,
-                                    package=custom.package,part=entry.part,shop=entry.shop,conditions=quote.conditions}
+                                    package=custom.package,part=entry.part,shop=entry.shop,shopName=entry.shopName,node=entry.node,conditions=quote.conditions}
                             end
                         end
                     end
@@ -340,24 +388,26 @@ return function(deps)
         if type(purchases)=="table"and(purchases.Ticket==nil or integer(purchases.Ticket))then catalog.ticketPurchased=purchases.Ticket or 0 end
         for _,spec in ipairs({{"Basic","EggDispenser","basicEgg","Honey"},{"Diamond","TicketShop","Diamond","Ticket"}}) do
             for _,entry in ipairs(index[spec[1]] or {}) do
-                if entry.shopName==spec[2] and entry.package.Amount==1 then
+                if entry.shopName==spec[2] and shops[spec[2]]==entry.shop and entry.package.Category=="Eggs" and entry.package.Amount==1 then
                     local d=descriptor(entry,s,facts,spec[1],spec[4]);local cost=d and currencyCost(d)
                     if cost then
-                        local descriptorValue={cost=cost,amount=1,package=entry.package,part=entry.part,shop=entry.shop,conditions=d.conditions}
+                        local descriptorValue={cost=cost,amount=1,package=entry.package,part=entry.part,shop=entry.shop,shopName=entry.shopName,node=entry.node,conditions=d.conditions}
                         if spec[1]=="Basic" then catalog.basicEgg=descriptorValue else catalog.purchases.Diamond=descriptorValue end
                     end
                 end
             end
         end
         -- Use the same Category, Type and Amount as the game's shop menu.
-        for _,shop in pairs(shops) do for _,node in ipairs(children(read(shop,"Items"))) do
+        local shop=shops[Policy.hiveSlotShop]
+        for _,node in ipairs(children(unique(shop,"Items"))) do
             local package=packageOf(node)
-            if package and package.Category=="HiveSlot" and package.Amount==1 then
-                local entry={package=package,part=floor(shop) or part(node),shop=shop,shopName=shop.Name}
+            if package and package.Category=="HiveSlot" and package.Type=="Hive Slot" and package.Amount==1 then
+                if catalog.hiveSlot then catalog.hiveSlot=nil;break end
+                local entry={package=package,part=floor(shop),shop=shop,shopName=shop.Name,node=node}
                 local d=descriptor(entry,s,facts,"HiveSlot","Honey");local cost=d and currencyCost(d)
-                if cost then catalog.hiveSlot={cost=cost,conditions=d.conditions,package=entry.package,part=entry.part,shop=shop} end
+                if cost then catalog.hiveSlot={cost=cost,conditions=d.conditions,package=entry.package,part=entry.part,shop=shop,shopName=shop.Name,node=node} end
             end
-        end end
+        end
         for _,item in ipairs(Policy.recipeOrder) do
             local recipe,ok=call(deps.Recipes,"Get",item)
             local requirements=ok and type(recipe)=="table" and Policy.craftingRequirements(recipe.Requirements)

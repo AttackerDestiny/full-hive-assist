@@ -1,0 +1,179 @@
+-- Directed Diamond Hall crossings for Feather's private graph. The native
+-- controller owns all flight physics. Opening and landing require observations.
+return function(H,nodes,handlers,report)
+    local world=H.world or workspace
+    local D={}
+    local edges={}
+    local points={
+        [3402]={-130,232,-250},[3403]={-340,134,-250},[3404]={-340,132,-265},
+        [3405]={-340,132,-292},[3406]={-340,132,-301},[3407]={-340,132,-338},
+        [3408]={-340,132,-349},[3409]={-340,132,-380},
+    }
+    local function match(id)
+        local p,t=nodes[id],points[id]
+        return p and p.X==t[1]and p.Y==t[2]and p.Z==t[3]
+    end
+    local function add(label,a,b)
+        if match(a)and match(b)then edges[label]={a=a,b=b}end
+    end
+    add("DiamondGlider",3402,3403)
+    add("Diamond1",3404,3405);add("Diamond2",3406,3407);add("Diamond3",3408,3409)
+    add("Diamond4",3409,3408);add("Diamond5",3407,3406);add("Diamond6",3405,3404)
+    -- The supplied 3408 coordinate overhangs the island on its +X side.
+    -- Use the surveyed interior footprint on both directions of travel.
+    function D.position(id)
+        if id==3408 and match(id)then return Vector3.new(-340,133.3,-346)end
+        return nodes[id]
+    end
+    function D.connect(graph)
+        for label,e in pairs(edges)do
+            if graph[e.a]and graph[e.b]and not graph[e.a][e.b]then
+                graph[e.a][e.b]={label=label,shopFlight=true}
+            end
+        end
+    end
+    function D.launch(label)return edges[label]~=nil end
+    local function params()
+        local roots={}
+        for _,name in ipairs({"Map","Decorations","Platforms","Terrain","Paths","Gates","Invisible Walls","Shops"})do
+            local folder=world:FindFirstChild(name)
+            if folder then table.insert(roots,folder)end
+        end
+        for _,part in ipairs(world:GetChildren())do
+            if part:IsA("BasePart")and part.CanCollide then table.insert(roots,part)end
+        end
+        local filter=RaycastParams.new()
+        filter.FilterType=Enum.RaycastFilterType.Include
+        filter.FilterDescendantsInstances=roots
+        filter.RespectCanCollide=true
+        return filter
+    end
+    local offsets={Vector3.zero,Vector3.new(1.25,0,0),Vector3.new(-1.25,0,0),Vector3.new(0,0,1.25),Vector3.new(0,0,-1.25)}
+    local function support(point,filter)
+        local first
+        for _,offset in ipairs(offsets)do
+            local hit=world:Raycast(point+offset+Vector3.new(0,3,0),Vector3.new(0,-12,0),filter)
+            if not hit or not hit.Instance or not hit.Instance.CanCollide or hit.Normal.Y<.65
+                or math.abs(hit.Position.Y+3-point.Y)>3.5 or first and math.abs(hit.Position.Y-first.Y)>2 then return nil end
+            first=first or hit.Position
+        end
+        return first+Vector3.new(0,3,0)
+    end
+    local function endpoints(e,filter)
+        if H.diamondAvailable()~=true then return nil end
+        local start=support(D.position(e.a),filter)
+        local goal=support(D.position(e.b),filter)
+        if not start or not goal then return nil end
+        return start,goal
+    end
+    function D.admit(label,entering,startNode)
+        local e=edges[label]
+        if not e then return false end
+        if e.b>e.a then
+            if not entering then return false end
+        elseif entering or startNode<3405 or startNode>3409 then return false end
+        return endpoints(e,params())~=nil
+    end
+    local function flight(label,e,requested)
+        local filter=params()
+        local launch,goal=endpoints(e,filter)
+        assert(launch and (requested-D.position(e.b)).Magnitude<.1,"Diamond crossing unavailable")
+        local character,root,h=H.character(),H.root(),H.humanoid()
+        local registry=H.ownership or type(getgenv)=="function"and getgenv().FeatherNativeWalkOwnership
+        local owner=registry and registry.Owner
+        local function owns()
+            return H.character()==character and H.root()==root and (not registry or registry.Owner==owner)
+        end
+        local function active()
+            return character:FindFirstChild("Glider")~=nil or root:FindFirstChild("SteeringVelocity")~=nil
+        end
+        local function ground()return h.FloorMaterial~=Enum.Material.Air end
+        local function flat()
+            local d=goal-root.Position
+            return Vector3.new(d.X,0,d.Z)
+        end
+        local status=report()
+        local state={Label=label,Phase="aligning"}
+        status.DiamondFlight=state
+        local started=H.clock()
+        local function check()
+            assert(owns()and not(owner and owner.Cancelled)and h.Health>0,"Diamond walk superseded")
+            H.check()
+            assert(H.clock()-started<15,"Diamond flight not confirmed: "..state.Phase)
+        end
+        local function close()
+            if state.OpenSent and not state.CloseSent and owns()and active()and not ground()then
+                state.CloseSent=true;state.Phase="closing"
+                H.glideInput()
+            end
+        end
+        local function run()
+            check()
+            assert(ground()and h.AutoRotate and not active(),"Diamond launch requires ground")
+            H.gate(root.Position,goal,label)
+            h:MoveTo(goal)
+            while true do
+                check()
+                local d,facing=flat(),root.CFrame.LookVector
+                assert(ground()and (root.Position-launch).Magnitude<=5,"Left Diamond launch before takeoff")
+                if facing.X*d.X+facing.Z*d.Z>=.98*d.Magnitude then break end
+                H.wait()
+            end
+            assert(support(root.Position,filter)and H.diamondAvailable()==true,"Diamond launch support or access changed")
+            local heading=flat()
+            state.Phase="jumping";H.jump()
+            repeat H.wait();check()until not ground()
+            state.Airborne=true
+            while not ground()and (h:GetState()~=Enum.HumanoidStateType.Freefall or root.AssemblyLinearVelocity.Y>0)do
+                H.wait();check()
+            end
+            assert(not ground()and not active(),"Diamond jump ended before opening")
+            local lastFrame=H.clock()
+            state.OpenSent=true;state.Phase="opening";H.glideInput()
+            while not ground()do
+                check()
+                local now=H.clock()
+                local frame=math.clamp(now-lastFrame,1/120,.1)
+                lastFrame=now
+                local d=flat()
+                if character:FindFirstChild("Glider")and root:FindFirstChild("SteeringVelocity")then
+                    state.Opened=true
+                    if not state.CloseSent then
+                        state.Phase="gliding"
+                        local v=root.AssemblyLinearVelocity
+                        local fall=math.max(0,root.Position.Y-goal.Y)
+                        local flight=(v.Y+math.sqrt(v.Y*v.Y+2*world.Gravity*fall))/world.Gravity
+                        local speed=math.max(0,(v.X*d.X+v.Z*d.Z)/math.max(.1,d.Magnitude))
+                        -- Hand back to MoveTo when the remaining descent can
+                        -- cover the horizontal gap at native walking speed.
+                        if d.X*heading.X+d.Z*heading.Z<=0 or d.Magnitude<=math.max(2,math.min(speed,h.WalkSpeed)*flight+speed*frame)then
+                            state.CloseDistance=d.Magnitude
+                            close()
+                        end
+                    end
+                end
+                h:MoveTo(goal)
+                H.wait()
+            end
+            assert(state.Opened and state.CloseSent,"Diamond glide not confirmed")
+            while active()or not ground()do check();H.wait()end
+            check()
+            state.LandingDistance=flat().Magnitude
+            assert(flat().Magnitude<=5 and math.abs(root.Position.Y-goal.Y)<=3
+                and support(root.Position,filter)and support(goal,filter),"Diamond landing missed")
+            state.Phase="landed";state.Landed=true
+            status.DiamondCrossings=(status.DiamondCrossings or 0)+1
+        end
+        local ok,why=pcall(run)
+        if not ok then
+            local stopped=H.clock()
+            while owns()and (active()or not ground())and H.clock()-stopped<8 do
+                close();H.wait()
+            end
+            if owns()and (active()or not ground())then status.CleanupError="Diamond glider close or landing unconfirmed"end
+            error(why,0)
+        end
+    end
+    for label,e in pairs(edges)do handlers[label]=function(target)return flight(label,e,target)end end
+    return D
+end

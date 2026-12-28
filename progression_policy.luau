@@ -26,6 +26,57 @@ P.stages = {
     {gate=0, gear={"Golden Gushers", "TackyPlanter", "Diamond Drenchers", "Diamond Mask",
         "Petal Belt", "Coconut Canister", "Crimson Guard", "The Supreme Saturator", "Pesticide Planter"}},
 }
+-- Physical vendor names. A matching item in another shop never establishes
+-- a route or authorizes a purchase.
+P.gearShops={}
+for shop,items in pairs({
+    BasicShop={"Clippers","Jar","Canister","Vacuum","Basic Boots","Belt Pocket","Helmet"},
+    ProShop={"Super-Scooper","Compressor","Electro-Magnet","Port-O-Hive","Honey Dipper","Propeller Hat",
+        "Hiking Boots","Brave Guard","Looker Guard"},
+    BlueHQ={"Bubble Wand","Blue Port-O-Hive","Blue Clay Planter","Bubble Mask"},
+    RedHQ={"Red Clay Planter"},
+    DapperPlanterShop={"Plastic Planter","Candy Planter","TackyPlanter","Pesticide Planter"},
+    BadgeBearersGuild={"Basic Sprinkler","Silver Soakers","Golden Gushers","Diamond Drenchers","The Supreme Saturator"},
+    MasterRoomShop={"Cobalt Guard","Crimson Guard"},
+    Mountaintop={"Glider","Beekeeper's Mask","Mondo Belt Bag","Beekeeper's Boots","Porcelain Dipper","Porcelain Port-O-Hive"},
+    DiamondMaskShop={"Diamond Mask"},["Petal Shop"]={"Petal Belt"},CoconutShop={"Coconut Canister"},
+})do
+    for _,id in ipairs(items)do
+        assert(not P.gearShops[id],"Duplicate gear route: "..id)
+        P.gearShops[id]=shop
+    end
+end
+P.hiveSlotShop="Mountaintop"
+P.shopPaths={
+    BasicShop="Workspace.BearShop1.Part",
+    ProShop="Workspace.Shops.ProShop.Terrain",
+    BlueHQ="Workspace.Map.Ground.BlueHQShopFloor",
+    RedHQ="Workspace.Map.Ground.RedClubhouse.Floor",
+    DapperPlanterShop="Workspace.Shops.DapperPlanterShop.Terrain",
+    BadgeBearersGuild="Workspace.Badge Guild.Walls.Floor",
+    MasterRoomShop="Workspace.Badge Guild.Walls.FloorMRoom",
+    Mountaintop="Workspace.Shops.Mountaintop.FloorPart",
+    DiamondMaskShop="Workspace.Decorations.Diamond Mask Hall.Part",
+    ["Petal Shop"]="Workspace.Decorations.Petal Shop.PetalShopFloor",
+    CoconutShop="Workspace.Map.Ground.35Zone.CoconutCave.ShopFloor",
+    TicketShop="Workspace.Map.Buildings.Ticket Bee Shop.Floor",
+}
+for name,kind in pairs({JellyDispenser="Jelly",GumdropDispenser="Gumdrop",TicketDispenser="Ticket",
+    EggDispenser="Egg",TreatShop="Treat",StingerShop="Stinger"})do
+    P.shopPaths[name]="Workspace.Decorations.Misc."..kind.."Machine.round peace"
+end
+P.shopByPath={}
+for name,path in pairs(P.shopPaths)do P.shopByPath[path]=name end
+P.shopGates={
+    ProShop={"10 Bee Gate"},Mountaintop={"25 Bee Gate"},BlueHQ={"Blue HQ Gate"},RedHQ={"Red HQ Gate"},
+    DapperPlanterShop={"Dapper Shop"},BadgeBearersGuild={"Badge Build Gate"},
+    MasterRoomShop={"Badge Build Gate","Master Room Gate"},DiamondMaskShop={"30 Bee Gate"},
+    ["Petal Shop"]={"35 Bee Gate"},CoconutShop={"35 Bee Gate","Coconut Gate"},
+}
+P.gearAliases={["Candy Planter"]="CandyPlanter",["Plastic Planter"]="PlasticPlanter",
+    ["Blue Clay Planter"]="Blue ClayPlanter",["Red Clay Planter"]="Red ClayPlanter",["Pesticide Planter"]="PesticidePlanter"}
+P.itemShops={Basic="EggDispenser",Diamond="TicketShop",RoyalJelly="JellyDispenser",
+    Gumdrops="GumdropDispenser",Ticket="TicketDispenser"}
 -- Latest human priority for existing 36+-slot accounts. The original route
 -- stays intact below that capacity; this catch-up intentionally puts Red
 -- before Blue in the order given by the newer instruction.
@@ -1252,7 +1303,7 @@ function P.routeStatus(facts,catalog,decision)
             local quote=(catalog.routeGear or catalog.gear or {})[id]
             local owned=flag(facts.ownedGear,id,facts.ownedGearKnown)
             if owned~=true then group.complete=false end
-            local row={id=id,owned=owned,current=id==decision.gear,items={},honey=quote and quote.honey,icon=quote and quote.icon,model=quote and quote.model,
+            local row={id=id,shopName=P.gearShops[id],owned=owned,current=id==decision.gear,items={},honey=quote and quote.honey,icon=quote and quote.icon,model=quote and quote.model,
                 hiveReady=(facts.occupied or 0)>=stage.gate and (facts.capacity or 0)>=stage.gate,
                 shopAccess=quote and quote.shopAccess,requirementsMet=quote and conditionState(quote.conditions,facts)}
             row.capacityRequired=P.capacityRequirements[id]
