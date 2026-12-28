@@ -45,6 +45,8 @@ try {
     $atlasCallbackValues = Get-Content -LiteralPath atlas_callback_values.luau -Raw
     $atlasV12Control = Get-Content -LiteralPath atlas_v12_control.luau -Raw
     $atlasV12Tokens = Get-Content -LiteralPath atlas_v12_tokens.luau -Raw
+    $autoJellyController = Get-Content -LiteralPath auto_jelly_controller.luau -Raw
+    $autoJellyNative = Get-Content -LiteralPath auto_jelly_native.luau -Raw
     $atlasProgressionControl = Get-Content -LiteralPath atlas_progression_control.luau -Raw
     $atlasSwitchControl = Get-Content -LiteralPath atlas_switch_control.luau -Raw
     $coconutSupply = Get-Content -LiteralPath coconut_supply.luau -Raw
@@ -110,6 +112,8 @@ try {
     $progressionSources="local atlasCallbackValues = (function()`n$atlasCallbackValues`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasV12Control = (function()`n$atlasV12Control`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasV12Tokens = (function()`n$atlasV12Tokens`nend)()`n"+$progressionSources
+    $progressionSources="local createAutoJellyController = (function()`n$autoJellyController`nend)()`n"+$progressionSources
+    $progressionSources="local createAutoJellyNative = (function()`n$autoJellyNative`nend)()`n"+$progressionSources
     $progressionSources="local FeatherRestart = (function()`n$restartSource`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasSwitchControl = (function()`n$atlasSwitchControl`nend)()`n"+$progressionSources
     $progressionSources="local AmuletPopup = (function()`n$amuletPopup`nend)()`n"+$progressionSources

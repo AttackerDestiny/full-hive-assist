@@ -26,7 +26,7 @@ end
 local starterBasicReason="Replacing normal Basic Bee"
 function P.gifted(c) return c.bee and table.find(c.bee.Traits or {}, "Gifted") ~= nil end
 function P.key(c) return c.x .. "," .. c.y end
-function P.mythicRollMode(plan,refill,task)
+function P.autoJellyObjective(plan,refill,task)
     local lease=plan.discoveryLease
     local discovery=task and task.DiscoveryMythic or plan.discoveryMythic
     if lease and lease.Phase=="restore"and(lease.Original=="Bubble"or lease.Original=="Frosty")then return "off"end
@@ -1054,3 +1054,4 @@ function P.plan(cells, types, ctx)
             and #needs == 0 and not cleanupTarget and not capacityStatus.Conflict}
 end
 return P
+

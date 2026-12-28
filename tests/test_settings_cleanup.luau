@@ -6,7 +6,7 @@ return function(runtime)
   local sentinel={};local env={};local report={};local calls,now=0,0
   local f=make(function()calls+=1;if mode=='other'then error('actual failure',0)end;if calls==1 then env.FullHivePending={Name='RetrievePlayerStats'};error(sentinel,0)end end,sentinel,env,report,
    {wait=function(dt)now+=dt;if mode~='stuck'then env.FullHivePending=nil end;if mode=='uncertain'then env.FullHiveUncertain={}end end},{clock=function()return now end})
-  local ok,why=pcall(f,{RollToGifted=false})
+  local ok,why=pcall(f,{enabled=false})
   return ok,why,calls,env,report
  end
  local ok,_,calls,e,r=fixture('recover')

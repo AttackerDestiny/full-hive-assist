@@ -8,7 +8,7 @@ return function(runtime,M,P)
         "local buy,fixedShopPackage,Packages,Reqs,hiveHoneyReserve=H.buy,H.package,H.Packages,H.Reqs,H.reserve\n"..
         "local AmuletPolicy={starTarget=function()end};local progression={eventCurrency=function(s)return s.Eggs.Ticket or 0 end}\n"..
         "local supremeStarFundingStopped=H.ssaReady or function()return false end\n"..
-        "local Policy={mythicRollMode=function()return 'mythic'end,blueQuotaReady=function()return H.blueReady==true end,gifted=function(c)return table.find(c.bee.Traits or{},'Gifted')~=nil end}\n"..
+        "local Policy={autoJellyObjective=function()return 'mythic'end,blueQuotaReady=function()return H.blueReady==true end,gifted=function(c)return table.find(c.bee.Traits or{},'Gifted')~=nil end}\n"..
         "local function blueQuotaActive(s)return Policy.blueQuotaReady(s)end\n"..
         "local function ensureRollTask(p)H.task={x=p.target.x,y=p.target.y,DiscoveryMythic=p.discoveryMythic}end\n"..
         source.."\nreturn mythicDiscoveryStep\nend"))()
@@ -21,7 +21,7 @@ return function(runtime,M,P)
         local H={lease={StarTreatFunded=true,Owner=1,Job='job',Hive='hive',Phase='acquire'},hive={Name='hive'},
             report={Progression={DiscoveryPreparation=true,ReservedItems={RoyalJelly=10}}},M={fundedSSA=function()return funded end}}
         local ready=make(H,P)
-        check(not ready({Eggs={RoyalJelly=90}}),"Bulk Until Gifted cannot touch a crafting jelly reservation")
+        check(not ready({Eggs={RoyalJelly=90}}),"Bulk legacy Auto Jelly objective cannot touch a crafting jelly reservation")
         check(not ready({Eggs={RoyalJelly=10}}),"Crafting jelly reservation is held")
         H.report.Progression.ReservedItems.RoyalJelly=0
         check(ready({Eggs={RoyalJelly=90}}),"Funded SSA can use90unreserved jelly below normal10k without seeding admission")
@@ -100,21 +100,7 @@ return function(runtime,M,P)
         elseif scenario=="acquire"then check(ok and did and H.env.FullHiveDiscoveryLease.Original=="Tadpole"and H.env.FullHiveDiscoveryLease.Mythic=="Spicy"and H.calls==0,"Acquisition durably borrows an ungifted collector before spending")
         else check(ok and did and H.bought,"Funded fallback purchase completes")end
     end
-    local modeSource=assert(runtime:match("(local function mode%(name%).-)\nlocal function restoreSettingsDirect"))
-    local makeMode=assert(loadstring("return function(Cache,Config,Report,setSettings) "..modeSource.." return mode end"))()
-    local s={Eggs={RoyalJelly=100},Settings={}}
-    local changes=0;local report={RoyalJellyUsed=0}
-    local mode=makeMode({Get=function()return s end},{MaxRoyalJellies=math.huge},report,function(values)changes+=1;s.Settings=values end)
-    mode("off");check(changes==0,"Unchanged off settings skip a redundant synchronization")
-    mode("gifted");check(changes==1 and s.Settings.RollToGifted,"Changed roll mode still synchronizes")
-    mode("gifted");check(changes==1,"Repeated gifted rolls skip redundant synchronization")
-    s.Settings.RollToMythic=true;mode("gifted");check(changes==2 and not s.Settings.RollToMythic,"Unexpected flags require synchronization")
-    s.Settings=nil;mode("off");check(changes==3,"Unknown settings never skip synchronization")
-    mode("mythic");check(s.Settings.RollToMythic and not s.Settings.RollToGifted and not s.Settings.RollToLegendary and not s.Settings.RollToMutation,"Until Mythic enables only the Mythic game setting")
-    local previous=changes;mode("mythic");check(changes==previous,"Stable Until Mythic setting avoids repeated writes")
-    local finite={Eggs={RoyalJelly=10},Settings={RollToMythic=true}}
-    local budgetMode=makeMode({Get=function()return finite end},{MaxRoyalJellies=5},{RoyalJellyUsed=0},function(v)finite.Settings=v end)
-    budgetMode("mythic");check(not finite.Settings.RollToMythic,"Finite spend budget disables server Until Mythic")
+    -- Auto Jelly controller state is tested in test_auto_jelly_controller.
     local lease={Owner=1,Job="job",Hive="hive",x=1,y=1,Original="Tadpole",Mythic="Spicy",Phase="acquire"}
     local H={M=M,lease=lease,env={FullHiveDiscoveryLease=lease},Report={Progression={DiscoveryPreparation=true}},cells={{x=1,y=1,bee={Type="Spicy",Traits={"Gifted"}}}}}
     local step=factory(H)
@@ -129,30 +115,5 @@ return function(runtime,M,P)
         local H={M=M,lease=lease,blueReady=true,env={FullHiveDiscoveryLease=lease},Report={},cells={{x=1,y=1,bee={Type='Tadpole',Traits={}}}}}
         check(factory(H)({DiscGiftTypes={}},{})==false and lease.Phase=='acquire','Blue rebuild readiness alone cannot repeatedly abort an unrolled discovery lease')
     end
-    for _,scenario in ipairs({'ssa-normal','ssa-gifted-unseen','pending','unknown-history'})do
-        local lease={Owner=1,Job='job',Hive='hive',x=1,y=1,Original='Tadpole',Mythic='Spicy',Phase='acquire',Rolled=true}
-        local H={M=M,lease=lease,blueReady=true,ssaReady=function()return true end,env={FullHiveDiscoveryLease=lease},Report={},cells={{x=1,y=1,bee={Type='Spicy',Traits=scenario=='ssa-gifted-unseen'and {'Gifted'}or{}}}}}
-        if scenario=='pending'then H.env.FullHiveUncertain={}end
-        local ok,did,why=pcall(factory(H),{DiscGiftTypes=scenario~='unknown-history'and{}or nil},{})
-        if scenario=='ssa-normal'then
-            check(ok and did and lease.Phase=='restore'and H.env.FullHiveDiscoveryLease==lease,'Equipped SSA restores borrowed normal Mythic without more fruit/tickets')
-            H.cells[1].bee={Type='Tadpole',Traits={}}
-            check(factory(H)({DiscGiftTypes={}},{})and H.env.FullHiveDiscoveryLease==nil,'Verified original species closes only the reconciled lease')
-        elseif scenario=='pending'then check(not ok and lease.Phase=='acquire'and H.env.FullHiveUncertain~=nil,'Pending uncertainty blocks phase transition')
-        elseif scenario=='ssa-gifted-unseen'then check(ok and did and lease.Phase=='acquire'and why:find('history'),'Unconfirmed gifted discovery cannot be discarded')
-        else check(ok and lease.Phase=='acquire','Unknown discovery history fails closed')end
-    end
-    do
-        local lease={Owner=1,Job='job',Hive='hive',x=4,y=4,Original='Tadpole',Mythic='Spicy',Phase='acquire',Rolled=true}
-        local task={Owner=1,Job='job',Hive='hive',x=4,y=4,DiscoveryMythic='Spicy',Reason='ssa-mythic-acquire',Mode='mythic',Rolled=true}
-        local H={M=M,lease=lease,rollTask=task,ssaReady=function()return true end,env={FullHiveDiscoveryLease=lease},Report={RefillAmount=40000},cells={{x=4,y=4,bee={Type='Looker',Traits={}}}}}
-        check(factory(H)({DiscGiftTypes={}},{})==true and lease.Phase=='restore','Actual runtime with active idle task exits SSA restoration deadlock')
-        check(task.x==4 and task.y==4 and task.DiscoveryMythic=='Tadpole'and task.Mode=='mythic','Actual runtime preserves cell and assigns original species mode')
-    end
-    local schedule=assert(runtime:match('(        local discoveryDid,discoveryWhy.-)\n        if p.complete'))
-    -- The production scheduling block contains continue; compile it in its loop.
-    local makeSchedule=assert(loadstring('return function(lease,rebuild) local discoveryLease=lease;local rebuildFirst=rebuild;local s,p={},{};local calls=0;local function mythicDiscoveryStep()calls+=1;return false end; for _=1,1 do '..schedule..' end return calls end'))()
-    check(makeSchedule({},true)==1,'An existing lease is serviced even while rebuild owns priority')
-    check(makeSchedule(nil,true)==0,'Rebuild cannot initiate unrelated discovery')
     return {passed=passed}
 end

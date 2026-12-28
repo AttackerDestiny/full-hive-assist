@@ -53,7 +53,7 @@ return function(source, types)
         local excluded = info.Rarity == "Event" or info.Rarity == "Mythic"
         check((table.find(required, name) == nil) == excluded, "Rarity coverage: " .. name)
     end
-    local off = {RollToGifted=false, RollToLegendary=false, RollToMythic=false, RollToMutation=false}
+    local off = {enabled=false,selected={},requireGiftedOnly=false}
     local function hive()
         local cells = {}
         for i, name in ipairs(required) do
@@ -80,11 +80,8 @@ return function(source, types)
     local cells = hive()
     cells[2].bee.Type = cells[1].bee.Type
     rejects(function() P.starPreflight(cells, types, off) end, "Duplicate cannot replace another required type")
-    for _, flag in ipairs({"RollToGifted", "RollToLegendary", "RollToMythic", "RollToMutation"}) do
-        local settings = table.clone(off)
-        settings[flag] = true
-        rejects(function() P.starPreflight(hive(), types, settings) end, "Active flag blocks Star Egg: " .. flag)
-    end
+    local active = {enabled=true,selected={Fire=true},requireGiftedOnly=true}
+    rejects(function() P.starPreflight(hive(), types, active) end, "Active Auto Jelly selection blocks Star Egg")
     rejects(function() P.starPreflight(hive(), types, nil) end, "Unknown settings stop before spending")
     cells = hive()
     check(P.starPreflight(cells, types, off), "First egg has full coverage")

@@ -96,6 +96,17 @@ return function(H)
         table.sort(rows,function(a,b)return a.Name<b.Name end)
         return rows,nil,true
     end
+    function N.all()
+        local headless=H.headless and H.headless()
+        -- Auto Jelly is a visible QOL control.  A headless registry has no
+        -- authoritative selection state, so exposing its generic rows would
+        -- make the adapter appear usable and could permit an unsafe roll.
+        if headless then return nil,"Atlas Auto Jelly requires the visible native UI",false end
+        local r=registry();if not r then return nil,nil,false end
+        local rows={}
+        for _,v in ipairs(all(r))do rows[#rows+1]=row(v)end
+        return rows,nil,true
+    end
     function N.set(bound,desired)
         if bound.Headless then
             assert(bound.Alive(),"Atlas headless control unloaded")

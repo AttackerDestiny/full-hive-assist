@@ -29,7 +29,7 @@ end
 local starterBasicReason="Replacing normal Basic Bee"
 function P.gifted(c) return c.bee and table.find(c.bee.Traits or {}, "Gifted") ~= nil end
 function P.key(c) return c.x .. "," .. c.y end
-function P.mythicRollMode(plan,refill,task)
+function P.autoJellyObjective(plan,refill,task)
     local lease=plan.discoveryLease
     local discovery=task and task.DiscoveryMythic or plan.discoveryMythic
     if lease and lease.Phase=="restore"and(lease.Original=="Bubble"or lease.Original=="Frosty")then return "off"end
@@ -1558,9 +1558,7 @@ function Policy.starPreflight(cells, types, settings)
     assert(#coverage.missing == 0, "Every gifted non-Event/non-Mythic type must be in the current hive before each Star Egg")
     if #coverage.missingMythics==0 then return false,"all-gifted-mythics-present" end
     assert(type(settings) == "table", "Roll settings unavailable before Star Egg")
-    for _, flag in ipairs({"RollToGifted", "RollToLegendary", "RollToMythic", "RollToMutation"}) do
-        assert(not settings[flag], "Roll settings must be OFF before Star Egg")
-    end
+    assert(settings.enabled==false and type(settings.selected)=="table" and next(settings.selected)==nil, "Auto Jelly must be OFF before Star Egg")
     return true
 end
 function Policy.stageMissing(cells, types, includeLegendary)
@@ -2002,29 +2000,13 @@ local function updateReport()
     return stats, cells, counts, missing, plan
 end
 local function configureMode(mode)
-    assert(mode == "gifted" or mode == "legendary" or mode == "off", "Unknown roll mode")
-    local desired = {
-        RollToGifted = mode == "gifted", RollToLegendary = mode == "legendary",
-        RollToMythic = false, RollToMutation = false,
-    }
-    local current = Cache:Get().Settings or {}
-    for setting, value in pairs(desired) do
-        if (current[setting] == true) ~= value then
-            ReplicatedStorage.Events.PlayerSettingsEvent:FireServer(setting, value)
-        end
+    assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
+    if mode=="off" then env.FullHiveAutoJelly.endStage() else
+        local target=Report.ActiveTarget and Report.ActiveTarget.StartedType
+        assert(type(target)=="string" and target~="","Auto Jelly target is unavailable")
+        env.FullHiveAutoJelly.begin({target})
     end
-    local deadline = os.clock() + 15
-    local matched = false
-    repeat
-        task.wait(0.35)
-        local fresh = refreshStats()
-        matched = true
-        for setting, value in pairs(desired) do
-            if (fresh.Settings[setting] == true) ~= value then matched = false end
-        end
-    until matched or os.clock() >= deadline or env.AutoGiftedStarStop
-    assert(matched, "Roll settings did not synchronize; stopping before spending")
-    Report.RollMode = mode
+    Report.RollMode=mode
 end
 local function stopped()
     if env.FullHiveStop then env.AutoGiftedStarStop = true end
@@ -2074,11 +2056,9 @@ local function useItem(target, item, phase)
     local stats, cells = scan()
     Policy.refreshStarSafety(stats)
     if item == "RoyalJelly" then
-        local settings = stats.Settings or {}
-        assert((settings.RollToGifted == true) == (Report.RollMode == "gifted")
-            and (settings.RollToLegendary == true) == (Report.RollMode == "legendary")
-            and not settings.RollToMythic and not settings.RollToMutation,
-            "Roll settings changed; stopping before spending")
+        local jelly=assert(env.FullHiveAutoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
+        local state=jelly.read()
+        assert(state.enabled and state.requireGiftedOnly,"Auto Jelly state changed before spending")
     end
     verifyPermanents(cells)
     local current
@@ -58049,6 +58029,16 @@ end,root=uiParent,clock=os.clock,wait=task.wait,values=atlasValues,
     connections=function(signal)return getconnections(signal)end,
     tables=function()return type(filtergc)=="function"and filtergc("table",{Keys={"home","farming","toys","uicolor"}},false)or{}end,
     instance=function(v,class)return typeof(v)=="Instance"and v:IsA(class)end})
+-- Visible QOL Auto Jelly bridge. Missing or ambiguous native rows fail closed.
+local autoJelly
+do
+    local ok,native=pcall(function()return createAutoJellyNative(atlasV12)end)
+    if ok and native then
+        local bound,controller=pcall(function()return createAutoJellyController(native)end)
+        if bound then autoJelly=controller end
+    end
+    env.FullHiveAutoJelly=autoJelly
+end
 local atlasV12Tokens=createAtlasV12Tokens({
     access=function(callback)return atlasAccess(callback)end,
     anchor=function()local row=atlasV12.named("Stop Everything");return row and row.Button end,
@@ -58788,10 +58778,7 @@ local function acquire()
     end
     previousAtlas=readAtlasState(cell)
     assert(type(previousAtlas)=="boolean","Native Atlas pause state must be verified before assist travel")
-    previousSettings={}
-    for _,k in ipairs({"RollToGifted","RollToLegendary","RollToMythic","RollToMutation"}) do
-        previousSettings[k]=(Cache:Get().Settings or {})[k]==true
-    end
+    previousSettings=autoJelly and autoJelly.snapshot() or nil
     -- Own the lease before toggling so failures also restore it.
     leased=true
     setAtlas(true)
@@ -58939,64 +58926,17 @@ local function move(part,pickup)
     end
 end
 
-local function setSettings(desired)
-    acquire(); move(hiveFloor()); near(hiveFloor())
-    local current=Cache:Get().Settings or {}
-    for k,v in pairs(desired) do
-        if (current[k]==true)~=v then Events.PlayerSettingsEvent:FireServer(k,v) end
-    end
-    local deadline=os.clock()+8
-    repeat
-        task.wait(0.15)
-        local fresh=refresh(); local matches=true
-        local freshSettings=fresh.Settings or {}
-        for k,v in pairs(desired) do if (freshSettings[k]==true)~=v then matches=false end end
-        if matches then return end
-    until os.clock()>deadline
-    error("Roll settings failed to synchronize")
-end
 local function mode(name)
-    if name~="off" and (Cache:Get().Eggs.RoyalJelly or 0)>Config.MaxRoyalJellies-Report.RoyalJellyUsed then
-        name="off" -- A finite per-run budget cannot be delegated to an unbounded server auto-roll.
-    end
-    local desired={RollToGifted=name=="gifted",RollToLegendary=name=="legendary",RollToMythic=name=="mythic",RollToMutation=false}
-    local current=Cache:Get().Settings
-    local matches=type(current)=="table"
-    for key,value in pairs(desired) do if not current or (current[key]==true)~=value then matches=false end end
-    if not matches then setSettings(desired) end
+    assert(autoJelly, "Native Auto Jelly UI unavailable; rolling is disabled")
+    local target=(rollTask and rollTask.StartedType) or (Report.ActiveTarget and Report.ActiveTarget.StartedType)
+    if name=="off" then autoJelly.endStage()
+    else assert(type(target)=="string" and target~="", "Auto Jelly target is unavailable");autoJelly.begin({target}) end
     Report.RollMode=name
 end
-local function restoreSettingsDirect(desired)
-    if not desired then return end
-    local current=Cache:Get().Settings or {}
-    for k,v in pairs(desired) do
-        if (current[k]==true)~=v then Events.PlayerSettingsEvent:FireServer(k,v) end
-    end
-    local deadline=os.clock()+8
-    repeat
-        task.wait(0.15)
-        local fresh=refresh(); local settings=fresh.Settings or {}; local matches=true
-        for k,v in pairs(desired) do if (settings[k]==true)~=v then matches=false end end
-        if matches then return end
-    until os.clock()>deadline
-    error("Roll settings cleanup did not synchronize",0)
-end
 local function finishSettingsCleanup(desired)
-    local ok,why=pcall(restoreSettingsDirect,desired)
-    if ok then return end
-    if why~=STATS_READ_TIMEOUT then error(why,0)end
-    local pending=env.FullHivePending
-    assert(pending and pending.Name=="RetrievePlayerStats","Settings cleanup read identity unavailable")
-    Report.SettingsCleanupWaiting=true
-    local deadline=os.clock()+60
-    while env.FullHivePending==pending and os.clock()<deadline do task.wait(0.25)end
-    Report.SettingsCleanupWaiting=nil
-    assert(not env.FullHivePending,"Settings cleanup stats read still pending; no overlapping retry")
-    assert(not env.AutoHivePendingRequest and not env.FullHiveUncertain and not env.AutoHiveUncertain
-        and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,"Workflow changed during settings cleanup; receipts preserved")
-    Report.SettingsCleanupReadRecoveries=(Report.SettingsCleanupReadRecoveries or 0)+1
-    -- Idempotent settings confirmation only, after the original read completed.
-    restoreSettingsDirect(desired)
+    if not desired or not autoJelly then return end
+    local ok,why=pcall(function()autoJelly.restore(desired)end)
+    if not ok then error(why,0)end
 end
 local function release()
     Report.RollLeaseHeld=false
@@ -59249,7 +59189,7 @@ local function plan(s,publishGoal)
         p.mode="off"
         Report.RefillAmount=1;Report.RefillMode="single-jelly"
     end
-    p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
+    p.mode=Policy.autoJellyObjective(p,Report.RefillAmount,rollTask)
     if rollTask then rollTask.Mode=p.mode end
     if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=(rollTask and p.target and rollTask.x==p.target.x and rollTask.y==p.target.y and rollTask.StartedType)or p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
@@ -59306,7 +59246,7 @@ local function jellyBatchReady(s)
     if not valid then
         batch=nil; env.FullHiveJellyBatch=nil
         -- Only a full refill amount or more can open a new batch. An incidental
-        -- +1 gift after an exhausted batch cannot restart Until Gifted.
+        -- +1 gift after an exhausted batch cannot restart legacy Auto Jelly objective.
         if inventory>=target and inventory>0 then
             batch={Version=1,Owner=player.UserId,Job=game.JobId,Hive=h and h.Name,
                 Amount=target,Remaining=inventory,Recovery=recovery,
@@ -59881,38 +59821,19 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     if item=="StarJelly" then
         -- Inventory, failsafes and the selected upgrade can change during movement.
         if Policy.rollItem(cells,s.Eggs,p,rollTask)~="StarJelly" then return false end
-        local settings=s.Settings or {}
-        assert(not settings.RollToGifted and not settings.RollToLegendary
-            and not settings.RollToMythic and not settings.RollToMutation,
-            "Roll settings changed before Star Jelly spending")
+        local jelly=assert(autoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
+        local state=jelly.read()
+        assert(not state.enabled and next(state.selected)==nil,"Auto Jelly must be OFF before Star Jelly spending")
     end
     local before=s.Eggs[item] or 0
     assert(before>0,"No "..item)
     if item=="RoyalJelly" then
         if not jellyBatchReady(s) then return false end -- No request sent; refill/replan.
         assert(Report.RoyalJellyUsed<Config.MaxRoyalJellies,"Royal Jelly limit reached")
-        local settings=s.Settings or {}
-        if (Policy.singleJelly(cells) or p.quotaRolling) and (settings.RollToGifted or settings.RollToLegendary
-            or settings.RollToMythic or settings.RollToMutation) then
-            mode("off");return false
-        end
-        if Report.RollMode=="mythic"and p.mode~="mythic"then mode(p.mode);return false end
-        if p.discoveryLease and p.discoveryLease.StarTreatFunded then
-            if Report.RollMode=="gifted"and p.mode~="gifted"then mode(p.mode);return false end
-            if ((Report.Progression or{}).ReservedItems or{}).RoyalJelly and Report.Progression.ReservedItems.RoyalJelly>0 then
-                Report.LastUnsentSpend={Item="RoyalJelly",Reason="crafting-reservation-before-bulk-discovery"};release();return false
-            end
-        end
-        -- Recheck fresh inventory after movement: an incidental gift can make
-        -- a previously bounded bulk roll exceed the remaining test budget.
-        if before>Config.MaxRoyalJellies-Report.RoyalJellyUsed
-            and (settings.RollToGifted or settings.RollToLegendary or settings.RollToMythic) then
-            mode("off"); return false -- No request sent; retry with fresh planning.
-        end
-        assert((settings.RollToGifted==true)==(Report.RollMode=="gifted")
-            and (settings.RollToLegendary==true)==(Report.RollMode=="legendary")
-            and (settings.RollToMythic==true)==(Report.RollMode=="mythic")
-            and not settings.RollToMutation,"Roll settings changed before spending")
+        local jelly=assert(autoJelly,"Native Auto Jelly UI unavailable; rolling is disabled")
+        local state=jelly.read()
+        if p.mode=="off" then assert(not state.enabled and next(state.selected)==nil,"Auto Jelly must be OFF before this roll")
+        else assert(state.enabled and state.requireGiftedOnly,"Auto Jelly state changed before spending") end
     end
     near(hiveFloor())
     -- A newly rolled surplus normal Fuzzy may sort before the retained copy.
@@ -60363,7 +60284,7 @@ local function mythicDiscoveryStep(s,p)
                     or env.FullHiveStarRunning or env.AutoGiftedStarRunning)
             if not changed then return true,why end
             if rollTask then
-                rollTask.Mode=Policy.mythicRollMode({mode=rollTask.Mode,discoveryLease=discoveryLease,
+                rollTask.Mode=Policy.autoJellyObjective({mode=rollTask.Mode,discoveryLease=discoveryLease,
                     discoveryMythic=discoveryLease.Original},Report.RefillAmount,rollTask)
                 Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
             end
@@ -60423,7 +60344,7 @@ local function mythicDiscoveryStep(s,p)
         -- Ordinary admission, spending and keep rules own these single rolls.
         p.target=target;p.reason="ssa-mythic-acquire";p.mode="off";p.complete=false
         p.discoveryMythic=action.name
-        p.mode=Policy.mythicRollMode(p,Report.RefillAmount,rollTask)
+        p.mode=Policy.autoJellyObjective(p,Report.RefillAmount,rollTask)
         ensureRollTask(p)
         return false
     end
