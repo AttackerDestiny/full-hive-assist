@@ -14,7 +14,6 @@ try {
     $policy = Get-Content -LiteralPath $PolicyPath -Raw
     $runtime = Get-Content -LiteralPath $RuntimePath -Raw
     $packageReadSource=Get-Content -LiteralPath package_read_compat.luau -Raw
-    $gummyEntrySource=Get-Content -LiteralPath gummy_entry.luau -Raw
     $hiveLevelSource=Get-Content -LiteralPath hive_level_policy.luau -Raw
     $restartSource = Get-Content -LiteralPath feather_restart.luau -Raw
     $routeDashboard = Get-Content -LiteralPath route_dashboard.luau -Raw
@@ -44,8 +43,6 @@ try {
     $fpsSource=Get-Content -LiteralPath feather_fps.luau -Raw
     $infoSource=Get-Content -LiteralPath feather_info.luau -Raw
     $tokenVisibilitySource = Get-Content -LiteralPath feather_token_visibility.luau -Raw
-    $diamondPickupSource = Get-Content -LiteralPath diamond_pickup.luau -Raw
-    $gatedPickupSource = Get-Content -LiteralPath gated_treasure_pickup.luau -Raw
     $mythicSource = Get-Content -LiteralPath mythic_discovery.luau -Raw
     $atlasCallbackValues = Get-Content -LiteralPath atlas_callback_values.luau -Raw
     $atlasV12Control = Get-Content -LiteralPath atlas_v12_control.luau -Raw
@@ -111,7 +108,6 @@ try {
     $progressionSources="local AtlasConditionPolicy=(function()`n$atlasConditionPolicy`nend)()`nlocal createAtlasConditions=(function()`n$atlasConditionRuntime`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasActions=(function()`n$atlasActionMaintenance`nend)()`nlocal nativeGummyFactory=function(distanceTo,goTo,waitForLanding,inventory,walkTo,gameApi,ReplicatedStorage,localPlayer,RunService,gameGui,getRootPart,getHumanoid,logger,disableJumpRequests)`nreturn $($nativeGummy.Groups[1].Value)`nend`n"+$progressionSources
     $progressionSources="local packageReadCompat = (function()`n$packageReadSource`nend)()`n"+$progressionSources
-    $progressionSources="local createGummyEntry = (function()`n$gummyEntrySource`nend)()`n"+$progressionSources
     $progressionSources="local HiveLevelPolicy = (function()`n$hiveLevelSource`nend)()`n"+$progressionSources
     $progressionSources="local MaterialFarm = (function()`n$materialFarm`nend)()`n"+$progressionSources
     $progressionSources="local FeatherSettings = (function()`n$settingsSource`nend)()`n"+$progressionSources
@@ -119,8 +115,6 @@ try {
     $progressionSources="local createFeatherFPS=(function()`n$fpsSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherInfo=(function()`n$infoSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
-    $progressionSources="local DiamondPickup = (function()`n$diamondPickupSource`nend)()`n"+$progressionSources
-    $progressionSources="local GatedTreasurePickup = (function()`n$gatedPickupSource`nend)()`n"+$progressionSources
     $progressionSources="local MythicDiscovery = (function()`n$mythicSource`nend)()`n"+$progressionSources
     $progressionSources="local atlasCallbackValues = (function()`n$atlasCallbackValues`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasV12Control = (function()`n$atlasV12Control`nend)()`n"+$progressionSources

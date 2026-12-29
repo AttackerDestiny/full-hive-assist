@@ -357,22 +357,8 @@ return function(H)
     end
     function R.step(s)
         if not H.Config.AutoProgression then return false end
-        -- A Star Jelly route owns the Atlas lease until its server receipt is
-        -- verified. Reconcile it before reading a new progression decision and
-        -- never pass a hold through the generic wait path, which would release
-        -- Atlas while the token is still unresolved.
-        if report.AtlasHoldReason and H.collectTreasures then
-            if H.collectTreasures(s) then return true end
-            return true
-        end
         local d,f,c=read(s)
         if d.ssaFundedPriority then return false end
-        -- A visible treasure (including one inside Gummy Lair) is optional.
-        -- Never send a funded purchase or a ready Blender action on a side trip.
-        if d.action.kind=="wait" or d.action.kind=="hive" then
-            if H.collectDiamond and H.collectDiamond(s,d.gear)then return true end
-            if H.collectTreasures and H.collectTreasures(s)then return true end
-        end
         if d.action.kind=="wait"and H.collectCoconut and H.collectCoconut(s,d,f,c)then return true end
         if d.action.kind=="wait" and (d.saveCraftingJelly or
             type(d.action.reason)=="string" and d.action.reason:match("^saving%-")) and f.occupied and f.capacity
