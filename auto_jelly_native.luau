@@ -6,7 +6,7 @@ function M.create(rs,cache,load,connections,sets)
     local module=rs.Gui.AutoJellySettingsBox
     local ui=load(module)
     local api={}
-    local stage,originalHigher
+    local stage,originalHigher,settingRarity
     local function read()
         assert(tools.SETTINGS_BOX_ENABLED==true and ui.IsOpen()==false,"Auto Jelly settings unavailable or being edited")
         ui.Init()
@@ -43,10 +43,11 @@ function M.create(rs,cache,load,connections,sets)
             and gifted==s.Gifted and higher==s.StopForHigher and mutation==s.Mutation
             and rarity==(#s.Rarities>0) and box.OffButton.AutoButtonColor==tools.HasChoices(s),
             "Auto Jelly checkboxes disagree with settings")
-        assert(not mutation and not rarity and not s.AnyRarity and #s.MutationTypes==0,
+        local untilMythic=rarity and not s.AnyRarity and #s.Rarities==1 and s.Rarities[1]=="Mythic"
+        assert(not mutation and (not rarity and not s.AnyRarity or untilMythic or settingRarity) and #s.MutationTypes==0,
             "Unexpected Auto Jelly rarity or mutation modifier")
         return {selected=selected,enabled=enabled,requireGiftedOnly=gifted,higher=higher,
-            canStopHigher=#s.HigherRarities>0,available=available,mythics=mythics,stopRarity=s.StopRarity}
+            untilMythic=untilMythic,canStopHigher=#s.HigherRarities>0,available=available,mythics=mythics,stopRarity=s.StopRarity}
     end
     api.read=read
     function api.snapshot()
@@ -55,7 +56,7 @@ function M.create(rs,cache,load,connections,sets)
         for name in pairs(now.selected)do table.insert(list,name)end
         table.sort(list)
         return {enabled=now.enabled,requireGiftedOnly=now.requireGiftedOnly,selected=list,
-            higher=now.higher,stopRarity=now.stopRarity}
+            higher=now.higher,stopRarity=now.stopRarity,untilMythic=now.untilMythic}
     end
     -- Once the last eligible choice disappears the checkbox is dormant.
     -- Restore while the current choice still permits a verified change.
@@ -83,6 +84,7 @@ function M.create(rs,cache,load,connections,sets)
     end
     local function change(wanted,gifted,higher,stopRarity)
         local now=read()
+        if now.untilMythic then ui.SetUntilRarity(false);now=read();assert(not now.untilMythic,"Until Rarity did not turn off")end
         for name in pairs(wanted)do assert(now.available[name],"Unavailable Auto Jelly target: "..name)end
         local function toggle(name,on)
             local expected=now.selected
@@ -137,7 +139,25 @@ function M.create(rs,cache,load,connections,sets)
         stage=key
         return now
     end
+    function api.beginAnyMythic(key)
+        local now=read()
+        if now.untilMythic and not now.requireGiftedOnly and not next(now.selected)then stage=key;return now end
+        clear(now)
+        settingRarity=true
+        local ok,result=pcall(function()
+            ui.SetUntilRarity(true)
+            read() -- Verify the intermediate native rarity state before selecting Mythic.
+            ui.ToggleRarity("Mythic")
+            local after=read()
+            assert(after.untilMythic and after.enabled and not after.requireGiftedOnly and not next(after.selected),"Any Mythic setup not confirmed")
+            return after
+        end)
+        settingRarity=nil
+        assert(ok,result)
+        stage=key;return result
+    end
     function api.restore(before)
+        if before.untilMythic then return api.beginAnyMythic("restore")end
         local wanted=sets.copySet(before.selected)
         assert(not wanted.Basic,"Basic must not be selected")
         local now=read()

@@ -51,8 +51,12 @@ return function(native,sets)
         function ui.TurnOff()
             record("off")
             if f.noOff then return end
-            s.BeeTypes={};s.BeeTypeSet={};s.Gifted=false;s.HigherRarities={}
+            s.BeeTypes={};s.BeeTypeSet={};s.Gifted=false;s.HigherRarities={};s.Rarities={};s.AnyRarity=false
         end
+        function ui.SetUntilRarity(on)
+            s.AnyRarity=on;s.Rarities=on and {'Rare','Epic','Legendary','Mythic'}or {}
+        end
+        function ui.ToggleRarity(name)s.AnyRarity=false;s.Rarities={name}end
         function ui.SetStopForHigher(on)
             assert(#s.HigherRarities>0);record("higher");if not f.noHigher then s.StopForHigher=on end
         end
@@ -102,6 +106,16 @@ return function(native,sets)
     end
     local f=fixture()
     local api=f.api
+    do
+        local t=fixture()
+        local result=t.api.beginAnyMythic('ssa-discovery')
+        check(result.enabled and result.untilMythic and not result.requireGiftedOnly and not next(result.selected),'SSA discovery uses any Mythic without gifted or species constraint')
+        t.api.endStage()
+        check(not t.api.read().enabled,'Leaving any Mythic clears rarity mode')
+        t.api.beginAnyMythic('ssa-discovery')
+        result=t.api.begin({'Demo'},'failsafe')
+        check(not result.untilMythic and result.requireGiftedOnly and result.selected.Demo,'A later gifted stage deliberately removes rarity mode')
+    end
     do
         local t=fixture()
         local result=t.api.begin({'Demo','Fire'},'failsafe')

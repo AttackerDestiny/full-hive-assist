@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.366"
+local SCRIPT_VERSION = "1.8.367"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1232,6 +1232,14 @@ local function mode(name,p)
     local recovery=p and (p.collectorFallback or Policy.isRecoveryTask(rollTask))
         and not p.basicCleanup and not p.starter and not(p.target and p.target.bee.Type=="Basic")
     local giftedOnly=p and p.legendaryHunt==true
+    local anyMythic=p and p.discoveryLease and p.discoveryLease.Phase=="acquire"
+        and (p.discoveryMythic or rollTask and rollTask.DiscoveryMythic)
+    Report.AnyMythicRoll=anyMythic and true or nil
+    if anyMythic then
+        Report.RequireGiftedRoll=false
+        env.FullHiveAutoJelly.beginAnyMythic(p.stage.."/discovery-any-mythic")
+        Report.RollTargets={};Report.RollMode="mythic";return
+    end
     Report.GiftedOnlyRoll=giftedOnly or nil
     Report.RecoveryAutoJelly=recovery or nil
     if recovery then name="recovery" end
@@ -2129,10 +2137,14 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             and (not shouldBeOn or jellyState.requireGiftedOnly==(Report.RequireGiftedRoll~=false)),
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
+            if Report.AnyMythicRoll then
+                assert(jellyState.untilMythic and not jellyState.requireGiftedOnly and not next(jellyState.selected),"Any Mythic settings changed before spending")
+            else
             local targets=Report.GiftedOnlyRoll and {} or Report.RecoveryAutoJelly and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
             assert((#targets>0 or Report.GiftedOnlyRoll) and (Report.GiftedOnlyRoll or not jellyState.canStopHigher or jellyState.higher and jellyState.stopRarity=="Mythic")
                 and createAutoJellyController.sameSet(jellyState.selected,createAutoJellyController.copySet(targets)),
                 "Auto Jelly targets changed before spending")
+            end
             assert(before<=Config.MaxRoyalJellies-Report.RoyalJellyUsed,"Auto Jelly may exceed the available budget")
         elseif jellyState.requireGiftedOnly or next(jellyState.selected)~=nil then
             mode("off");return false
