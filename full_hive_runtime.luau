@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.369"
+local SCRIPT_VERSION = "1.8.370"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3433,7 +3433,8 @@ local function readUIStatus()
     return {
         giftedTypes=giftedTypes,
         mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease,
-            {history=StarState.read(uiStats),capacity=Report.Slots,layout50=Config.Layout50==true,
+            {history=StarState.read(uiStats),capacity=Report.Slots,
+                layout50=Config.Layout50==true and (Report.Slots or 0)>=46 and starEggUses(uiStats)>=2,
                 rebuild=Report.PostStarHoneyRebuild,needs=Report.Needs,
                 pending=env.FullHiveUncertain and env.FullHiveUncertain.Name or env.FullHivePending and env.FullHivePending.Name}),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),

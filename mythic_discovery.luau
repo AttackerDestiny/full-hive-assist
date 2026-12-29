@@ -130,7 +130,7 @@ function M.status(stats,types,report,progression,lease,context)
         end
     end
     if context.pending then missing[#missing+1]="Resolve the current "..tostring(context.pending).." request"end
-    if progression.DiscoveryPreparation==false then
+    if progression.DiscoveryPreparation~=true then
         local gifted={};for _,col in pairs(stats.Honeycomb or{})do for _,bee in pairs(col)do
             if type(bee)=="table"and table.find(bee.Traits or{},"Gifted")then gifted[bee.Type]=true end
         end end
