@@ -116,10 +116,11 @@ function M.create(rs,cache,load,connections,sets)
             and (not now.canStopHigher or now.higher==higher),"Auto Jelly changed during setup")
         return now
     end
-    function api.begin(names,key)
+    function api.begin(names,key,options)
+        options=options or {}
         local wanted=sets.copySet(names)
         local current=read()
-        assert(next(wanted) and not wanted.Basic,"No valid jelly objective")
+        assert((next(wanted) or options.giftedOnly) and not wanted.Basic,"No valid jelly objective")
         local onlyMythics=true
         for name in pairs(wanted)do
             assert(current.available[name],"Unavailable Auto Jelly target: "..name)
@@ -131,7 +132,7 @@ function M.create(rs,cache,load,connections,sets)
         -- keep the current setting to avoid restoring and disabling it twice.
         if onlyMythics then current=restoreHigher(current,originalHigher)end
         if stage~=key then clear(current)end
-        local now=change(wanted,true,true)
+        local now=change(wanted,options.gifted~=false,not options.giftedOnly,"Mythic")
         assert(now.enabled,"Auto Jelly did not enable")
         stage=key
         return now

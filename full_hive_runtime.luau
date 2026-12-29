@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.358"
+local SCRIPT_VERSION = "1.8.359"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1301,13 +1301,19 @@ end
 local function mode(name,p)
     acquire()
     previousSettings=previousSettings or assert(jellyAvailable(),Report.JellyBlocked)
+    local recovery=p and (p.collectorFallback or Policy.isRecoveryTask(rollTask))
+        and not p.basicCleanup and not p.starter and not(p.target and p.target.bee.Type=="Basic")
+    local giftedOnly=p and p.legendaryHunt==true
+    Report.GiftedOnlyRoll=giftedOnly or nil
+    Report.RecoveryAutoJelly=recovery or nil
+    if recovery then name="recovery" end
     if name=="off" then
         env.FullHiveAutoJelly.endStage()
         Report.RollTargets={}
     else
-        local targets=Policy.jellyTargets(p,rollTask,Types)
-        assert(#targets>0,"No verified Auto Jelly objective")
-        env.FullHiveAutoJelly.begin(targets,p.stage.."/"..tostring(p.reason))
+        local targets=giftedOnly and {} or recovery and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
+        assert(#targets>0 or giftedOnly,"No verified Auto Jelly objective")
+        env.FullHiveAutoJelly.begin(targets,p.stage.."/"..tostring(p.reason),{giftedOnly=giftedOnly,gifted=not recovery or p.recoveryGifted==true})
         Report.RollTargets=targets
     end
     Report.RollMode=name
@@ -2317,11 +2323,11 @@ local function spend(cell,item,validate,expectedTask,eventBee)
         local jellyState=env.FullHiveAutoJelly.read()
         local shouldBeOn=Report.RollMode~="off"
         assert(jellyState.enabled==shouldBeOn and type(jellyState.requireGiftedOnly)=="boolean"
-            and (not shouldBeOn or jellyState.requireGiftedOnly),
+            and (not shouldBeOn or Report.RecoveryAutoJelly or jellyState.requireGiftedOnly),
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
-            local targets=Policy.jellyTargets(p,rollTask,Types)
-            assert(#targets>0 and (not jellyState.canStopHigher or jellyState.higher)
+            local targets=Report.GiftedOnlyRoll and {} or Report.RecoveryAutoJelly and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
+            assert((#targets>0 or Report.GiftedOnlyRoll) and (Report.GiftedOnlyRoll or not jellyState.canStopHigher or jellyState.higher and jellyState.stopRarity=="Mythic")
                 and createAutoJellyController.sameSet(jellyState.selected,createAutoJellyController.copySet(targets)),
                 "Auto Jelly targets changed before spending")
             assert(before<=Config.MaxRoyalJellies-Report.RoyalJellyUsed,"Auto Jelly may exceed the available budget")
@@ -2355,7 +2361,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
     if eggUses then Cache:Set({"Totals","EggUses"},eggUses) end
     local consumed=before-remaining
     assert(consumed>=1 and consumed<=before,"Unknown item consumption")
-    if item~="RoyalJelly" or Report.RollMode=="off" or Policy.singleJelly(cells) or p.quotaRolling then assert(consumed==1,"Unexpected item consumption") end
+    if item~="RoyalJelly" or Report.RollMode=="off" or not Report.RecoveryAutoJelly and (Policy.singleJelly(cells) or p.quotaRolling) then assert(consumed==1,"Unexpected item consumption") end
     Report.Actions=Report.Actions+1
     if item=="RoyalJelly" then
         Report.RoyalJellyUsed=Report.RoyalJellyUsed+consumed

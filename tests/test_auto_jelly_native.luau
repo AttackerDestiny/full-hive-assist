@@ -102,6 +102,15 @@ return function(native,sets)
     end
     local f=fixture()
     local api=f.api
+    do
+        local t=fixture()
+        local result=t.api.begin({'Demo','Fire'},'failsafe')
+        check(result.higher and result.stopRarity=='Mythic','Failsafes stop at Mythic without Legendary threshold')
+        result=t.api.begin({},'legendary',{giftedOnly=true})
+        check(result.enabled and result.requireGiftedOnly and next(result.selected)==nil,'Legendary preparation uses gifted option without selected species')
+        result=t.api.begin({'Demo'},'recovery',{gifted=false})
+        check(result.enabled and not result.requireGiftedOnly and result.higher and result.stopRarity=='Mythic','Normal recovery can use Mythic stop without gifted constraint')
+    end
     local before=api.snapshot()
     check(not before.enabled and before.higher and not api.read().canStopHigher,"Dormant higher preference does not enable Auto Jelly")
     api.endStage()
@@ -129,7 +138,7 @@ return function(native,sets)
     f.s.StopRarity="Mythic"
     api.restore(before)
     now=api.snapshot()
-    check(now.enabled and not now.requireGiftedOnly and now.higher and now.stopRarity=="Legendary"
+    check(now.enabled and not now.requireGiftedOnly and now.higher and now.stopRarity==before.stopRarity
         and table.concat(now.selected,",")=="Fire","Restore previous active choices and threshold")
     f.noOff=true
     check(not pcall(api.endStage),"Unconfirmed native OFF fails")
