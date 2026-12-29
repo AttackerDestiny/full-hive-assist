@@ -131,7 +131,7 @@ function M.create(rs,cache,load,connections,sets)
         -- keep the current setting to avoid restoring and disabling it twice.
         if onlyMythics then current=restoreHigher(current,originalHigher)end
         if stage~=key then clear(current)end
-        local now=change(wanted,true,false)
+        local now=change(wanted,true,true)
         assert(now.enabled,"Auto Jelly did not enable")
         stage=key
         return now

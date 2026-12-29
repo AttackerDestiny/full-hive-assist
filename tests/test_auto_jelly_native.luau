@@ -74,17 +74,18 @@ return function(native,sets)
         t.s.StopForHigher=higher
         local before=t.api.snapshot()
         t.api.begin({"Demo"},"initial")
-        check(not t.api.snapshot().higher,"No higher stop during active roll")
+        check(t.api.snapshot().higher,"Higher stop enabled during active roll")
         table.clear(t.actions)
         t.api.endStage()
         t.api.endStage()
         t.api.restore(before)
         local after=t.api.snapshot()
         check(after.higher==higher and not after.enabled and #after.selected==0,"Restore dormant preference through explicit OFF")
-        check(table.concat(t.actions,",")==(higher and "higher,off"or "off"),"Restore once before clearing, with no dummy target")
+        check(table.concat(t.actions,",")==(higher and "off"or "higher,off"),"Restore once before clearing, with no dummy target")
     end
     do
         local t=fixture()
+        t.s.StopForHigher=false
         local before=t.api.snapshot()
         t.api.begin({"Demo"},"initial")
         table.clear(t.actions)
@@ -93,9 +94,9 @@ return function(native,sets)
         check(t.api.snapshot().selected[1]=="Demo","Unconfirmed restore keeps the original eligible selection")
         t.noHigher=false
         t.api.begin({"Spicy"},"discovery")
-        check(t.api.snapshot().higher and not t.api.read().canStopHigher,"Restore higher before a Mythic-only transition")
+        check(not t.api.snapshot().higher and not t.api.read().canStopHigher,"Restore higher before a Mythic-only transition")
         t.api.endStage()
-        t.s.StopForHigher=false
+        t.s.StopForHigher=true
         table.clear(t.actions)
         check(not pcall(t.api.restore,before)and #t.actions==0,"Dormant mismatch cannot be reported restored or select a dummy bee")
     end
@@ -107,7 +108,7 @@ return function(native,sets)
     check(#f.actions==0,"Already off requires no input")
     api.begin({"Demo","Fire"},"quota")
     local now=api.snapshot()
-    check(now.enabled and now.requireGiftedOnly and not now.higher and table.concat(now.selected,",")=="Demo,Fire","Confirm selected names, gifted and higher")
+    check(now.enabled and now.requireGiftedOnly and now.higher and table.concat(now.selected,",")=="Demo,Fire","Confirm selected names, gifted and higher")
     table.clear(f.actions)
     api.begin({"Fire","Demo"},"quota")
     check(#f.actions==0,"Reordered goals never retoggle")
