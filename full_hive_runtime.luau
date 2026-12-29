@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.356"
+local SCRIPT_VERSION = "1.8.357"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3881,7 +3881,12 @@ infoUpdates.destroy()
 if dashboardPublisher then dashboardPublisher.stop()end
 if dashboardThread then pcall(task.cancel,dashboardThread)end
 release()
-if hideTokensVisuals then pcall(hideTokensVisuals.destroy)end
+if hideTokensVisuals then
+    pcall(hideTokensVisuals.destroy)
+    Report.HideTokens=hideTokensVisuals.snapshot()
+    Report.HideTokens.Requested=Config.HideTokens
+    Report.HideTokens.Status="Off; assist stopped"
+end
 if fpsVisuals then pcall(fpsVisuals.destroy)end
 if materialFarmThread then pcall(task.cancel,materialFarmThread);materialFarmBusy=false end
 if materialFarm then pcall(materialFarm.restore) end
