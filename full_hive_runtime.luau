@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.360"
+local SCRIPT_VERSION = "1.8.361"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1313,7 +1313,14 @@ local function mode(name,p)
     else
         local targets=giftedOnly and {} or recovery and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
         assert(#targets>0 or giftedOnly,"No verified Auto Jelly objective")
-        env.FullHiveAutoJelly.begin(targets,p.stage.."/"..tostring(p.reason),{giftedOnly=giftedOnly,gifted=not recovery or p.recoveryGifted==true})
+        local normalBlue=p.blueQuotaActive==true and not recovery and not p.discoveryLease
+            and not p.discoveryMythic and not(rollTask and rollTask.DiscoveryMythic)and #targets>0
+        for _,target in ipairs(targets)do
+            if target~="Tadpole"and target~="Buoyant"then normalBlue=false end
+        end
+        local requireGifted=not normalBlue and (not recovery or p.recoveryGifted==true)
+        Report.RequireGiftedRoll=requireGifted
+        env.FullHiveAutoJelly.begin(targets,p.stage.."/"..tostring(p.reason),{giftedOnly=giftedOnly,gifted=requireGifted})
         Report.RollTargets=targets
     end
     Report.RollMode=name
@@ -2323,7 +2330,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
         local jellyState=env.FullHiveAutoJelly.read()
         local shouldBeOn=Report.RollMode~="off"
         assert(jellyState.enabled==shouldBeOn and type(jellyState.requireGiftedOnly)=="boolean"
-            and (not shouldBeOn or Report.RecoveryAutoJelly or jellyState.requireGiftedOnly),
+            and (not shouldBeOn or jellyState.requireGiftedOnly==(Report.RequireGiftedRoll~=false)),
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
             local targets=Report.GiftedOnlyRoll and {} or Report.RecoveryAutoJelly and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
