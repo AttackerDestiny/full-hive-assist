@@ -43,6 +43,7 @@ try {
     $fpsSource=Get-Content -LiteralPath feather_fps.luau -Raw
     $infoSource=Get-Content -LiteralPath feather_info.luau -Raw
     $tokenVisibilitySource = Get-Content -LiteralPath feather_token_visibility.luau -Raw
+    $diamondPickupSource=Get-Content -LiteralPath diamond_pickup.luau -Raw
     $mythicSource = Get-Content -LiteralPath mythic_discovery.luau -Raw
     $atlasCallbackValues = Get-Content -LiteralPath atlas_callback_values.luau -Raw
     $atlasV12Control = Get-Content -LiteralPath atlas_v12_control.luau -Raw
@@ -115,6 +116,7 @@ try {
     $progressionSources="local createFeatherFPS=(function()`n$fpsSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherInfo=(function()`n$infoSource`nend)()`n"+$progressionSources
     $progressionSources="local FeatherTokenVisibility = (function()`n$tokenVisibilitySource`nend)()`n"+$progressionSources
+    $progressionSources="local DiamondPickup = (function()`n$diamondPickupSource`nend)()`n"+$progressionSources
     $progressionSources="local MythicDiscovery = (function()`n$mythicSource`nend)()`n"+$progressionSources
     $progressionSources="local atlasCallbackValues = (function()`n$atlasCallbackValues`nend)()`n"+$progressionSources
     $progressionSources="local createAtlasV12Control = (function()`n$atlasV12Control`nend)()`n"+$progressionSources
