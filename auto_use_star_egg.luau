@@ -357,6 +357,7 @@ function Policy.normalStarMythic(cell,types)
 end
 function Policy.permanent(cell, types)
     if not cell.bee then return false end
+    if Policy.postEgg and cell.bee.Type=="Demon"and isGifted(cell.bee)then return true end
     if Policy.normalStarMythic(cell,types)then return false end
     local info = assert(types[cell.bee.Type], "Unknown bee type")
     return info.Rarity == "Event"and Policy.eventKeeps[cell.bee.Type]==true or (info.Rarity == "Mythic" and not (Policy.postEgg and Policy.optionalMythics[cell.bee.Type]))

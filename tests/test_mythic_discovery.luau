@@ -3,6 +3,15 @@ return function(M)
     local function check(v,m)assert(v,m);passed+=1 end
     local function clone(t)local out={};for k,v in pairs(t)do out[k]=type(v)=="table" and clone(v)or v end;return out end
     do
+        local cells={}
+        for i,name in ipairs({'Music','Baby','Shy','Diamond','Lion'})do cells[i]={x=i,y=1,bee={Type=name,Traits={'Gifted'}}}end
+        local s={Eggs={Star=0}}
+        check(not M.unlocked({earned=2},s,cells,45,nil,false,nil,false,false),'Ordinary accounts retain Demon prerequisite')
+        check(M.unlocked({earned=2},s,cells,45,nil,false,nil,false,true),'Explicit Demon waiver admits completed post-Star account')
+        table.remove(cells,1)
+        check(not M.unlocked({earned=2},s,cells,45,nil,false,nil,false,true),'Demon waiver cannot bypass another missing gift')
+    end
+    do
         local s={Eggs={Star=2,Oil=3},Honeycomb={},DiscGiftTypes={}}
         local text=M.status(s,{},nil,{DiscoveryPreparation=false},nil,{history={earned=0,mother=false,panda=false},capacity=40})
         check(text:find('Mother Bear',1,true)and text:find('Panda Bear',1,true),'Status names both missing reward quests')

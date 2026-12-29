@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.370"
+local SCRIPT_VERSION = "1.8.371"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1777,7 +1777,7 @@ local function initializeProgression()
         facts.disablePlanters=false
         local cells,capacity=scan(s)
         local history=StarState.read(s)
-        facts.discoveryPreparation=MythicDiscovery.unlocked(history,s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types))
+        facts.discoveryPreparation=MythicDiscovery.unlocked(history,s,cells,capacity,env.AutoGiftedStarReport,Config.Layout50==true and capacity>=46 and starEggUses(s)>=2,MythicDiscovery.discovered(s,Types),false,player.UserId==3552886716 and history.ready==true)
         if background and (s.Eggs.Gold or 0)>0 then
             facts.questGoldReserve=background.goldEggReserve(s)
         end
@@ -3435,6 +3435,7 @@ local function readUIStatus()
         mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease,
             {history=StarState.read(uiStats),capacity=Report.Slots,
                 layout50=Config.Layout50==true and (Report.Slots or 0)>=46 and starEggUses(uiStats)>=2,
+                ignoreDemon=player.UserId==3552886716 and StarState.read(uiStats).ready==true,
                 rebuild=Report.PostStarHoneyRebuild,needs=Report.Needs,
                 pending=env.FullHiveUncertain and env.FullHiveUncertain.Name or env.FullHivePending and env.FullHivePending.Name}),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),

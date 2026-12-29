@@ -674,8 +674,9 @@ function P.planLayout50(cells,types,ctx)
     for _,name in ipairs(P.layoutEvents)do if P.eventRequired(cells,name)then goal(name,1,false)end end
     if bear then goal("Bear",1,false)end
     if not huntBlue then
-        reserve("Lion",1,true);reserve("Demon",1,true)
+        reserve("Lion",1,true)
     end
+    reserve("Demon",P.count(cells,"Demon",true),true)
     goal("Tadpole",10,false,huntBlue);goal("Buoyant",15,false,huntBlue)
     if not huntBlue then
         -- Original post-egg rebuild: gifted flexible fillers finish their cells.

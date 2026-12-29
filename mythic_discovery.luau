@@ -52,13 +52,13 @@ function M.applyLease(p,cells,lease,seen)
     p.reason=lease.Phase=="restore"and "ssa-mythic-restore"or "ssa-mythic-acquire"
     p.discoveryMythic=goal
 end
-function M.unlocked(history,stats,cells,capacity,child,layout50,giftedHistory,ignoreLion)
+function M.unlocked(history,stats,cells,capacity,child,layout50,giftedHistory,ignoreLion,ignoreDemon)
     if not history or history.earned~=2 or capacity<44 or type(stats.Eggs)~="table" or (stats.Eggs.Star or 0)~=0 then return false end
     if child and child.Phase~="complete" then return false end
     local gifted={}
     for _,c in ipairs(cells) do if c.bee and table.find(c.bee.Traits or {},"Gifted") then gifted[c.bee.Type]=true end end
     for _,name in ipairs({"Music","Baby","Shy","Diamond","Lion","Demon"}) do
-        if not(name=="Lion"and ignoreLion==true)and not gifted[name]and not(layout50 and giftedHistory and giftedHistory[name])then return false end
+        if not(name=="Lion"and ignoreLion==true)and not(name=="Demon"and ignoreDemon==true)and not gifted[name]and not(layout50 and giftedHistory and giftedHistory[name])then return false end
     end
     return true
 end
@@ -136,7 +136,7 @@ function M.status(stats,types,report,progression,lease,context)
         end end
         local discovered=M.discovered(stats,types)or{}
         for _,name in ipairs({'Music','Baby','Shy','Diamond','Lion','Demon'})do
-            if not gifted[name]and not(context.layout50 and discovered[name])then missing[#missing+1]="Gifted "..name.." prerequisite missing"end
+            if not(name=="Demon"and context.ignoreDemon)and not gifted[name]and not(context.layout50 and discovered[name])then missing[#missing+1]="Gifted "..name.." prerequisite missing"end
         end
     end
     if #missing==0 then return "Checking SSA discovery eligibility from fresh hive and inventory data"end
