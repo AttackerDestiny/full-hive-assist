@@ -42,7 +42,7 @@ function P.preferences(saved,overrides,sessionRevision)
             value=overrides[key]
         end
         if type(value)~="boolean" then value=key~="killtunnelbear" end
-        state[key]=key~="night" and value
+        state[key]=false -- Temporary human instruction: all Feature tab controls OFF.
     end
     return state
 end
