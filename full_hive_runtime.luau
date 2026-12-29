@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.357"
+local SCRIPT_VERSION = "1.8.358"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2321,7 +2321,7 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
             local targets=Policy.jellyTargets(p,rollTask,Types)
-            assert(#targets>0 and not (jellyState.canStopHigher and jellyState.higher)
+            assert(#targets>0 and (not jellyState.canStopHigher or jellyState.higher)
                 and createAutoJellyController.sameSet(jellyState.selected,createAutoJellyController.copySet(targets)),
                 "Auto Jelly targets changed before spending")
             assert(before<=Config.MaxRoyalJellies-Report.RoyalJellyUsed,"Auto Jelly may exceed the available budget")
