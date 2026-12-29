@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.355"
+local SCRIPT_VERSION = "1.8.356"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1337,6 +1337,12 @@ local function release()
         local settingsOk,settingsErr=pcall(finishSettingsCleanup,previousSettings)
         if not settingsOk then errors[#errors+1]=settingsErr==STATS_READ_TIMEOUT
             and "Player stats read timed out during settings cleanup; pending read retained"or tostring(settingsErr)end
+    end
+    if #errors>0 then
+        env.FullHiveStop=stop
+        Report.CleanupError=table.concat(errors,"; ")
+        Report.AtlasHoldReason="Rolling settings cleanup unconfirmed; Atlas remains paused"
+        return
     end
     local ok,err=pcall(setAtlas,previousAtlas==true)
     if not ok then errors[#errors+1]=tostring(err)else env.FullHiveAtlasOwned=false end
