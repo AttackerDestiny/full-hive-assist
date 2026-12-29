@@ -1267,7 +1267,7 @@ return function(P,workerSource,BlenderReceipt)
     end
     do
         local stages=P.stages;P.stages={{gate=0,gear={"Cobalt Guard","Next Gear"}}}
-        local f=facts();f.gearQueues=true;f.honey=100000;f.inventory={Blueberry=100,RoyalJelly=10}
+        local f=facts();for _,id in ipairs(P.loadoutRequirements["Cobalt Guard"])do f.ownedGear[id]=true end;f.gearQueues=true;f.honey=100000;f.inventory={Blueberry=100,RoyalJelly=10}
         local c={gear={["Cobalt Guard"]={honey=100,items={BlueExtract=2}},["Next Gear"]={honey=200000,items={}}},packs={RoyalJelly={{id="ten",amount=10,cost={Honey=10}}}}}
         for _,counts in ipairs({{Baby=0,Music=4,Shy=3},{Baby=4,Music=3,Shy=3},{Baby=4,Music=4,Shy=2},{Baby=4,Music=4},{Baby=-1,Music=4,Shy=3}})do
             f.beeCounts=counts;local r=P.plan(f,c)
@@ -1275,6 +1275,13 @@ return function(P,workerSource,BlenderReceipt)
             check(r.deferredRequirementGear["Cobalt Guard"]~=nil and #r.gearQueues.B==0,"Cobalt remains outside queues with an explicit quota reason")
         end
         f.beeCounts={Baby=4,Music=4,Shy=3};local r=P.plan(f,c)
+        for _,id in ipairs(P.loadoutRequirements['Cobalt Guard'])do
+            f.ownedGear[id]=false
+            check(not P.gearPrerequisite(f,'Cobalt Guard'),'Cobalt waits for purchased '..id)
+            f.ownedGear[id]=true
+        end
+        f.equippedGear={}
+        check(P.gearPrerequisite(f,'Cobalt Guard'),'Purchased unequipped Cobalt prerequisites qualify')
         check(r.gear=="Cobalt Guard"and r.saveCraftingJelly,"Complete forces restore ordinary Cobalt funding")
         f.beeCounts.Baby=3;f.discoveryPreparation=true;r=P.plan(f,c)
         check(not r.queueMaterialRequirements or not r.queueMaterialRequirements.BlueExtract,"Excluded Cobalt cannot reserve combined preparation materials")
@@ -1287,7 +1294,7 @@ return function(P,workerSource,BlenderReceipt)
         local stages=P.stages
         for _,guard in ipairs({"Cobalt Guard","Crimson Guard"})do
             P.stages={{gate=0,gear={guard,"Next Gear"}}}
-            local f=facts();f.gearQueues=true;f.honey=0;f.beeCounts={Baby=4,Music=4,Shy=0}
+            local f=facts();for _,id in ipairs(P.loadoutRequirements["Cobalt Guard"])do f.ownedGear[id]=true end;f.gearQueues=true;f.honey=0;f.beeCounts={Baby=4,Music=4,Shy=0}
             if guard=="Crimson Guard"then f.ownedGear["Cobalt Guard"]=true;f.equippedGear={["Cobalt Guard"]=true}end
             local c={gear={[guard]={honey=100,items={Oil=2}},["Next Gear"]={honey=200,items={}}}}
             local r=P.plan(f,c)

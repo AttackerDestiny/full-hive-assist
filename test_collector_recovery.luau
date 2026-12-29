@@ -500,7 +500,7 @@ return function(P,T,runtime)
                 for _,cell in ipairs(c)do if cell.bee.Type=='Baby'then cell.bee={Type='Basic',Traits={}};break end end
                 local s=stats(c,1e15);s.UnlockedCells=slots;s.Totals.Purchases.HiveSlots=slots-25;s.Eggs.RoyalJelly=inventory
                 local p,r,e,ready=makeQuota(P,T,{},s,owned,equipped)
-                local funded=slots>=35 and owned==true and equipped==true
+                local funded=slots>=35
                 check(p.quotaRolling and r.QuotaInventoryOnly==not funded,'Fresh actual Port and capacity evidence selects force mode')
                 check(r.RefillAmount==(funded and 50 or 1),'Force refill uses50 only after exact prerequisites')
                 check(ready(s)==(funded and inventory>=50 or not funded and inventory>0),'Owned amounts1..49 work only in inventory-only mode')

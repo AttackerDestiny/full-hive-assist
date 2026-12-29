@@ -54,6 +54,7 @@ return function(P,Q,Progression,T,runtime,background)
             for _,guard in ipairs({"Cobalt Guard","Crimson Guard"})do
                 for shy=0,3 do
                     local f={capacity=capacity,beeCounts={Baby=4,Music=4,Shy=shy},questRetired={Shy=completed},ownedGear={["Cobalt Guard"]=true},equippedGear={["Cobalt Guard"]=true}}
+                    for _,id in ipairs(Progression.loadoutRequirements['Cobalt Guard'])do f.ownedGear[id]=true end
                     check(Progression.gearPrerequisite(f,guard)==(shy==3 or completed and capacity>=48),"Guard admission uses the same capacity/evidence boundary")
                 end
             end

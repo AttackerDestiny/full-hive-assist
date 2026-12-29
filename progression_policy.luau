@@ -110,6 +110,7 @@ P.ownershipRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]={"Dia
 P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diamond Drenchers",["Coconut Canister"]="Diamond Mask",
     ["Red Clay Planter"]="Porcelain Dipper",["Blue Clay Planter"]="Porcelain Dipper"}
 P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
+P.loadoutRequirements["Cobalt Guard"]={"Beekeeper's Mask","Beekeeper's Boots","Porcelain Dipper","Porcelain Port-O-Hive"}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
     if facts.disablePlanters and id:find("Planter",1,true)then return false,"Planters are managed by Atlas"end
