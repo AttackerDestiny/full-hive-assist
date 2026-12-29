@@ -113,6 +113,9 @@ P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diam
 P.loadoutRequirements["Cobalt Guard"]={"Beekeeper's Mask","Beekeeper's Boots","Porcelain Dipper","Porcelain Port-O-Hive"}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
+    if id=="Coconut Canister"then
+        return false,"Auto CococnutCrab,AutoSprout,Smart Coconut Collect is unavailable"
+    end
     if facts.disablePlanters and id:find("Planter",1,true)then return false,"Planters are managed by Atlas"end
     if id=="Glider"and(type(facts.occupied)~="number"or facts.occupied<25)then return false,"Requires 25 bees for Mountain Top Shop"end
     if id=="Plastic Planter"and facts.featherPlanters~=true then return false,"Enable Feather planter management"end
