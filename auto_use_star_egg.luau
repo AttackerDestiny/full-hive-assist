@@ -410,7 +410,7 @@ function Policy.starSafe(cell, cells, types, required)
     if cell.bee and types[cell.bee.Type].Rarity=="Event"then return not Policy.eventKeeps[cell.bee.Type]end
     if Policy.starSSAEquipped and cell.bee and types[cell.bee.Type].Rarity=="Mythic"then return false end
     if Policy.ignoreNormalMythics and Policy.flexible(cell)then
-        return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
+        return not isGifted(cell.bee) or (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
     end
     if cell.bee and types[cell.bee.Type].Rarity=="Mythic"then
         if Policy.ignoreNormalMythics then return Policy.normalStarMythic(cell,types)==true end
@@ -433,7 +433,7 @@ end
 local function ordinaryPrepSafe(cell, cells, types)
     if cell.bee and types[cell.bee.Type].Rarity=="Event"then return not Policy.eventKeeps[cell.bee.Type]end
     if Policy.ignoreNormalMythics and Policy.flexible(cell)then
-        return isGifted(cell.bee) and (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
+        return not isGifted(cell.bee) or (Policy.countGifted(cells)[cell.bee.Type]or 0)>1
     end
     if not cell.bee or Policy.permanent(cell, types) or Policy.flexible(cell) then return false end
     if cell.bee.Type == "Baby" or cell.bee.Type == "Music" then

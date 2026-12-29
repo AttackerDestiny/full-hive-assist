@@ -20,6 +20,9 @@ return function(source, types)
     do
         P.ignoreNormalMythics=true
         for _,name in ipairs({"Bubble","Frosty"})do
+            local normal={x=3,y=1,bee={Type=name,Traits={}}}
+            check(P.prepSafe(normal,{normal},types),'Funded preparation admits normal '..name)
+            check(P.starSafe(normal,{normal},types,required),'Funded egg placement admits normal '..name)
             local a={x=1,y=1,bee={Type=name,Traits={"Gifted"}}}
             local b={x=2,y=1,bee={Type=name,Traits={"Gifted"}}}
             check(P.prepSafe(b,{a,b},types),"Funded Star preparation can use an extra gifted "..name)
