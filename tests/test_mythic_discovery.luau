@@ -3,6 +3,14 @@ return function(M)
     local function check(v,m)assert(v,m);passed+=1 end
     local function clone(t)local out={};for k,v in pairs(t)do out[k]=type(v)=="table" and clone(v)or v end;return out end
     do
+        local s={Eggs={Star=2,Oil=3},Honeycomb={},DiscGiftTypes={}}
+        local text=M.status(s,{},nil,{DiscoveryPreparation=false},nil,{history={earned=0,mother=false,panda=false},capacity=40})
+        check(text:find('Mother Bear',1,true)and text:find('Panda Bear',1,true),'Status names both missing reward quests')
+        check(text:find('40/44',1,true)and text:find('2 remaining Star Egg',1,true),'Status names capacity and held eggs')
+        text=M.status(s,{},nil,{DiscoveryPreparation=true,QueueMaterialsReady=false,QueueMaterialRequirements={Oil=10}},nil,{})
+        check(text:find('Oil 3/10 (missing 7)',1,true),'Status shows actual material deficit')
+    end
+    do
         local l={Owner=1,Job="job",Hive="Hive3",x=4,y=4,Mythic="Fuzzy",Original="Tadpole",Phase="acquire",Rolled=true}
         local admission={Amount=40000};local t={Owner=1,Job="job",Hive="Hive3",x=4,y=4,DiscoveryMythic="Fuzzy",Reason="ssa-mythic-acquire",Rolled=true,Admission=admission}
         check(not M.beginRestore(l,t,true)and l.Phase=="acquire"and t.DiscoveryMythic=="Fuzzy","Pending request never transitions restoration")

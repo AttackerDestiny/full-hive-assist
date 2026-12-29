@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.368"
+local SCRIPT_VERSION = "1.8.369"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -3432,7 +3432,10 @@ local function readUIStatus()
     local slots,jelly,metrics=FeatherWindUI.inventorySummary(uiStats,Report,refill)
     return {
         giftedTypes=giftedTypes,
-        mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease),
+        mythicDiscovery=MythicDiscovery.status(uiStats,Types or{},Report.MythicDiscovery,pg,discoveryLease,
+            {history=StarState.read(uiStats),capacity=Report.Slots,layout50=Config.Layout50==true,
+                rebuild=Report.PostStarHoneyRebuild,needs=Report.Needs,
+                pending=env.FullHiveUncertain and env.FullHiveUncertain.Name or env.FullHivePending and env.FullHivePending.Name}),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
             or (env.FullHiveStarRunning and env.AutoGiftedStarReport and

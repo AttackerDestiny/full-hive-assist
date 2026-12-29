@@ -82,7 +82,19 @@ function M.completion(stats,types,available)
     if count>=40 then return "Complete · 40 gifted types discovered; discovery feeding stopped"end
     if available==true then return "Complete · Supreme Star Amulet unlocked; discovery feeding stopped"end
 end
-function M.status(stats,types,report,progression,lease)
+function M.status(stats,types,report,progression,lease,context)
+    context=context or {}
+    local function materials()
+        local lines={}
+        for item,amount in pairs(progression.QueueMaterialRequirements or{})do
+            local held=(stats.Eggs or{})[item]
+            if type(amount)=="number"and type(held)=="number"and held<amount then
+                lines[#lines+1]=item.." "..tostring(held).."/"..tostring(amount).." (missing "..tostring(amount-held)..")"
+            end
+        end
+        table.sort(lines)
+        return #lines>0 and table.concat(lines,"\n")or "Material requirements are not available yet"
+    end
     local done=M.completion(stats,types)
     if done then
         if lease then return "SSA ready · restoring borrowed "..tostring(lease.Original).." before finishing"end
@@ -93,10 +105,42 @@ function M.status(stats,types,report,progression,lease)
         return "SSA discovery first · "..tostring(report and(report.Reason or report.Type)or "waiting for Royal Jelly")
     end
     if progression.DiscoveryPreparation and not progression.QueueMaterialsReady and not(report and report.StarTreatFunded)then
-        return "Preparing combined gear materials"
+        return "Preparing combined gear materials\n"..materials()
     end
     if report then return report.Reason or(report.Action.." · "..tostring(report.Type or""))end
-    return "Waiting for post-Star preparation"
+    local missing={}
+    local history=context.history
+    if history then
+        if history.mother==false then missing[#missing+1]="Complete Mother Bear's Star Egg reward quest"end
+        if history.panda==false then missing[#missing+1]="Complete Panda Bear's Star Egg reward quest"end
+        if history.earned~=2 and #missing==0 then missing[#missing+1]="Verify both quest Star Egg rewards"end
+    else missing[#missing+1]="Star Egg quest history is not available yet"end
+    local capacity=context.capacity
+    if type(capacity)~="number"then missing[#missing+1]="Hive slot count is not available yet"
+    elseif capacity<44 then missing[#missing+1]="Hive slots "..capacity.."/44 (missing "..(44-capacity)..")"end
+    local eggs=(stats.Eggs or{}).Star
+    if type(eggs)~="number"then missing[#missing+1]="Star Egg inventory is not available yet"
+    elseif eggs>0 then missing[#missing+1]="Finish Star Egg preparation and use "..eggs.." remaining Star Egg(s)"end
+    if context.rebuild then
+        missing[#missing+1]="Complete the post-Star hive rebuild"
+        for _,need in ipairs(context.needs or{})do
+            if type(need.amount)=="number"and need.amount>0 then
+                missing[#missing+1]=(need.gifted and "Gifted "or "")..tostring(need.name or need.type or "Bee").." missing "..need.amount
+            end
+        end
+    end
+    if context.pending then missing[#missing+1]="Resolve the current "..tostring(context.pending).." request"end
+    if progression.DiscoveryPreparation==false then
+        local gifted={};for _,col in pairs(stats.Honeycomb or{})do for _,bee in pairs(col)do
+            if type(bee)=="table"and table.find(bee.Traits or{},"Gifted")then gifted[bee.Type]=true end
+        end end
+        local discovered=M.discovered(stats,types)or{}
+        for _,name in ipairs({'Music','Baby','Shy','Diamond','Lion','Demon'})do
+            if not gifted[name]and not(context.layout50 and discovered[name])then missing[#missing+1]="Gifted "..name.." prerequisite missing"end
+        end
+    end
+    if #missing==0 then return "Checking SSA discovery eligibility from fresh hive and inventory data"end
+    return "SSA discovery waiting\n"..table.concat(missing,"\n")
 end
 function M.eventsGifted(cells,types,allowed)
     allowed=allowed or{Vicious=true,Bear=true,Festive=true,Tabby=true,Cobalt=true,Puppy=true}
