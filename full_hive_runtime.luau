@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.367"
+local SCRIPT_VERSION = "1.8.368"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1536,7 +1536,7 @@ local function plan(s,publishGoal)
     if publishGoal then Report.JellyGoal={BabyGoal=p.layout50 and p.babyGoal,GiftedTadpole=p.layout50 and Policy.count(cells,"Tadpole",true),TargetType=(rollTask and p.target and rollTask.x==p.target.x and rollTask.y==p.target.y and rollTask.StartedType)or p.target and p.target.bee.Type,DiamondNeeded=p.layout and Policy.count(cells,"Diamond",true)<p.layout.Diamond,Stage=p.stage,Reason=p.reason,Mode=p.mode,HasTarget=p.target~=nil,
         ShyQuota=Config.Layout50 and Policy.layoutShyReduced(slots)and 1 or Policy.shyRetired(p.questRetired,slots)and 0 or 3,
         ShyGiftedQuota=Config.Layout50 and Policy.layoutShyReduced(slots),
-        WaitingOwned=(p.quotaInventoryOnly or Policy.singleJelly(cells)) and (s.Eggs.RoyalJelly or 0)==0,
+        WaitingOwned=(p.quotaInventoryOnly or Policy.singleJelly(cells)) and (s.Eggs.RoyalJelly or 0)<10 and not env.FullHiveOwnedJellyBatch,
         QuotaInventoryOnly=p.quotaInventoryOnly,
         Item=p.target and Policy.rollItem(cells,s.Eggs,p,rollTask),
         MissingFailsafes=Report.StarJellyMissing,FailsafeGoalsActive=p.failsafeGoalsActive,ForceQuotasReady=p.forceQuotasReady,LegendaryHunt=p.legendaryHunt} end
@@ -1568,6 +1568,17 @@ local function discoveryOwnedJelly(s)
 end
 local function jellyBatchReady(s)
     local inventory=s.Eggs.RoyalJelly or 0
+    local function ownedReady(available)
+        local h=hive()
+        local batch=env.FullHiveOwnedJellyBatch
+        if batch and (batch.Owner~=player.UserId or batch.Job~=game.JobId or batch.Hive~=(h and h.Name))then batch=nil end
+        if available<=0 then env.FullHiveOwnedJellyBatch=nil;return false end
+        if not batch and available>=10 then
+            batch={Owner=player.UserId,Job=game.JobId,Hive=h and h.Name,StartedWith=available}
+            env.FullHiveOwnedJellyBatch=batch
+        end
+        return batch~=nil
+    end
     local refill=env.FullHivePurchasedJellyBatch
     local ownedHive=hive()
     if refill and refill.Owner==player.UserId and refill.Job==game.JobId
@@ -1581,15 +1592,15 @@ local function jellyBatchReady(s)
         env.FullHivePurchasedJellyBatch=nil
     end
     Report.DiscoveryOwnedJelly=discoveryOwnedJelly and discoveryOwnedJelly(s)==true or false
-    if Report.DiscoveryOwnedJelly then return true end
+    if Report.DiscoveryOwnedJelly then return ownedReady(inventory) end
     if type(s.Honeycomb)=="table" and Policy.singleJelly(scan(s)) then
         env.FullHiveJellyBatch=nil;Report.JellyBatch=nil
-        return inventory>0
+        return ownedReady(inventory)
     end
     if Report.QuotaInventoryOnly then
         local freshPlan=plan(s)
         if freshPlan.quotaInventoryOnly then
-            return inventory>(((Report.Progression or {}).ReservedItems or {}).RoyalJelly or 0)
+            return ownedReady(inventory-(((Report.Progression or {}).ReservedItems or {}).RoyalJelly or 0))
         end
     end
     local target=Report.RefillAmount
@@ -1617,6 +1628,7 @@ local function jellyBatchReady(s)
     return batch~=nil
 end
 local function jellyBatchSpent(remaining)
+    if remaining==0 then env.FullHiveOwnedJellyBatch=nil end
     local batch=env.FullHiveJellyBatch
     if batch then batch.Remaining=remaining end
     if remaining==0 then env.FullHiveJellyBatch=nil; Report.JellyBatch=nil end
@@ -3187,7 +3199,7 @@ local function run()
                 or Report.SavingHiveSlotHoney and ("Saving honey for hive slot "..tostring(Report.SlotFundingTarget))
                 or Report.Background and type(Report.Background.Amulet)=="string"
                     and Report.Background.Amulet:match("^Saving for ")and Report.Background.Amulet
-                or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and "Waiting for owned Royal Jelly to roll"
+                or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and "Waiting for at least 10 owned Royal Jelly to start rolling"
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
             s=refresh(); continue
         end
