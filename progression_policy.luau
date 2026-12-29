@@ -114,7 +114,7 @@ P.loadoutRequirements["Cobalt Guard"]={"Beekeeper's Mask","Beekeeper's Boots","P
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
     if id=="Coconut Canister"then
-        return false,"Auto CococnutCrab,AutoSprout,Smart Coconut Collect is unavailable"
+        return false,"Auto CococnutCrab,AutoSprout,Smart Coconut Collect is unavailable\ncant be in queue,combined material stage excluded"
     end
     if facts.disablePlanters and id:find("Planter",1,true)then return false,"Planters are managed by Atlas"end
     if id=="Glider"and(type(facts.occupied)~="number"or facts.occupied<25)then return false,"Requires 25 bees for Mountain Top Shop"end
