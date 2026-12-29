@@ -27,8 +27,11 @@ return function(factory)
   local report={};local create=factory({world=world,canGlide=function()return not options.missing end,
    hasNativeGlider=hasNativeGlider,character=function()return character end,root=function()return{Position=pos,CFrame={LookVector=facing},AssemblyLinearVelocity=velocity,FindFirstChild=function()return options.steering end}end,
    humanoid=function()return h end,clock=function()return now end,clear=function()return not options.blocked end,
-   wait=function()now+=.1;waits+=1;h.FloorMaterial='Ground';if closingAt and now-closingAt>.3 and not options.neverClose then open=false end end,
-   request=function()presses+=1;if state=='Freefall'then if open and(options.delayedClose or options.neverClose)then closingAt=now else open=not open end else h.Jump=true end end})
+   wait=function()now+=.1;waits+=1
+    if options.lateOpen and waits==3 then open=true end
+    if not options.lateOpen or closingAt then h.FloorMaterial='Ground'end
+    if closingAt and now-closingAt>.3 and not options.neverClose then open=false end end,
+   request=function()presses+=1;if state=='Freefall'then if options.lateOpen and presses==2 then return end;if open and(options.delayedClose or options.neverClose)then closingAt=now else open=not open end else h.Jump=true end end})
   local control=create(Vector3.new(options.distance or 40,0,0),report)
   return {control=control,report=report,h=h,face=function(v)facing=v end,waits=function()return waits end,presses=function()return presses end,open=function()return open end,
    step=function(t,x,y,vy)now=t;pos=Vector3.new(x,y,0);velocity=Vector3.new(0,vy,0);state='Freefall';h.FloorMaterial='Air';if control then control.tick()end end,
@@ -50,6 +53,10 @@ return function(factory)
  f=fixture({delayedClose=true});f.step(.1,2,7,4);f.step(.4,12,12,0);f.step(.6,15,11,-24);f.control.finish()
  check(f.waits()>=3 and not f.open()and f.report.GlideLandingConfirmed,'Finish proves delayed native model disappearance and landing')
  check(f.presses()==3,'Asynchronous close confirmation does not issue another toggle')
+ f=fixture({lateOpen=true,delayedClose=true});f.step(.1,2,7,4);f.step(.4,12,12,0)
+ check(not f.open()and f.presses()==2,'Finish starts before native opening replicates')
+ f.control.finish()
+ check(f.presses()==3 and f.report.GlideOpenings==1 and f.report.GlideClosings==1 and not f.open()and f.report.GlideLandingConfirmed,'Late opening during finish closes once and waits for landing')
  f=fixture({neverClose=true});f.step(.1,2,7,4);f.step(.4,12,12,0);f.step(.6,15,11,-24)
  check(not pcall(f.control.finish)and f.presses()==3 and not f.report.GlideLandingConfirmed,'Unconfirmed native close fails without repeated inputs or false success')
  f=fixture({distance=80});f.step(.1,2,7,4);f.step(.4,12,12,0);f.step(.6,35,10,-24)

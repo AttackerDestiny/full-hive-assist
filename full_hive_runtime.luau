@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.349"
+local SCRIPT_VERSION = "1.8.350"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1096,6 +1096,64 @@ function starTravel.padHeight(part)
     return math.abs(cf.RightVector.Y)*size.X/2+math.abs(cf.UpVector.Y)*size.Y/2
         +math.abs(cf.LookVector.Y)*size.Z/2
 end
+function starTravel.gummyHall()
+    local r=root()
+    if not r then return false end
+    local p=r.Position
+    return p.Y>25000 and math.abs(p.X-272)<220 and math.abs(p.Z+871)<320
+end
+function starTravel.walkGummyTreasure(part)
+    assert(starTravel.gummyHall(),"Gummy Lair arrival was not confirmed")
+    local character=player.Character
+    local h=character and character:FindFirstChildOfClass("Humanoid")
+    local r=root()
+    assert(h and r and h.Health>0,"Gummy Lair character unavailable")
+    local function grounded()
+        return h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(character)
+            and not r:FindFirstChild("SteeringVelocity")
+    end
+    assert(grounded(),"Gummy Lair approach requires native landing")
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances={character,part}
+    params.RespectCanCollide=true;params.IgnoreWater=true
+    local up=Vector3.new(0,1,0)
+    local function support(origin,depth)
+        local hit=workspace:Raycast(origin,-up*depth,params)
+        assert(hit and hit.Normal.Y>=.7,"Gummy Lair floor unavailable")
+        return hit.Position+up*3
+    end
+    local target=support(part.Position+up,8)
+    assert((target-part.Position).Magnitude<=4,"Gummy treasure outside pickup reach")
+    local from=r.Position
+    local steps=math.max(1,math.ceil((target-from).Magnitude/2))
+    local previous=support(from,5)
+    assert(math.abs(previous.Y-from.Y)<=1.5,"Gummy Lair start unsupported")
+    for i=1,steps do
+        local point=from:Lerp(target,i/steps)
+        local stand=support(point+up,6)
+        assert(math.abs(stand.Y-previous.Y)<=1.5 and math.abs(stand.Y-point.Y)<=1.5,"Gummy Lair floor discontinuity")
+        previous=stand
+    end
+    local delta=target-from
+    if delta.Magnitude>.05 then
+        local hit=workspace:Blockcast(CFrame.new(from),Vector3.new(3,5,3),delta,params)
+        assert(not hit,"Gummy Lair walking corridor obstructed")
+    end
+    pauseCheckpoint();assertAtlasPaused()
+    assert(character==player.Character and h.Health>0 and part.Parent and grounded(),"Gummy Lair approach changed")
+    local deadline=os.clock()+12
+    h:MoveTo(target)
+    repeat
+        game:GetService("RunService").Heartbeat:Wait()
+        pauseCheckpoint()
+        if character~=player.Character or h.Health<=0 then error(CHARACTER_UNAVAILABLE,0)end
+        assert(part.Parent,"Gummy Star Jelly disappeared during approach")
+        if grounded()and (r.Position-target).Magnitude<=2 and (r.Position-part.Position).Magnitude<=4 then break end
+        assert(os.clock()<deadline,"Gummy Star Jelly landing not confirmed")
+    until false
+    return target
+end
 function starTravel.reachable(part)
     local character=player.Character
     local r=characterRoot()
@@ -1188,6 +1246,20 @@ local function move(part,pickup)
         Distance=(target-r.Position).Magnitude,Arrived=false,
         PreciseGoal=not pickup and (shop~=nil or hivePad or blender or gummy)}
     do
+        if pickup and starTravel.gummyHall() then
+            local ok,why=pcall(function()
+                target=starTravel.walkGummyTreasure(part)
+            end)
+            if not ok then
+                if why==PAUSE_REQUESTED or why==CHARACTER_UNAVAILABLE or env.FullHiveStop then error(why,0)end
+                failedTravelTarget=target
+                Report.Movement.Failure=tostring(why);Report.Movement.FailurePosition=tostring(root().Position)
+                error(MOVEMENT_TIMEOUT,0)
+            end
+            Report.Movement.Target=tostring(target);Report.Movement.Arrived=true
+            Report.LastMovementArrival=destination;Report.Movement.Distance=(root().Position-target).Magnitude
+            return
+        end
         starTravel.prepare()
         local from=root().Position
         local ok,why=pcall(featherWalk,target,Report.Movement)
@@ -1248,6 +1320,11 @@ local function finishSettingsCleanup(desired)
 end
 local function release()
     Report.RollLeaseHeld=false
+    local pickup=env.FullHiveGatedPickups and env.FullHiveGatedPickups["star-gummy-lair"]
+    if not env.FullHiveStop and not Report.PauseRequested and pickup and pickup.Owner==player.UserId and pickup.Job==game.JobId and pickup.State~="verified" then
+        Report.AtlasHoldReason="Star Jelly pickup unconfirmed; Atlas remains paused"
+        return
+    end
     if cleanupMove then cleanupMove(); cleanupMove=nil end
     local shouldRestore=leased or env.FullHiveAtlasOwned==true
     if not shouldRestore then return end
@@ -1886,21 +1963,12 @@ local function initializeProgression()
             Report.LastMovementFailure=Report.Movement
             starTravel.gummyBlocked={root=r,part=part,from=r.Position}
             failedTravelTarget=nil
-            -- Star Jelly collection is serialized with Gummy Lair entry. Keep
-            -- Atlas paused when its optional token route cannot be reached so
-            -- the caller can reconcile the receipt before handing control back.
-            if pickup then
-                Report.AtlasHoldReason="Star Jelly pickup route unresolved; Atlas remains paused"
-                return false
-            end
             release()
             return false
         end})
     local gatedPickup=GatedTreasurePickup.new({enter=enterGummy,env=env,report=Report,owner=player.UserId,job=game.JobId,
         disabled=function()return Config.DryRun or not Config.AutoProgression or env.FullHiveStop or Report.PauseRequested end,
         pending=function()
-            local pickup=env.FullHiveGatedPickups and env.FullHiveGatedPickups["star-gummy-lair"]
-            local pickupPending=pickup and pickup.State~="verified"
             return env.FullHivePending or env.AutoHivePendingRequest or env.FullHiveUncertain
                 or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning
         end,

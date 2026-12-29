@@ -90,7 +90,11 @@ return function(H)
                 local deadline=H.clock()+5
                 while owns()and(active()or h.FloorMaterial==Enum.Material.Air)do
                     assert(H.clock()<deadline,'Native glider close or landing not confirmed')
-                    local d=target-H.root().Position;d=Vector3.new(d.X,0,d.Z)
+                    -- Native opening can replicate after finish started.
+                    if sent and not closed and active()then
+                        if not observed then observed=true;report.GlideOpenings=(report.GlideOpenings or 0)+1 end
+                        close()
+                    end
                     h:MoveTo(target)
                     if H.wait then H.wait()else task.wait()end
                 end

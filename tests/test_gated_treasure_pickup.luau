@@ -41,6 +41,7 @@ return function(M)
     for _,mode in ipairs({"failure","unconfirmed"})do
         local r,s,e,report,counts,select=fixture(mode);select(M.routes[6])
         check(r.step(s),"Record incomplete Gummy Star Jelly attempt")
+        select(M.routes[1]) -- Gold is now eligible before the Gummy route.
         check(r.step(s)and counts()==1,"Reconcile held Gummy receipt without replaying movement")
         local moves,releases=counts()
         check(moves==1 and releases==0 and report.AtlasHoldReason,"Keep Atlas paused for unresolved Gummy Star Jelly: "..mode)

@@ -22,32 +22,29 @@ function M.new(H)
     end
     function R.step(s)
         local receipts=H.env.FullHiveGatedPickups or {};H.env.FullHiveGatedPickups=receipts
-        local active=receipts["star-gummy-lair"]
-        local activePending=active and active.Owner==H.owner and active.Job==H.job and active.State~="verified"
-        -- An unresolved pickup is the one operation allowed to bypass the
-        -- generic pending gate. It must be reconciled in place so the Atlas
-        -- lease cannot be released before the Star Jelly receipt is proven.
-        if H.disabled()or (H.pending()and not activePending)
+        if H.disabled()or H.pending()
             or type(s.Treasures)~="table"or type(s.Eggs)~="table"then return false end
         H.report.TreasurePickups=H.report.TreasurePickups or {}
+        -- Finish the held Gummy trip before considering any other route.
+        for _,route in ipairs(M.routes)do
+            local held=route.goo and receipts[route.id]
+            if held and held.Owner==H.owner and held.Job==H.job and held.State~="verified"then
+                H.report.TreasurePickups[route.id]=held
+                if verify(route,held,s)then
+                    H.report.AtlasHoldReason=nil
+                    H.report.Activity="Collected "..route.item.." treasure"
+                    H.release()
+                else
+                    H.report.AtlasHoldReason="Star Jelly pickup unconfirmed; Atlas remains paused"
+                    H.report.Activity="Waiting for Star Jelly pickup confirmation"
+                end
+                return true
+            end
+        end
         for _,route in ipairs(M.routes)do
             local receipt=receipts[route.id]
             if receipt then
                 if receipt.Owner==H.owner and receipt.Job==H.job then
-                    if receipt.State~="verified" and route.goo then
-                        local fresh=H.refresh()
-                        if verify(route,receipt,fresh) then
-                            H.report.TreasurePickups[route.id]=receipt
-                            H.report.AtlasHoldReason=nil
-                            H.report.Activity="Collected "..route.item.." treasure"
-                            H.release()
-                            return true
-                        end
-                        H.report.TreasurePickups[route.id]=receipt
-                        H.report.AtlasHoldReason="Star Jelly pickup unconfirmed; Atlas remains paused"
-                        H.report.Activity="Waiting for Star Jelly pickup confirmation"
-                        return true
-                    end
                     if not verify(route,receipt,s) and H.find(route) then receipt.State="Awaiting uncollected token retry"end
                 end
                 H.report.TreasurePickups[route.id]=receipt
@@ -93,7 +90,7 @@ function M.new(H)
                             -- pause so Atlas cannot reset the character and
                             -- replay the portal entry.
                             H.release()
-                        elseif H.report then
+                        elseif route.goo and H.report then
                             H.report.AtlasHoldReason="Star Jelly pickup unconfirmed; Atlas remains paused"
                         end
                         if not ok then receipt.State="Awaiting collection reconciliation";receipt.Error=tostring(why)end

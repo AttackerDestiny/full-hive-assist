@@ -361,7 +361,7 @@ return function(H)
         -- verified. Reconcile it before reading a new progression decision and
         -- never pass a hold through the generic wait path, which would release
         -- Atlas while the token is still unresolved.
-        if H.report and H.report.AtlasHoldReason and H.collectTreasures then
+        if report.AtlasHoldReason and H.collectTreasures then
             if H.collectTreasures(s) then return true end
             return true
         end
