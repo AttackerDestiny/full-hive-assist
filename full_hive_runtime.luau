@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.353"
+local SCRIPT_VERSION = "1.8.354"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1618,6 +1618,18 @@ local function discoveryOwnedJelly(s)
 end
 local function jellyBatchReady(s)
     local inventory=s.Eggs.RoyalJelly or 0
+    local refill=env.FullHivePurchasedJellyBatch
+    local ownedHive=hive()
+    if refill and refill.Owner==player.UserId and refill.Job==game.JobId
+        and refill.Hive==(ownedHive and ownedHive.Name)then
+        if inventory>0 then
+            refill.Remaining=inventory
+            env.FullHiveJellyBatch=refill
+            Report.JellyBatch={Amount=refill.Amount,Remaining=inventory,StartedAt=refill.StartedAt}
+            return true
+        end
+        env.FullHivePurchasedJellyBatch=nil
+    end
     Report.DiscoveryOwnedJelly=discoveryOwnedJelly and discoveryOwnedJelly(s)==true or false
     if Report.DiscoveryOwnedJelly then return true end
     if type(s.Honeycomb)=="table" and Policy.singleJelly(scan(s)) then
@@ -2423,6 +2435,10 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     end
     local usable=math.max(0,(s.Honey or 0)-hiveHoneyReserve(s))
     if item=="RoyalJelly" then
+        local batch=env.FullHivePurchasedJellyBatch
+        local ownedHive=hive()
+        if before>0 and batch and batch.Owner==player.UserId and batch.Job==game.JobId
+            and batch.Hive==(ownedHive and ownedHive.Name)then return false end
         local _,cells=plan(s)
         if hiveSlotFundingNeeded(s) then release();return false end
         if not Policy.canBuyRollJelly(cells) then release();return false end
@@ -2465,6 +2481,11 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     end
     env.FullHiveUncertain=nil
     Report.Actions=Report.Actions+1; Report.LastPurchase={Item=item,Amount=amount}
+    if item=="RoyalJelly"then
+        local ownedHive=hive()
+        env.FullHivePurchasedJellyBatch={Version=1,Owner=player.UserId,Job=game.JobId,
+            Hive=ownedHive and ownedHive.Name,Amount=s.Eggs.RoyalJelly,Remaining=s.Eggs.RoyalJelly,StartedAt=os.time()}
+    end
     return s
 end
 local function refill()
