@@ -32320,9 +32320,12 @@ local links={
 			[3637] = { bidirectional = true, label = "" },
 		},
 	}
--- Admit native walking/jumping edges only. Unsupported cannon/teleport
--- handlers are never reconstructed or invoked by this assist data module.
+-- Only the supplied Red Cannon -> Star Hall exit has an assist handler.
+-- Every other cannon/teleport edge remains excluded.
 local admitted={['']=true,Jump=true,Jump1=true,Night=true,Drop=true,Wait=true}
 for _,edges in pairs(links)do for k,e in pairs(edges)do if not admitted[e.label]then edges[k]=nil end end end
+for _,id in ipairs({2798,2799,2800,2801})do
+    if links[id]and nodes[2489]then links[id][2489]={bidirectional=false,label="Star Hall"}end
+end
 return nodes,links
 end

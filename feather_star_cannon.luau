@@ -1,0 +1,42 @@
+-- One native Red Cannon launch. MoveTo remains the only flight controller.
+return function(H)
+    return function(target)
+        assert(H.cannonAvailable()==true,"Star Hall cannon requirements are not met")
+        local character=H.character()
+        local origin=H.root().Position
+        assert(not H.gliding(),"Cannon approach still has an open glider")
+        H.fireCannon()
+        local deadline=H.clock()+8
+        while not H.airborne()or(H.root().Position-origin).Magnitude<8 do
+            H.check();assert(H.character()==character,"Character changed during cannon launch")
+            assert(H.clock()<deadline,"Red Cannon launch was not observed; not firing again")
+            H.wait()
+        end
+        local launch=H.clock()
+        while H.clock()-launch<.75 do H.check();H.wait()end
+        H.humanoid():MoveTo(target)
+        H.glideInput()
+        deadline=H.clock()+2
+        while not H.gliding()do
+            H.check();assert(H.airborne()and H.clock()<deadline,"Star Hall glider did not open")
+            H.wait()
+        end
+        deadline=H.clock()+35
+        local function distance()
+            local p=H.root().Position
+            return Vector3.new(target.X-p.X,0,target.Z-p.Z).Magnitude
+        end
+        while distance()>6 do
+            H.check();assert(H.character()==character,"Character changed during Star Hall flight")
+            assert(H.airborne()and H.clock()<deadline,"Star Hall flight did not reach its landing")
+            H.humanoid():MoveTo(target);H.wait()
+        end
+        if H.gliding()then H.glideInput()end
+        deadline=H.clock()+8
+        while H.airborne()or H.gliding()do
+            H.check();assert(H.clock()<deadline,"Star Hall landing or glider closure unconfirmed")
+            H.humanoid():MoveTo(target);H.wait()
+        end
+        assert((H.root().Position-target).Magnitude<=8,"Star Hall cannon landed outside its waypoint")
+    end
+end

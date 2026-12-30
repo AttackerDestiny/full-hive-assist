@@ -103,6 +103,8 @@ try {
     $walkData=Get-Content -LiteralPath feather_walk_data.luau -Raw
     $progressionSources="local createFeatherWalkData=(function()`n$walkData`nend)()`n"+$progressionSources
     $walkSource=Get-Content -LiteralPath feather_walk.luau -Raw
+    $starCannonSource=Get-Content -LiteralPath feather_star_cannon.luau -Raw
+    $progressionSources="local createFeatherStarCannon=(function()`n$starCannonSource`nend)()`n"+$progressionSources
     $atlasPathSource=Get-Content -LiteralPath feather_atlas_path.luau -Raw
     $progressionSources="local createFeatherAtlasPath = (function()`n$atlasPathSource`nend)()`n"+$progressionSources
     $progressionSources="local createFeatherWalk = (function()`n$walkSource`nend)()`n"+$progressionSources

@@ -565,6 +565,7 @@ return function(from, to, useCannon, nodes, links, rejected)
                 and not(gliderExits[link.label]and capability.glider~=true)
                 and not (coconutLocked and link.label=="CoconutJump")
                 and not (useCannon ~= true and cannonLabels[link.label])
+                and (link.label~="Star Hall"or cfg.starGoal==true and cfg.vars.cannon==true)
                 and not (rejected and rejected.Edges[currentNode] and rejected.Edges[currentNode][k])
                 and not (cfg.vars.jumpshortcuts ~= true and
                     (link.label == "MultiJump" or link.label == "CoconutJump"

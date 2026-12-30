@@ -1,0 +1,33 @@
+return function(create)
+    local passed=0
+    local function check(v,m)assert(v,m);passed+=1 end
+    local function trial(mode)
+        local t,fires,inputs,moves=0,0,0,0
+        local pos=Vector3.zero
+        local open,ground=false,true
+        local character={}
+        local h={MoveTo=function()moves+=1 end}
+        local handler=create({cannonAvailable=function()return mode~="missing"end,
+            character=function()return character end,root=function()return{Position=pos}end,
+            humanoid=function()return h end,clock=function()return t end,check=function()end,
+            fireCannon=function()fires+=1 end,airborne=function()return not ground end,
+            gliding=function()return open end,
+            glideInput=function()inputs+=1;if mode~="open-failed"then open=not open end end,
+            wait=function()
+                t+=.1
+                if mode~="no-launch"and t>=1 and pos.X==0 then ground=false;pos=Vector3.new(9,20,0)end
+                if open then pos=pos+Vector3.new(2,0,0)end
+                if inputs>=2 and mode~="close-failed"then open=false;ground=true;pos=Vector3.new(20,0,0)end
+                if mode=="close-failed"and inputs>=2 then open=true end
+            end})
+        local ok,why=pcall(handler,Vector3.new(20,0,0))
+        return ok,fires,inputs,moves,why
+    end
+    local ok,fires,inputs,moves=trial("good")
+    check(ok and fires==1 and inputs==2 and moves>0,"Single launch, native MoveTo flight and observed closed grounded landing")
+    local bad,n=trial("missing");check(not bad and n==0,"Missing Glider/readiness prevents dispatch")
+    bad,n,inputs=trial("no-launch");check(not bad and n==1 and inputs==0,"Unobserved launch is never replayed")
+    bad,n,inputs=trial("open-failed");check(not bad and inputs==1,"Failed opening is not hidden by repeated toggles")
+    bad,n,inputs=trial("close-failed");check(not bad and inputs==2,"A sent close is not accepted as closure")
+    return{passed=passed}
+end

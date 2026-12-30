@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.371"
+local SCRIPT_VERSION = "1.8.372"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1038,6 +1038,27 @@ function starTravel.prepare()
             data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
             shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
             starAvailable=starTravel.available,
+            cannonAvailable=function()
+                if not starTravel.available()then return false end
+                local toy=workspace.Toys:FindFirstChild("Red Cannon")
+                if not toy or not toy:FindFirstChild("Platform")then return false end
+                local api=loadModule(game.ReplicatedStorage.Activatables.Toys)
+                local ok,text=pcall(atlasAccess,api.ButtonText,player,toy)
+                return ok and text=="Fire the Red Cannon"
+            end,
+            fireCannon=function()
+                pauseCheckpoint()
+                assert(not env.FullHivePending and not env.FullHiveUncertain
+                    and not env.AutoHivePendingRequest and not env.AutoHiveUncertain,"Unresolved action blocks cannon")
+                assert(starTravel.available(),"Star Hall Glider/access requirements changed")
+                local toy=assert(workspace.Toys:FindFirstChild("Red Cannon"),"Red Cannon unavailable")
+                assert((root().Position-toy.Platform.Position).Magnitude<12,"Outside native Red Cannon interaction range")
+                local api=loadModule(game.ReplicatedStorage.Activatables.Toys)
+                assert(atlasAccess(api.ButtonText,player,toy)=="Fire the Red Cannon","Native Red Cannon is not ready")
+                atlasAccess(api.ButtonEffect,player,toy)
+            end,
+            airborne=function()return player.Character:FindFirstChildOfClass("Humanoid").FloorMaterial==Enum.Material.Air end,
+            gliding=function()return hasNativeGlider(player.Character)end,
             diamondAvailable=function()
                 local shop=workspace.Shops:FindFirstChild("DiamondMaskShop")
                 local floor=shop and shop:FindFirstChild("Floor")
@@ -1088,7 +1109,7 @@ function starTravel.prepare()
                     end
                 end
                 return blocked
-            end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow,createFeatherShopGlide)
+            end,call=function(f,p)return atlasAccess(f,p)end},createFeatherAtlasPath,createAtlasWalkFollow,createFeatherShopGlide,createFeatherStarCannon)
     end
 end
 function starTravel.padHeight(part)
