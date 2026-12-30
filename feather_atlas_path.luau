@@ -305,6 +305,19 @@ return function(from, to, useCannon, nodes, links, rejected)
             if old.clear then return true end
             if old.part and old.part.Parent and old.part.CanCollide then return false end
         end
+        if rise>1 and flat>1 then
+            local previous=first.Y-3
+            for i=1,math.ceil(flat/1.5)do
+                local point=first+(last-first)*(i/math.ceil(flat/1.5))
+                local floor=workspace:Raycast(point+v(0,4,0),v(0,-12,0),raycastParams)
+                if not floor or not floor.Normal or floor.Normal.Y<math.cos(math.rad(math.min(capability.maxSlope or 45,60)))
+                    or floor.Normal.Y>.99 and floor.Position.Y-previous>1 then
+                    entry.geometry[a][b]={clear=false,part=floor and floor.Instance}
+                    return false
+                end
+                previous=floor.Position.Y
+            end
+        end
         local hit=workspace:Raycast(first,last-first,raycastParams)
         local steps=hit and ladder(hit.Instance)
         local clear=not hit or steps or hit.Normal and (hit.Normal.Y>0.05 or rise<=0 and hit.Normal.Y< -0.05)

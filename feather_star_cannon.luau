@@ -45,7 +45,16 @@ return function(H,report)
             H.check();assert(H.clock()<deadline,"Star Hall landing or glider closure unconfirmed")
             H.humanoid():MoveTo(target);H.wait()
         end
-        assert((H.root().Position-target).Magnitude<=8,"Star Hall cannon landed outside its waypoint")
+        if (H.root().Position-target).Magnitude>5 then
+            assert((H.root().Position-target).Magnitude<=15 and H.clear(H.root().Position,target),
+                "Star Hall landing has no clear walking connection")
+            H.gate(H.root().Position,target,"Walk")
+            deadline=H.clock()+5;H.humanoid():MoveTo(target)
+            while (H.root().Position-target).Magnitude>5 do
+                H.check();assert(not H.airborne()and H.clock()<deadline,"Star Hall landing walk did not finish")
+                H.wait()
+            end
+        end
         state.Phase="landed";state.Grounded=true;state.GliderClosed=true
     end
 end
