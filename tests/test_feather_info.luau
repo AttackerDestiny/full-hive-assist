@@ -216,4 +216,15 @@ do
     check(f.reads==1 and f.report.Honey==10,"Queued sample and late writes ignored after shutdown")
     for _,s in ipairs(f.signals)do check(not next(s.listeners),"Leaked event listener")end
 end
+do
+    local f=fixture();local complete;local ended=0
+    local thread=coroutine.create(function()f.api.park(nil,function(resume)complete=resume end);ended+=1 end)
+    assert(coroutine.resume(thread))
+    f.advance(120)
+    check(coroutine.status(thread)=="suspended"and ended==0,"Read-only completion wait has no synthetic deadline")
+    complete("completed");f.flush()
+    check(coroutine.status(thread)=="dead"and ended==1,"Original read completion resumes its own worker")
+    complete("completed");f.flush()
+    check(ended==1,"Duplicate completion cannot resume or replay a request")
+end
 print("PASS feather_info",passed)

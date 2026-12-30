@@ -69,7 +69,7 @@ return function(H)
             if reason and timer then H.cancel(timer)end
             H.defer(thread,reason)
         end
-        timer=H.delay(seconds,function()finish()end)
+        if seconds~=nil then timer=H.delay(seconds,function()finish()end)end
         bind(finish,timer)
         return coroutine.yield()
     end

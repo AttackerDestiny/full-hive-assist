@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.389"
+local SCRIPT_VERSION = "1.8.390"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -439,19 +439,29 @@ local function invokeRequest(remote, receiptBefore, ...)
         env.FullHiveUncertain=request -- Retain until operation-specific validation.
     end
     env.FullHivePending = request
+    if not mutation then
+        Report.StatsReadPending={Started=request.Started,Reason=env.FullHiveUncertain and "Confirming item receipt"or "Fresh server validation"}
+    end
     local done, ok, values, signal = false, false, nil, nil
     task.spawn(function()
         ok, values = pcall(function() return table.pack(remote:InvokeServer(table.unpack(args,1,args.n))) end)
         if not mutation then
             request.Completed=true;request.Ok=ok;request.CompletedAt=os.clock()
             request.Stats=ok and values and values[1]or nil
+            Report.StatsReadLatency=os.clock()-request.Started
+            Report.StatsReadPending=nil
         end
         done=true
         if env.FullHivePending == request then env.FullHivePending=nil end
         if signal then signal("completed")end
     end)
     if not done then
-        infoUpdates.park(remote.Name=="ConstructHiveCellFromEgg"and 180 or 45,function(resume)signal=resume end)
+        -- A read has no spend to replay. Its original completion owns the
+        -- continuation, including while an item receipt awaits validation.
+        -- Do not turn a slow read into a stopped unresolved workflow.
+        local deadline
+        if mutation then deadline=remote.Name=="ConstructHiveCellFromEgg"and 180 or 45 end
+        infoUpdates.park(deadline,function(resume)signal=resume end)
         signal=nil
     end
     if not done and not mutation then
@@ -491,7 +501,6 @@ local function refresh()
 end
 local function monitorStats()
     if lastServerStatsAt and os.clock()-lastServerStatsAt<30
-        and not rollTask and not basicLock and not discoveryLease
         and not env.FullHivePending and not env.AutoHivePendingRequest
         and not env.FullHiveUncertain and not env.AutoHiveUncertain
         and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning then
@@ -1571,6 +1580,13 @@ local function plan(s,publishGoal)
     end
     Report.CollectorFallback=p.collectorFallback
     Report.CollectorQuotaPriority=p.collectorQuotaPriority==true
+    Report.CollectorRecoveryDeferred=nil
+    if not p.collectorQuotaPriority and #p.fallbackCandidates>0 then
+        if Policy.count(cells,"Baby")<4 or Policy.count(cells,"Music")<4 or Policy.count(cells,"Shy")<3 then
+            Report.CollectorRecoveryDeferred="Recovery quota: Baby "..Policy.count(cells,"Baby").."/4 • Music "..Policy.count(cells,"Music").."/4 • Shy "..Policy.count(cells,"Shy").."/3"
+        elseif p.discoveryLease then Report.CollectorRecoveryDeferred="SSA task owns the borrowed slot; recovery cannot replace it"
+        elseif p.layout50 then Report.CollectorRecoveryDeferred="Post-Star hive planner is active"end
+    end
     Report.SafeNonCollector=#p.fallbackCandidates
     Report.NormalRefillAmount=p.quotaRolling and 50 or Policy.refill(slots)
     Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling,p.discoveryLease and p.discoveryLease.Phase)
@@ -2400,7 +2416,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
 end
 local function refill()
     Report.RefillHoneyRequired=nil
-    local s=refresh()
+    local s=monitorStats() -- Admission only; dispatch below refreshes before spending.
     if progression and not progression.allowsHive(s) then return false end
     local _,cells=plan(s)
     if jellyBatchReady(s) then return true end
@@ -3260,7 +3276,7 @@ local function run()
         if item=="RoyalJelly" then
             local reserved=((Report.Progression or{}).ReservedItems or{}).RoyalJelly or 0
             if reserved>0 and (p.mode~="off" or (s.Eggs.RoyalJelly or 0)<=reserved)then
-                waitFor("Saving Royal Jelly for crafting");s=refresh();continue
+                waitFor("Saving Royal Jelly for crafting");s=monitorStats();continue
             end
         end
         if item=="RoyalJelly" and not (jellyBatchReady(s) or refill()) then
@@ -3277,7 +3293,7 @@ local function run()
                 or Report.QuotaRefillBlocked and "Quota refill requires purchased and equipped Porcelain Port-O-Hive"
                 or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and ("Waiting for at least "..tostring(Report.OwnedJellyMinimum or "verified").." owned Royal Jelly to start rolling")
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
-            s=refresh(); continue
+            s=monitorStats(); continue
         end
         Report.Phase="rolling"; Report.Activity=p.reason=="fixed-targets"and "Rolling for hive targets"or p.reason
         ensureRollTask(p)
@@ -3504,7 +3520,7 @@ local function readUIStatus()
     end
     local bg=Report.Background or {}
     local refill=(Report.QuotaInventoryOnly or Report.RefillAmount==1)
-        and "Owned jelly only"or (Report.DiscoveryOwnedJelly and "Using owned jelly • "or "")..tostring(Report.RefillAmount or "-").." / refill"
+        and "Owned jelly only"or tostring(Report.RefillAmount or "-").." / refill"
     local slots,jelly,metrics=FeatherWindUI.inventorySummary(uiStats,Report,refill)
     return {
         giftedTypes=giftedTypes,
@@ -3528,6 +3544,7 @@ local function readUIStatus()
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
         jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")
+            ..(Report.CollectorRecoveryDeferred and Report.CollectorRecoveryDeferred.."\n"or "")
             ..(Report.CollectorQuotaPriority and "Collector recovery first: safe slots → Bubble/Frosty; gifted failsafes wait\n"or "")
             ..(discoveryLease and ("SSA "..(discoveryLease.Phase=="restore"and "slot restoration: "..tostring(discoveryLease.Original)or "Mythic hunt: "..tostring(discoveryLease.Mythic)).." • 10,000 / refill\n")or "")
             ..(not Report.StarEggFunding and Report.JellyBlocked and Report.JellyBlocked.."\n" or "")
