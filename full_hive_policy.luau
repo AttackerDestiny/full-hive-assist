@@ -242,6 +242,7 @@ function P.slotCap(name,plan)
     return P.slotCaps[name]
 end
 function P.isUsableCollector(cell, cells, plan)
+    if plan and plan.collectorQuotaPriority then return cell and cell.bee and(cell.bee.Type=="Bubble"or cell.bee.Type=="Frosty")or false end
     if not P.isCollectorSection(cell) then return false end
     if(plan and plan.questRetired or{})[cell.bee.Type]then
         return P.gifted(cell)and P.count(cells,cell.bee.Type,true)==1

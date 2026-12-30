@@ -11,6 +11,13 @@ return function(P,T)
     check(p.target and p.target.bee.Type~="Bubble"and p.target.bee.Type~="Frosty","Recovery chooses safe noncollector")
     check(p.mode=="off"and not p.recoveryGifted,"Normal collectors are sufficient even with high honey")
     check(not p.failsafeGoalsActive and P.rollItem(cells,ctx.eggs,p)=="RoyalJelly","Failsafe Star Jelly waits")
+    for _,name in ipairs({"Ninja","Lion","Rad","Brave"})do
+        check(not P.isUsableCollector({bee={Type=name}},cells,p),"Recovery does not accept non-Bubble/Frosty results")
+    end
+    for _,name in ipairs({"Bubble","Frosty"})do
+        check(P.isUsableCollector({bee={Type=name}},cells,p),"Normal Bubble/Frosty completes recovery")
+        check(P.isUsableCollector({bee={Type=name,Traits={"Gifted"}}},cells,p),"Gifted Bubble/Frosty completes recovery")
+    end
     local safe=p.candidates
     local recovery=P.collectorQuotaRecovery(cells,safe,{})
     check(#recovery>0,"Safe list is populated")
