@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.387"
+local SCRIPT_VERSION = "1.8.388"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1517,7 +1517,8 @@ local function plan(s,publishGoal)
             and Policy.rollTaskSafe(rollTask,current,cells,Types,p) then
             -- The existing coordinate stays leased, but an older gifted task
             -- must adopt recovery mode before its next request.
-            rollTask.Mode,rollTask.Reason=Policy.recoveryMode(ctx.honey)
+            if p.collectorQuotaPriority then rollTask.Mode,rollTask.Reason="off","collector-fallback"
+            else rollTask.Mode,rollTask.Reason=Policy.recoveryMode(ctx.honey)end
         end
         if not invalid and not done then done,why,safe=Policy.reconcileRollTask(rollTask,current,cells,Types,p) end
         if invalid or done then
@@ -1569,6 +1570,7 @@ local function plan(s,publishGoal)
         if rollTask then rollTask.Mode="off"end
     end
     Report.CollectorFallback=p.collectorFallback
+    Report.CollectorQuotaPriority=p.collectorQuotaPriority==true
     Report.SafeNonCollector=#p.fallbackCandidates
     Report.NormalRefillAmount=p.quotaRolling and 50 or Policy.refill(slots)
     Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling,p.discoveryLease and p.discoveryLease.Phase)
@@ -3526,6 +3528,7 @@ local function readUIStatus()
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
         jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")
+            ..(Report.CollectorQuotaPriority and "Collector recovery first: safe slots → Bubble/Frosty; gifted failsafes wait\n"or "")
             ..(discoveryLease and ("SSA "..(discoveryLease.Phase=="restore"and "slot restoration: "..tostring(discoveryLease.Original)or "Mythic hunt: "..tostring(discoveryLease.Mythic)).." • 10,000 / refill\n")or "")
             ..(not Report.StarEggFunding and Report.JellyBlocked and Report.JellyBlocked.."\n" or "")
             ..FeatherWindUI.describeJelly(Report.JellyGoal,Report.StarEggFunding)

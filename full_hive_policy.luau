@@ -167,6 +167,7 @@ function P.starJellyUpgrade(plan,task)
     return not P.gifted(target) and (target.bee.Type=="Bubble" or target.bee.Type=="Frosty")
 end
 function P.rollItem(cells,eggs,plan,task)
+    if plan and plan.collectorQuotaPriority then return "RoyalJelly"end
     if plan and (plan.legendaryHunt or plan.basicCleanup) then return "RoyalJelly" end
     if (eggs.StarJelly or 0)>0 and plan and normalBasic(plan.target) then
         local key=P.key(plan.target)
@@ -251,6 +252,15 @@ end
 function P.recoveryMode(honey)
     if (honey or 0)>=20000000000 then return "gifted","gifted-collector-fallback" end
     return "off","collector-fallback"
+end
+function P.collectorQuotaRecovery(cells,candidates,ctx)
+    if ctx.post or ctx.starPrepare or ctx.starCollectorsHeld or ctx.activeDiscoveryLease
+        or P.count(cells,"Baby")<4 or P.count(cells,"Music")<4 or P.count(cells,"Shy")<3 then return {}end
+    local out={}
+    for _,c in ipairs(candidates)do
+        if c.bee.Type~="Bubble"and c.bee.Type~="Frosty"then out[#out+1]=c end
+    end
+    return out
 end
 function P.giftedLimit(name, stage, babyGoal, legendaryRoute, starPrepare,shyRetired)
     if name=="Carpenter" and legendaryRoute=="six" and not starPrepare
@@ -1066,6 +1076,14 @@ function P.plan(cells, types, ctx)
     for _, c in ipairs(candidates) do
         if not P.isUsableCollector(c,cells,{questRetired=questRetired}) then fallbackCandidates[#fallbackCandidates + 1] = c end
     end
+    local quotaRecovery=P.collectorQuotaRecovery(cells,candidates,{post=post,starPrepare=ctx.starPrepare,
+        starCollectorsHeld=starCollectorsHeld,activeDiscoveryLease=ctx.activeDiscoveryLease})
+    local collectorQuotaPriority=#quotaRecovery>0
+    if collectorQuotaPriority then
+        fallbackCandidates=quotaRecovery;collectorFallback=true
+        recoveryMode,recoveryReason="off","collector-fallback"
+        failsafeGoalsActive=false
+    end
     local target, mode, reason = nil, "off", nil
     local forceCleanup
     for _,c in ipairs(candidates)do if forceExcess[P.key(c)]then forceCleanup=c;break end end
@@ -1159,7 +1177,7 @@ function P.plan(cells, types, ctx)
         giftedBasicCount=P.count(cells,"Basic",true),
         questRetired=questRetired,basicOnly=basicOnly,basicCleanup=basicCleanup,starter=starter,quotaRolling=quotaRolling,failsafeGoalsActive=failsafeGoalsActive,forceQuotasReady=forceQuotasReady,
         growth=growth,capacityStatus=capacityStatus,starPrepare=ctx.starPrepare==true and not post,
-        fallbackCandidates=fallbackCandidates, collectorFallback=not basicOnly and collectorFallback and #fallbackCandidates>0,
+        fallbackCandidates=fallbackCandidates, collectorQuotaPriority=collectorQuotaPriority,collectorFallback=not basicOnly and collectorFallback and #fallbackCandidates>0,
         recoveryGifted=recoveryMode=="gifted",
         target=target, mode=mode, reason=reason, babyGoal=babyGoal,legendaryHunt=legendaryHunt,legendaryRoute=ctx.legendaryRoute,
         starLegendaryCollectors=starLegendaryCollectors==true,starCollectorsHeld=starCollectorsHeld,
