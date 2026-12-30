@@ -2,7 +2,16 @@
 return function(H,report)
     return function(target)
         local movement=report and report()
-        local state={Phase="admitting"}
+        local state={Phase="admitting",Samples={}}
+        local lastSample=-math.huge
+        local function observe()
+            if H.clock()-lastSample<.25 then return end
+            lastSample=H.clock()
+            if #state.Samples>=160 then return end
+            local r=H.root()
+            state.Samples[#state.Samples+1]={At=lastSample,Position=tostring(r.Position),Airborne=H.airborne(),Gliding=H.gliding(),
+                Velocity=r.AssemblyLinearVelocity and tostring(r.AssemblyLinearVelocity),Heading=r.CFrame and tostring(r.CFrame.LookVector)}
+        end
         if movement then movement.StarCannon=state end
         assert(H.cannonAvailable()==true,"Star Hall cannon requirements are not met")
         local character=H.character()
@@ -18,7 +27,8 @@ return function(H,report)
         end
         local launch=H.clock()
         state.Phase="airborne"
-        while H.clock()-launch<.75 do H.check();H.wait()end
+        H.humanoid():MoveTo(target)
+        while H.clock()-launch<.75 do H.check();observe();H.wait()end
         H.humanoid():MoveTo(target)
         H.openCannonGlider()
         state.Phase="opening"
@@ -34,6 +44,7 @@ return function(H,report)
             return Vector3.new(target.X-p.X,0,target.Z-p.Z).Magnitude
         end
         while distance()>6 do
+            observe()
             H.check();assert(H.character()==character,"Character changed during Star Hall flight")
             if not H.airborne()then
                 assert((H.root().Position-target).Magnitude<=15 and H.clear(H.root().Position,target),
