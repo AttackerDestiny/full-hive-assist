@@ -77,7 +77,7 @@ return function(H,createPath,createFollow,createShopGlide,createStarCannon)
     local function walk(target,report)
         local b=configure(report);currentReport=report
         if not follow then follow=createFollow({cfg=b.cfg,find=b.find,handlers=b.handlers,jump=b.jump,
-            steer=H.steer,glide=H.glide,clear=H.clear,begin=function()end,root=H.root,humanoid=H.humanoid,character=H.character,
+            steer=H.steer,clear=H.clear,begin=function()end,root=H.root,humanoid=H.humanoid,character=H.character,
             clock=H.clock,wait=H.wait,check=H.check,gate=H.gate,call=H.call,
             report=function()return currentReport end})end
         return follow(target)

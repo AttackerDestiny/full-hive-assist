@@ -40,10 +40,11 @@ return function(createWalk,Settings)
         local jump=function()end
         local walk=createWalk({data=function()loads+=1;return nodes,links end,
             shortcuts=function()return jumpEnabled end,jump=jump,drop=function()end,
+            glide=function()error('Removed glider walking must not be bound')end,
             alive=function(c)return type(c.vars)=='table'end,
             functions=function()error('Official Atlas private function discovery must not run')end},
             function(n,l,cfg)check(n==nodes and l==links and cfg.vars.cannon==false,'Assist uses supplied walking data without cannon/teleport handlers');return function()end end,
-            function(H)check(H.jump==jump,'Actual native jump input is retained');return function()travels+=1;check(H.cfg.vars.jumpshortcuts==jumpEnabled,'Walking admission reflects current native jump capability')end end)
+            function(H)check(H.jump==jump,'Actual native jump input is retained');check(H.glide==nil,'Feather normal walking has no glide controller');return function()travels+=1;check(H.cfg.vars.jumpshortcuts==jumpEnabled,'Walking admission reflects current native jump capability')end end)
         walk(Vector3.zero,{})
         jumpEnabled=false;walk(Vector3.zero,{})
         check(loads==1 and travels==2,'Official Atlas walking data is bound once without private-function searches')

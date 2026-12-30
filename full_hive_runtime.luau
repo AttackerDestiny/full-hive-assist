@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.384"
+local SCRIPT_VERSION = "1.8.385"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1031,9 +1031,6 @@ end
 function starTravel.prepare()
     if not featherWalk then
         featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
-            glide=createWalkGlide({world=workspace,player=player,character=function()return player.Character end,root=root,hasNativeGlider=hasNativeGlider,
-                humanoid=function()return player.Character:FindFirstChildOfClass("Humanoid")end,clock=os.clock,clear=createWalkCorridor(workspace),
-                canGlide=function()return Cache:Get().EquippedParachute=="Glider"end}),
             capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
             data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
             shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
