@@ -18,6 +18,7 @@ return function(create)
             wait=function()
                 t+=.1
                 if mode~="no-launch"and t>=1 and pos.X==0 then ground=false;pos=Vector3.new(9,20,0)end
+                if t>1.1 and t<1.7 and mode~="no-launch"then assert(moves>0,"MoveTo heading begins during native cannon ascent")end
                 if open then pos=pos+Vector3.new(2,0,0)end
                 if open and inputs==1 and(mode=="early-landing"or mode=="blocked-early")then ground=true;pos=Vector3.new(10,0,0)end
                 if inputs>=2 and mode~="close-failed"then open=false;ground=true;pos=Vector3.new((mode=="overshoot"or mode=="blocked-landing")and 30 or 20,0,0)end
