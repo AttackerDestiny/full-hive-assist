@@ -1,11 +1,15 @@
 -- One native Red Cannon launch. MoveTo remains the only flight controller.
-return function(H)
+return function(H,report)
     return function(target)
+        local movement=report and report()
+        local state={Phase="admitting"}
+        if movement then movement.StarCannon=state end
         assert(H.cannonAvailable()==true,"Star Hall cannon requirements are not met")
         local character=H.character()
         local origin=H.root().Position
         assert(not H.gliding(),"Cannon approach still has an open glider")
         H.fireCannon()
+        state.Phase="launching";state.Activations=1
         local deadline=H.clock()+8
         while not H.airborne()or(H.root().Position-origin).Magnitude<8 do
             H.check();assert(H.character()==character,"Character changed during cannon launch")
@@ -13,15 +17,18 @@ return function(H)
             H.wait()
         end
         local launch=H.clock()
+        state.Phase="airborne"
         while H.clock()-launch<.75 do H.check();H.wait()end
         H.humanoid():MoveTo(target)
         H.glideInput()
+        state.Phase="opening"
         deadline=H.clock()+2
         while not H.gliding()do
             H.check();assert(H.airborne()and H.clock()<deadline,"Star Hall glider did not open")
             H.wait()
         end
         deadline=H.clock()+35
+        state.Phase="gliding"
         local function distance()
             local p=H.root().Position
             return Vector3.new(target.X-p.X,0,target.Z-p.Z).Magnitude
@@ -32,11 +39,13 @@ return function(H)
             H.humanoid():MoveTo(target);H.wait()
         end
         if H.gliding()then H.glideInput()end
+        state.Phase="landing"
         deadline=H.clock()+8
         while H.airborne()or H.gliding()do
             H.check();assert(H.clock()<deadline,"Star Hall landing or glider closure unconfirmed")
             H.humanoid():MoveTo(target);H.wait()
         end
         assert((H.root().Position-target).Magnitude<=8,"Star Hall cannon landed outside its waypoint")
+        state.Phase="landed";state.Grounded=true;state.GliderClosed=true
     end
 end

@@ -8,7 +8,7 @@ return function(H,createPath,createFollow,createShopGlide,createStarCannon)
             assert(type(nodes)=='table'and type(links)=='table','Assist waypoint data unavailable')
             local cfg={vars={cannon=false,jumpshortcuts=H.shortcuts and H.shortcuts()==true},autofarm={}}
             local handlers={Drop=H.drop,Wait=H.drop}
-            if createStarCannon and H.cannonAvailable then handlers["Star Hall"]=createStarCannon(H)end
+            if createStarCannon and H.cannonAvailable then handlers["Star Hall"]=createStarCannon(H,function()return currentReport end)end
             if createShopGlide and H.diamondAvailable and H.glideInput then
                 cfg.shopGlide=createShopGlide(H,nodes,handlers,function()return currentReport end)
             end
@@ -64,6 +64,7 @@ return function(H,createPath,createFollow,createShopGlide,createStarCannon)
             b.cfg.diamondGoal=destination=="Workspace.Decorations.Diamond Mask Hall.Part"
             b.cfg.starGoal=destination:match("^Workspace%.Toys%..+ Star Amulet Generator%.Platform$")~=nil
             b.cfg.vars.cannon=b.cfg.starGoal and H.cannonAvailable~=nil and H.cannonAvailable()==true
+            if report and b.cfg.starGoal then report.StarCannonEligible=b.cfg.vars.cannon==true end
             if H.shortcuts then b.cfg.vars.jumpshortcuts=H.shortcuts()==true end
         end
         b.cfg.goalPart=not b.cfg.starGoal and H.goalPart and H.goalPart()or nil
