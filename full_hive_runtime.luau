@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.376"
+local SCRIPT_VERSION = "1.8.377"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1058,7 +1058,7 @@ function starTravel.prepare()
                 atlasAccess(api.ButtonEffect,player,toy)
             end,
             airborne=function()return player.Character:FindFirstChildOfClass("Humanoid").FloorMaterial==Enum.Material.Air end,
-            gliding=function()return hasNativeGlider(player.Character)end,
+            gliding=function()return hasNativeGlider(player.Character)or root():FindFirstChild("SteeringVelocity")~=nil end,
             openCannonGlider=function()
                 local controls=player.PlayerScripts:FindFirstChild("Controls")
                 local press=controls and type(getsenv)=="function"and getsenv(controls).onJumpRequest
