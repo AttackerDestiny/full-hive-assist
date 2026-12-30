@@ -20,7 +20,7 @@ return function(H,report)
         state.Phase="airborne"
         while H.clock()-launch<.75 do H.check();H.wait()end
         H.humanoid():MoveTo(target)
-        H.glideInput()
+        H.openCannonGlider()
         state.Phase="opening"
         deadline=H.clock()+2
         while not H.gliding()do

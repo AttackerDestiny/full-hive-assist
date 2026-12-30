@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.373"
+local SCRIPT_VERSION = "1.8.374"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1059,6 +1059,33 @@ function starTravel.prepare()
             end,
             airborne=function()return player.Character:FindFirstChildOfClass("Humanoid").FloorMaterial==Enum.Material.Air end,
             gliding=function()return hasNativeGlider(player.Character)end,
+            openCannonGlider=function()
+                local controls=player.PlayerScripts:FindFirstChild("Controls")
+                local press=controls and type(getsenv)=="function"and getsenv(controls).onJumpRequest
+                assert(type(press)=="function","Native cannon glider input unavailable")
+                local function state()
+                    local u=atlasValues(press)
+                    assert(u[1]==player.Character and u[2]==player.Character:FindFirstChildOfClass("Humanoid")
+                        and type(u[3])=="number"and type(u[4])=="number"and type(u[5])=="boolean",
+                        "Native cannon jump state is ambiguous")
+                    return u
+                end
+                local deadline=os.clock()+3
+                local u=state()
+                while not u[5]or tick()-u[4]<.15 do
+                    pauseCheckpoint();assert(os.clock()<deadline,"Native cannon freefall input is not ready")
+                    game:GetService("RunService").Heartbeat:Wait();u=state()
+                end
+                assert(not hasNativeGlider(player.Character),"Cannon glider is already open")
+                -- The game's counter resets on landing. A cannon launch sends
+                -- no jump input, so prime that counter once before Open.
+                if u[3]<1 then
+                    atlasAccess(press)
+                    local nextState=state()
+                    assert(nextState[3]==u[3]+1 and not hasNativeGlider(player.Character),"Native jump priming was not confirmed")
+                end
+                atlasAccess(press)
+            end,
             diamondAvailable=function()
                 local shop=workspace.Shops:FindFirstChild("DiamondMaskShop")
                 local floor=shop and shop:FindFirstChild("Floor")
@@ -1536,8 +1563,11 @@ local function plan(s,publishGoal)
     Report.CollectorFallback=p.collectorFallback
     Report.SafeNonCollector=#p.fallbackCandidates
     Report.NormalRefillAmount=p.quotaRolling and 50 or Policy.refill(slots)
-    Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling)
+    Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling,p.discoveryLease and p.discoveryLease.Phase=="acquire")
     Report.RefillMode=p.quotaRolling and "force-quota-50" or p.collectorFallback and "fallback-100" or (slots==43 and "normal-2000" or "stage-refill")
+    if p.discoveryLease and p.discoveryLease.Phase=="acquire"then
+        Report.NormalRefillAmount=10000;Report.RefillAmount=10000;Report.RefillMode="ssa-mythic-10000"
+    end
     p.quotaInventoryOnly=p.quotaRolling and not ctx.quotaRefillAllowed
     Report.QuotaInventoryOnly=p.quotaInventoryOnly
     if p.quotaInventoryOnly then

@@ -48,5 +48,19 @@ return function(createWalk,Settings)
         jumpEnabled=false;walk(Vector3.zero,{})
         check(loads==1 and travels==2,'Official Atlas walking data is bound once without private-function searches')
     end
+    do
+        local ready=true;local cfgSeen;local used;local handlerBound=false
+        local _,plan=createWalk({data=function()return {},{}end,root=function()return{Position=Vector3.zero}end,
+            alive=function()return true end,cannonAvailable=function()return ready end},
+            function(_,_,cfg)cfgSeen=cfg;return function(_,_,cannon)used=cannon;return{}end end,
+            function()return function()end end,nil,function()handlerBound=true;return function()end end)
+        local star={Destination="Workspace.Toys.Bronze Star Amulet Generator.Platform"}
+        plan(Vector3.zero,star)
+        check(handlerBound and used==true and cfgSeen.vars.cannon==true,"Ready Glider cannon is enabled for Star Hall")
+        ready=false;plan(Vector3.zero,star)
+        check(used==false and star.StarCannonEligible==false,"Changed native readiness disables cannon on next plan")
+        ready=true;plan(Vector3.zero,{Destination="Workspace.Toys.Blender.Platform"})
+        check(used==false,"Unrelated assist jobs do not gain cannon shortcuts")
+    end
     return {passed=passed}
 end

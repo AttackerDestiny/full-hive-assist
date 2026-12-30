@@ -557,7 +557,8 @@ function P.quotaRolling(cells,ctx)
     return not P.singleJelly(cells) and (stage=="early"or stage=="mid")and not ctx.starPrepare
         and not P.forceQuotasReady(cells,ctx.questRetired,ctx.slots,ctx.layout50)
 end
-function P.refillFor(slots, collectorFallback, quotaRolling)
+function P.refillFor(slots, collectorFallback, quotaRolling, discoveryAcquire)
+    if discoveryAcquire==true then return 10000,10000 end
     if quotaRolling then return 50,50 end
     if collectorFallback and P.refill(slots)>100 then return 100,100 end
     return P.refill(slots)

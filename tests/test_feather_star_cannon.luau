@@ -7,12 +7,13 @@ return function(create)
         local open,ground=false,true
         local character={}
         local h={MoveTo=function()moves+=1 end}
+        local function input()inputs+=1;if mode~="open-failed"then open=not open end end
         local handler=create({cannonAvailable=function()return mode~="missing"end,
             character=function()return character end,root=function()return{Position=pos}end,
             humanoid=function()return h end,clock=function()return t end,check=function()end,
             fireCannon=function()fires+=1 end,airborne=function()return not ground end,
             gliding=function()return open end,
-            glideInput=function()inputs+=1;if mode~="open-failed"then open=not open end end,
+            glideInput=input,openCannonGlider=input,
             wait=function()
                 t+=.1
                 if mode~="no-launch"and t>=1 and pos.X==0 then ground=false;pos=Vector3.new(9,20,0)end
