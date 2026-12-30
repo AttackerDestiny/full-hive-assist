@@ -701,6 +701,11 @@ return function(from, to, useCannon, nodes, links, rejected)
         for i=1,#pathPoints-1 do
             local point,nextPoint=pathPoints[i],pathPoints[i+1]
             local id=point.ToId or point.StartId
+            -- These two ramp crests precede a steep native descent. Ordinary
+            -- smoothing clearance rejects the next height change even after
+            -- MoveTo has reached its real stopping radius. Use the existing
+            -- precise two-stud 3D approach rather than five-stud handover.
+            if point.Label==""and (id==3270 or id==3271)and point.Position.Z>-4 and point.Position.Z<2 then point.Steps=true end
             if point.Label==""and (guildSteps[id]and nextPoint==guildSteps[id][1]
                 or ticketSteps and nextPoint==ticketSteps[1]
                 or proLanding and id==3421 and nextPoint.Label=="Drop"
