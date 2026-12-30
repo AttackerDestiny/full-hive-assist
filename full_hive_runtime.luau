@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.381"
+local SCRIPT_VERSION = "1.8.382"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1274,9 +1274,19 @@ local function jellyAvailable()
         or "Auto Jelly controls unavailable. Rolls and roll refills paused."
     return nil
 end
-local function mode(name,p)
+local function mode(name,p,item)
     acquire()
     previousSettings=previousSettings or assert(jellyAvailable(),Report.JellyBlocked)
+    if item=="StarJelly"then
+        env.FullHiveAutoJelly.endStage()
+        local state=env.FullHiveAutoJelly.read()
+        assert(state.enabled==false and state.requireGiftedOnly==false and state.untilMythic~=true
+            and type(state.selected)=="table"and next(state.selected)==nil,
+            "Native Auto Jelly OFF was not confirmed for Star Jelly")
+        Report.AnyMythicRoll=nil;Report.GiftedOnlyRoll=nil;Report.RecoveryAutoJelly=nil
+        Report.RequireGiftedRoll=false;Report.RollTargets={};Report.RollMode="off"
+        return
+    end
     local recovery=p and (p.collectorFallback or Policy.isRecoveryTask(rollTask))
         and not p.basicCleanup and not p.starter and not(p.target and p.target.bee.Type=="Basic")
     local giftedOnly=p and p.legendaryHunt==true
@@ -3261,7 +3271,7 @@ local function run()
         end
         Report.Phase="rolling"; Report.Activity=p.reason=="fixed-targets"and "Rolling for hive targets"or p.reason
         ensureRollTask(p)
-        mode(item=="StarJelly" and "off" or p.mode,p)
+        mode(item=="StarJelly" and "off" or p.mode,p,item)
         local taskCell=rollTask and {x=rollTask.x,y=rollTask.y} or p.target
         local expected=Policy.key(taskCell)
         local activeTask=rollTask
