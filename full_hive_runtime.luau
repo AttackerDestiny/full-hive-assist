@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.390"
+local SCRIPT_VERSION = "1.8.391"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -3532,6 +3532,8 @@ local function readUIStatus()
                 pending=env.FullHiveUncertain and env.FullHiveUncertain.Name or env.FullHivePending and env.FullHivePending.Name}),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
+            or (Report.StatsReadPending and os.clock()-Report.StatsReadPending.Started>=2
+                and ("Waiting for server stats ("..math.floor(os.clock()-Report.StatsReadPending.Started).."s) • "..Report.StatsReadPending.Reason))
             or (env.FullHiveStarRunning and env.AutoGiftedStarReport and
                 (env.AutoGiftedStarReport.Error or env.AutoGiftedStarReport.Activity or env.AutoGiftedStarReport.Phase))
             or (Report.PauseRequested and Report.Phase~="paused" and env.FullHiveRunning and "Pausing after the current action...")
