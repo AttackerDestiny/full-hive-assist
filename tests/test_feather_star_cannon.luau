@@ -6,7 +6,7 @@ return function(create)
         local pos=Vector3.zero
         local open,ground=false,true
         local character={}
-        local h={MoveTo=function()moves+=1 end}
+        local h={MoveTo=function()moves+=1;if ground and inputs>=2 and mode=="overshoot"then pos=Vector3.new(20,0,0)end end}
         local function input()inputs+=1;if mode~="open-failed"then open=not open end end
         local handler=create({cannonAvailable=function()return mode~="missing"end,
             character=function()return character end,root=function()return{Position=pos}end,
@@ -14,11 +14,12 @@ return function(create)
             fireCannon=function()fires+=1 end,airborne=function()return not ground end,
             gliding=function()return open end,
             glideInput=input,openCannonGlider=input,
+            clear=function()return mode~="blocked-landing"end,gate=function()end,
             wait=function()
                 t+=.1
                 if mode~="no-launch"and t>=1 and pos.X==0 then ground=false;pos=Vector3.new(9,20,0)end
                 if open then pos=pos+Vector3.new(2,0,0)end
-                if inputs>=2 and mode~="close-failed"then open=false;ground=true;pos=Vector3.new(20,0,0)end
+                if inputs>=2 and mode~="close-failed"then open=false;ground=true;pos=Vector3.new((mode=="overshoot"or mode=="blocked-landing")and 30 or 20,0,0)end
                 if mode=="close-failed"and inputs>=2 then open=true end
             end})
         local ok,why=pcall(handler,Vector3.new(20,0,0))
@@ -30,5 +31,7 @@ return function(create)
     bad,n,inputs=trial("no-launch");check(not bad and n==1 and inputs==0,"Unobserved launch is never replayed")
     bad,n,inputs=trial("open-failed");check(not bad and inputs==1,"Failed opening is not hidden by repeated toggles")
     bad,n,inputs=trial("close-failed");check(not bad and inputs==2,"A sent close is not accepted as closure")
+    check(trial("overshoot"),"Native landing drift is completed by one clear grounded MoveTo")
+    check(not trial("blocked-landing"),"Blocked landing connection fails closed")
     return{passed=passed}
 end
