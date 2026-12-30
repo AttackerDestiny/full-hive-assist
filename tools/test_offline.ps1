@@ -33,6 +33,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_shop_glide.luau')+')()(compile('+(Literal 'feather_shop_glide.luau')+')(),compile('+(Literal 'feather_atlas_path.luau')+')(),compile('+(Literal 'feather_walk_data.luau')+')());total+=r.passed;print("diamondGlide",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_cannon_flight.luau')+')()(compile('+(Literal 'atlas_cannon_flight.luau')+')());total+=r.passed;print("cannonFlight",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_star_cannon.luau')+')()(compile('+(Literal 'feather_star_cannon.luau')+')());total+=r.passed;print("featherStarCannon",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_ssa_refill.luau')+')()(P);total+=r.passed;print("ssaRefill",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_native_fps.luau')+')()(compile('+(Literal 'feather_native_fps.luau')+')());total+=r.passed;print("nativeFPS",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_fps.luau')+')()(compile('+(Literal 'feather_fps.luau')+')());total+=r.passed;print("fpsVisuals",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_base_config.luau')+')()('+(Literal 'artifacts/atlas_headless.lua')+');total+=r.passed;print("atlasBaseConfig",r.passed)end'+"`n"

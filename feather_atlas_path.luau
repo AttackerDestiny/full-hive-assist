@@ -251,6 +251,11 @@ return function(from, to, useCannon, nodes, links, rejected)
                         if not floor or not floor.Normal or floor.Normal.Y<minimumNormal then valid=false;break end
                         local standing=floor.Position+Vector3.new(0,3,0)
                         if math.abs(standing.Y-previous.Y)>4 then valid=false;break end
+                        -- Black Bear Cave's wedge ends below a three-stud
+                        -- vertical lip on the cannon approach. That lip needs
+                        -- a jump; supported samples must not turn it into Walk.
+                        -- Choose the higher reachable launch result instead.
+                        if standing.Y-previous.Y>1 and floor.Normal.Y>.99 then valid=false;break end
                         -- Supported sample points alone can straddle a vertical
                         -- step. Every walking leg must clear the actual ankle/body
                         -- corridor; otherwise choose a higher reachable jump lip.
