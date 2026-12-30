@@ -166,7 +166,9 @@ return function(from, to, useCannon, nodes, links, rejected)
         local object=workspace:FindFirstChild(name)
         if object then roots[#roots+1]=object end
     end
-	for _,part in ipairs(type(workspace.GetChildren)=="function"and workspace:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
+	for _,part in ipairs(type(workspace.GetChildren)=="function"and workspace:GetChildren()or{})do
+        if part:IsA("BasePart")and part.CanCollide or part:IsA("Model")and not part:FindFirstChildOfClass("Humanoid")then roots[#roots+1]=part end
+    end
     raycastParams.FilterDescendantsInstances = roots
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 	raycastParams.RespectCanCollide = true

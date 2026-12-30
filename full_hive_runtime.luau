@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.382"
+local SCRIPT_VERSION = "1.8.383"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2998,11 +2998,15 @@ local function travelCheck()
             -- The statue's parent checks a 2,500 Gumdrop bee purchase. Walking
             -- to the lair instead uses the same badge and gate as move().
             local portal=request.GummyContact and result.Destination==starTravel.gummyPath
+            local starRoute=request.StarRoute==true and result.Destination=="Workspace.Toys.Bronze Star Amulet Generator.Platform"
+            if starRoute then
+                assert(starTravel.available(),"Audit area requirements not met: equipped Glider and 25 Bee Gate")
+            end
             if portal then assert(assistAreaAllowed(part),"Audit area requirements not met")end
             local ancestor=part
             while ancestor and ancestor~=workspace do
                 local requirements=ancestor:FindFirstChild("Requirements")
-                if requirements and requirements:IsA("ModuleScript")and not(portal and ancestor==part.Parent)then
+                if requirements and requirements:IsA("ModuleScript")and not((portal or starRoute)and ancestor==part.Parent)then
                     assert(Reqs.Check(Cache:Get(),loadModule(requirements))==true,"Audit area requirements not met")
                 end
                 ancestor=ancestor.Parent

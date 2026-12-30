@@ -45,7 +45,7 @@ return function(H,nodes,handlers,report)
             if folder then table.insert(roots,folder)end
         end
         for _,part in ipairs(world:GetChildren())do
-            if part:IsA("BasePart")and part.CanCollide then table.insert(roots,part)end
+            if part:IsA("BasePart")and part.CanCollide or part:IsA("Model")and not part:FindFirstChildOfClass("Humanoid")then table.insert(roots,part)end
         end
         local filter=RaycastParams.new()
         filter.FilterType=Enum.RaycastFilterType.Include

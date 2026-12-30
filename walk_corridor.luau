@@ -8,7 +8,9 @@ return function(world,closed)
   local roots={};for _,name in ipairs({"Map","Decorations","Gates","Toys","Shops","HivePlatforms","Platforms","Paths","Terrain","Leaderboards","Invisible Walls","Badge Guild","RoboBearBooth"})do
    local object=world:FindFirstChild(name);if object then roots[#roots+1]=object end
   end
-  for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do if part:IsA("BasePart")and part.CanCollide then roots[#roots+1]=part end end
+  for _,part in ipairs(type(world.GetChildren)=="function"and world:GetChildren()or{})do
+   if part:IsA("BasePart")and part.CanCollide or part:IsA("Model")and not part:FindFirstChildOfClass("Humanoid")then roots[#roots+1]=part end
+  end
     params.FilterDescendantsInstances=roots
   local side=Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)
   for _,offset in ipairs({Vector3.zero,side,side*-1})do
