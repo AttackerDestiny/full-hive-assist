@@ -35,7 +35,12 @@ return function(H,report)
         end
         while distance()>6 do
             H.check();assert(H.character()==character,"Character changed during Star Hall flight")
-            assert(H.airborne()and H.clock()<deadline,"Star Hall flight did not reach its landing")
+            if not H.airborne()then
+                assert((H.root().Position-target).Magnitude<=15 and H.clear(H.root().Position,target),
+                    "Star Hall grounded landing has no clear walking connection")
+                break
+            end
+            assert(H.clock()<deadline,"Star Hall flight did not reach its landing")
             H.humanoid():MoveTo(target);H.wait()
         end
         if H.gliding()then H.glideInput()end

@@ -14,11 +14,12 @@ return function(create)
             fireCannon=function()fires+=1 end,airborne=function()return not ground end,
             gliding=function()return open end,
             glideInput=input,openCannonGlider=input,
-            clear=function()return mode~="blocked-landing"end,gate=function()end,
+            clear=function()return mode~="blocked-landing"and mode~="blocked-early"end,gate=function()end,
             wait=function()
                 t+=.1
                 if mode~="no-launch"and t>=1 and pos.X==0 then ground=false;pos=Vector3.new(9,20,0)end
                 if open then pos=pos+Vector3.new(2,0,0)end
+                if open and inputs==1 and(mode=="early-landing"or mode=="blocked-early")then ground=true;pos=Vector3.new(10,0,0)end
                 if inputs>=2 and mode~="close-failed"then open=false;ground=true;pos=Vector3.new((mode=="overshoot"or mode=="blocked-landing")and 30 or 20,0,0)end
                 if mode=="close-failed"and inputs>=2 then open=true end
             end})
@@ -33,5 +34,7 @@ return function(create)
     bad,n,inputs=trial("close-failed");check(not bad and inputs==2,"A sent close is not accepted as closure")
     check(trial("overshoot"),"Native landing drift is completed by one clear grounded MoveTo")
     check(not trial("blocked-landing"),"Blocked landing connection fails closed")
+    check(trial("early-landing"),"A clear grounded early landing continues with native walking")
+    check(not trial("blocked-early"),"An early landing across an obstacle is rejected")
     return{passed=passed}
 end

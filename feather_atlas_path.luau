@@ -285,6 +285,21 @@ return function(from, to, useCannon, nodes, links, rejected)
         and (nodePositions[3421]-v(163,160,-154)).Magnitude<.1
         and (nodePositions[1782]-v(169,66,-126)).Magnitude<.1
     local proLanding
+    local function walkFloor(first,last)
+        local delta=last-first
+        local flat=Vector3.new(delta.X,0,delta.Z).Magnitude
+        local count=math.max(1,math.ceil(flat))
+        local previous
+        local slope=math.tan(math.rad(math.min(capability.maxSlope or 45,60)))
+        for i=0,count do
+            local point=first+delta*(i/count)
+            local hit=workspace:Raycast(point+v(0,1,0),v(0,-12,0),raycastParams)
+            if not hit or not hit.Normal or hit.Normal.Y<.5 then return false end
+            if previous and hit.Position.Y-previous.Y>flat/count*slope+.5 then return false end
+            previous=hit.Position
+        end
+        return true
+    end
     local function groundEdge(a,b,label)
         if label~=""then return true end
         local first,last=standingNode(nodePositions[a]),standingNode(nodePositions[b])
@@ -304,6 +319,9 @@ return function(from, to, useCannon, nodes, links, rejected)
         if old then
             if old.clear then return true end
             if old.part and old.part.Parent and old.part.CanCollide then return false end
+        end
+        if rise>1 and not walkFloor(first,last)then
+            entry.geometry[a][b]={clear=false};return false
         end
         if rise>1 and flat>1 then
             local previous=first.Y-3
@@ -354,6 +372,7 @@ return function(from, to, useCannon, nodes, links, rejected)
         local delta=last-first
         local flat=Vector3.new(delta.X,0,delta.Z)
         if flat.Magnitude>45 then return false end
+        if last.Y-first.Y>1 and not walkFloor(first,last)then return false end
         local side=flat.Magnitude>.1 and Vector3.new(-flat.Z,0,flat.X)*(1.5/flat.Magnitude)or Vector3.zero
         for _,offset in ipairs({Vector3.zero,side,side*-1})do
             if workspace:Raycast(first+offset,delta,raycastParams)then return false end
