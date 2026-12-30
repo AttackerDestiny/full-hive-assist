@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.378"
+local SCRIPT_VERSION = "1.8.379"
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -1563,9 +1563,9 @@ local function plan(s,publishGoal)
     Report.CollectorFallback=p.collectorFallback
     Report.SafeNonCollector=#p.fallbackCandidates
     Report.NormalRefillAmount=p.quotaRolling and 50 or Policy.refill(slots)
-    Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling,p.discoveryLease and p.discoveryLease.Phase=="acquire")
+    Report.RefillAmount=Policy.refillFor(slots,p.collectorFallback,p.quotaRolling,p.discoveryLease and p.discoveryLease.Phase)
     Report.RefillMode=p.quotaRolling and "force-quota-50" or p.collectorFallback and "fallback-100" or (slots==43 and "normal-2000" or "stage-refill")
-    if p.discoveryLease and p.discoveryLease.Phase=="acquire"then
+    if p.discoveryLease and(p.discoveryLease.Phase=="acquire"or p.discoveryLease.Phase=="restore")then
         Report.NormalRefillAmount=10000;Report.RefillAmount=10000;Report.RefillMode="ssa-mythic-10000"
     end
     p.quotaInventoryOnly=p.quotaRolling and not ctx.quotaRefillAllowed
@@ -3503,6 +3503,7 @@ local function readUIStatus()
         hideTokensEnabled=Config.HideTokens,
         hideTokensStatus=Report.HideTokens and (Report.HideTokens.Error or Report.HideTokens.Status)or "Starting Feather token renderer...",
         jellyGoal=(Report.StarEggDeferred and Report.StarEggDeferred.."\n" or "")
+            ..(discoveryLease and ("SSA "..(discoveryLease.Phase=="restore"and "slot restoration: "..tostring(discoveryLease.Original)or "Mythic hunt: "..tostring(discoveryLease.Mythic)).." • 10,000 / refill\n")or "")
             ..(not Report.StarEggFunding and Report.JellyBlocked and Report.JellyBlocked.."\n" or "")
             ..FeatherWindUI.describeJelly(Report.JellyGoal,Report.StarEggFunding)
             ..(Report.LastBasicResult and ("\nLast Basic → "..Report.LastBasicResult.Type.." • "..Report.LastBasicResult.Consumed.." jelly")or ""),

@@ -7,5 +7,7 @@ return function(P)
     end
     assert(P.refillFor(44,false,false,false)==P.refill(44),"Ordinary refill is unchanged")
     assert(P.refillFor(44,true,false,false)==100,"Ordinary collector recovery is unchanged")
-    return{passed=passed+2}
+    assert(P.refillFor(44,false,false,"acquire")==10000,"SSA acquisition uses 10000")
+    assert(P.refillFor(44,false,false,"restore")==10000,"SSA borrowed-slot restoration retains 10000")
+    return{passed=passed+4}
 end

@@ -558,7 +558,7 @@ function P.quotaRolling(cells,ctx)
         and not P.forceQuotasReady(cells,ctx.questRetired,ctx.slots,ctx.layout50)
 end
 function P.refillFor(slots, collectorFallback, quotaRolling, discoveryAcquire)
-    if discoveryAcquire==true then return 10000,10000 end
+    if discoveryAcquire==true or discoveryAcquire=="acquire"or discoveryAcquire=="restore"then return 10000,10000 end
     if quotaRolling then return 50,50 end
     if collectorFallback and P.refill(slots)>100 then return 100,100 end
     return P.refill(slots)
