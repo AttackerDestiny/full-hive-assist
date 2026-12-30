@@ -1,5 +1,6 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.386"
+local SCRIPT_VERSION = "1.8.387"
+local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
 if not table.pack then
@@ -2081,6 +2082,7 @@ local function initializeProgression()
             checked=function(button) return button.Text==utf8.char(10003) end,
         })
         local function crabSwitch(name,desired,apply)
+            if not ATLAS_FEATURE_MANAGEMENT then return false,"Atlas feature management temporarily disabled"end
             return atlasAccess(function()
             if desired and not atlasFeatureEnabled("coconutcrab") then return false,"Disabled by Feather" end
             local visible=env.WallahiVisibleControls
@@ -2103,7 +2105,7 @@ local function initializeProgression()
         background=createBackground({AmuletPolicy=AmuletPolicy,Popup=AmuletPopup,values=atlasValues,QuestPolicy=QuestAssistPolicy,QuestFeed=createQuestFeed,LevelPolicy=HiveLevelPolicy,
             starReachable=starTravel.reachable,
             env=env,Report=Report,Config=Config,RS=RS,player=player,load=loadModule,
-            enabled=atlasFeatureEnabled,
+            enabled=function(key)return ATLAS_FEATURE_MANAGEMENT and atlasFeatureEnabled(key)end,
             Events=Events,Reqs=Reqs,Packages=Packages,Funds=ProgressionFunds,
             checkStop=checkStop,refresh=refresh,invoke=invoke,move=move,near=near,release=releaseIdle,
             assertAtlasPaused=assertAtlasPaused,scan=scan,hiveFloor=hiveFloor,
@@ -2143,6 +2145,11 @@ local function ensureRollTask(p)
     Report.ActiveTarget={X=rollTask.x,Y=rollTask.y,Reason=rollTask.Reason,StartedType=rollTask.StartedType}
 end
 local function initializeAtlasConditions()
+    if not ATLAS_FEATURE_MANAGEMENT then
+        atlasConditions=nil
+        Report.AtlasConditions={Enabled=false,Status="Temporarily disabled; Atlas settings are untouched"}
+        return
+    end
     atlasConditions=createAtlasConditions({policy=AtlasConditionPolicy,types=Types,clock=os.clock,time=os.time,
         access=atlasAccess,named=atlasNamedToggleRaw,values=atlasValues,connections=getconnections,
         anchor=function()return atlasToggleRaw()end,
@@ -3615,6 +3622,7 @@ local function setAtlasFeature(key,enabled)
     env.FullHiveConfig.AtlasFeaturesRevision=Config.AtlasFeaturesRevision
     saveSettings()
     Report.AtlasFeatureError=nil
+    if not ATLAS_FEATURE_MANAGEMENT then return Report.SettingsError==nil end
     if not desired and key~="viciousmax" and key~="windymax" and key~="mondochicktime" then
         for _,feature in ipairs(AtlasConditionPolicy.featureList)do
             if feature.key==key then

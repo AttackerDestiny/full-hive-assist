@@ -459,7 +459,7 @@ function UI.mount(parent,overlay,version,callbacks)
         local featureTab=window:Tab({Title="Feature",Icon="settings"})
         local featureControls={}
         local featureUpdating=false;local resetNight=false
-        local featureHelp="Turning a switch off also turns it off in Atlas. For sliders, off stops automatic adjustments. Tunnel Bear starts off. Night Memory Match stays off."
+        local featureHelp="Temporarily disabled. These switches only save preferences; ON or OFF does not change Atlas settings."
         local featureStatus=featureTab:Paragraph({Title="Atlas feature management",Desc=featureHelp})
         local featureRows=callbacks.atlasFeatures and callbacks.atlasFeatures() or {}
         local lastGroup

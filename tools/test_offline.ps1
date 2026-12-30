@@ -37,6 +37,7 @@ try {
     $code+='do local r=compile('+(Literal 'tests/test_owned_jelly_thresholds.luau')+')()(P);total+=r.passed;print("ownedJellyThresholds",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_star_jelly_mode.luau')+')()(runtime);total+=r.passed;print("starJellyMode",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_static_model_corridor.luau')+')()(compile('+(Literal 'walk_corridor.luau')+')());total+=r.passed;print("staticModelCorridor",r.passed)end'+"`n"
+    $code+='do local r=compile('+(Literal 'tests/test_feature_management_disabled.luau')+')()(runtime);total+=r.passed;print("featureManagementDisabled",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_native_fps.luau')+')()(compile('+(Literal 'feather_native_fps.luau')+')());total+=r.passed;print("nativeFPS",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_feather_fps.luau')+')()(compile('+(Literal 'feather_fps.luau')+')());total+=r.passed;print("fpsVisuals",r.passed)end'+"`n"
     $code+='do local r=compile('+(Literal 'tests/test_atlas_base_config.luau')+')()('+(Literal 'artifacts/atlas_headless.lua')+');total+=r.passed;print("atlasBaseConfig",r.passed)end'+"`n"
