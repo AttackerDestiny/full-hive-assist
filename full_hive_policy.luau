@@ -12,7 +12,17 @@ P.trueSingles = {"Basic", "Bumble", "Cool", "Looker", "Bubble", "Commander", "Bu
 P.exactGifted = {Basic=true, Bumble=true, Cool=true, Looker=true, Bomber=true,
     Commander=true, Bucko=true, Carpenter=true, Demon=true, Lion=true,
     Diamond=true, Ninja=true, Shy=true}
-local singleJellyLimit=33
+local singleJellyLimit=35
+function P.ownedJellyMinimum(occupied)
+    if type(occupied)~="number"or occupied%1~=0 or occupied<1 or occupied>50 then return nil end
+    if occupied<25 then return 1 end
+    if occupied<=30 then return 10 end
+    if occupied<35 then return 20 end
+end
+function P.ownedJellyReady(available,minimum,active)
+    return type(available)=="number"and available>0 and type(minimum)=="number"
+        and(active==true or available>=minimum)
+end
 function P.canBuyRollJelly(cells) return #cells>=singleJellyLimit end
 function P.singleJelly(cells) return #cells>0 and not P.canBuyRollJelly(cells) end
 function P.eventGumdropPack(gumdrops,tickets)

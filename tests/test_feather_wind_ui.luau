@@ -191,13 +191,13 @@ return function(adapter)
     local service={Stage="early",HasTarget=true,Reason="fixed-targets",Item="RoyalJelly",Mode="off",
         WaitingOwned=true,QuotaInventoryOnly=true}
     local waiting=UI.describeJelly(service)
-    check(waiting:find("Waiting for owned Royal Jelly",1,true) and waiting:find("35 slots",1,true)
+    check(waiting:find("Waiting for owned Royal Jelly",1,true) and waiting:find("35 bees",1,true)
         and waiting:find("Porcelain Port-O-Hive equipped",1,true) and not waiting:find("Rolling",1,true),
         "Empty Service quota shows the actual refill gate")
     service.Reason="Replacing normal Basic Bee"
     check(UI.describeJelly(service):find("Normal Basic first",1,true),"Waiting keeps the Basic objective visible")
     service.QuotaInventoryOnly=false
-    check(not UI.describeJelly(service):find("35 slots",1,true),"Starter mode has no quota refill promise")
+    check(not UI.describeJelly(service):find("35 bees",1,true),"Starter mode has no quota refill promise")
     service.Item="StarJelly"
     check(UI.describeJelly(service):find("One Star Jelly",1,true),"Empty Royal Jelly does not block a permitted starter Star Jelly")
     service.WaitingOwned=false;service.Item="RoyalJelly";service.Reason="fixed-targets"
@@ -273,3 +273,4 @@ return function(adapter)
     end
     return {passed=passed}
 end
+
