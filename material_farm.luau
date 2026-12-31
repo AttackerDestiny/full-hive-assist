@@ -70,10 +70,13 @@ function M.new(H)
     function worker.snapshot(enabled,missing)
         local ok,current=pcall(H.get)
         if not ok or type(current)~="string"or current==""then current=nil end
-        local remaining=state.item and (missing or {})[state.item]
+        local planned=state.item and M.choose({[state.item]=(missing or {})[state.item]},H.allowed)
+            or M.choose(missing or {},H.allowed)
+        local item=planned and planned.item
+        local remaining=item and (missing or {})[item]
         if type(remaining)~="number"or remaining<0 or remaining~=remaining then remaining=nil end
-        return {enabled=enabled==true,currentField=current,targetField=state.field,item=state.item,
-            active=enabled==true and current~=nil and current==state.field and state.item~=nil,
+        return {enabled=enabled==true,currentField=current,targetField=planned and planned.field,item=item,
+            active=enabled==true and current~=nil and current==state.field and item~=nil and state.item==item,
             remaining=remaining,error=state.error}
     end
     function worker.update(enabled,missing)
@@ -104,5 +107,17 @@ function M.new(H)
         end
     end
     return worker
+end
+function M.demands(crafts,fruit,inventory)
+    local rows={}
+    for _,craft in ipairs(crafts or {})do
+        local required=(craft.ingredients or {})[fruit]
+        if type(required)=="number"and required>0 then
+            rows[#rows+1]={item=craft.item,remaining=craft.amount,fruit=fruit,required=required,
+                missing=(craft.missingInputs or {})[fruit]or 0}
+        end
+    end
+    table.sort(rows,function(a,b)return a.item<b.item end)
+    return rows
 end
 return M

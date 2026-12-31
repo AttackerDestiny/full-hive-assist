@@ -271,6 +271,10 @@ return function(adapter)
         gui.Destroying:Fire()
         check(input.InputChanged.connection.disconnected and input.InputEnded.connection.disconnected and b.InputBegan.connection.disconnected,"Unload disconnects all drag listeners")
     end
+    local demandText=UI.describeMaterialFarm({targetField="Strawberry Field",currentField="Pine Tree Forest",item="Strawberry",
+        demands={{item="RedExtract",remaining=20,required=1000,missing=700}}},true,true)
+    check(demandText:find("Selected field: Strawberry Field",1,true)and demandText:find("Red Extract: 20 still needed",1,true),"Paused material status retains explicit field and material intent")
+    check(demandText:find("Strawberry: 1,000 required / 700 still needed",1,true),"Material status displays exact recipe input and deficit")
     return {passed=passed}
 end
 

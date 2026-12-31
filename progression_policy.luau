@@ -693,6 +693,7 @@ local function plan(facts,catalog,selectedGear,selectedMaterials)
     if not materials then return wait(materialError,base) end
     base.reservedItems=materials.reservedItems; base.materialDemand=materials.materialDemand; base.missingItems=materials.missingItems
     base.queuedItems=materials.queuedItems
+    base.materialCrafts=materials.crafts
     base.nextCraft=materials.nextCraft
     base.gearItems=copy(gear.items)
     base.saveCraftingJelly=onlyJellyMissing(materials) and (materials.materialDemand.RoyalJelly or 0)>0
@@ -1192,6 +1193,7 @@ local function queuePlan(facts,catalog,primary)
         result.queueMaterialsReady=discoveryReady
         result.queueMaterialMissing=aggregate and aggregate.missingItems
         result.farmMissing=copy(material and material.missingItems or {})
+        result.farmCrafts=material and material.materialCrafts or {}
         local coconut=(facts.inventory or{}).Coconut
         if type(coconut)=="number"and coconut>=0 and result.farmMissing.Coconut then
             result.farmMissing.Coconut=math.min(result.farmMissing.Coconut,math.max(0,500-coconut))

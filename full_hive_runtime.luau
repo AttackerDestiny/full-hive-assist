@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.391"
+local SCRIPT_VERSION = "1.8.392"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -419,6 +419,11 @@ local function invokeRequest(remote, receiptBefore, ...)
         elseif remote.Name=="ItemPackageEvent" and type(args[2])=="table" then
             request.Item,request.Amount=args[2].Type,args[2].Amount
             request.Category=args[2].Category
+            if request.Category=="Eggs"then
+                local before=Cache:Get()
+                request.PurchaseBefore={Inventory=(before.Eggs or {})[request.Item]or 0,Honey=before.Honey,
+                    Purchased=(((((before.Totals or {}).Purchases or {}).Eggs)or {})[request.Item])or 0}
+            end
             if receiptBefore and receiptBefore.Kind=="hive-level-purchase"then request.TreatPurchaseBefore=receiptBefore end
             if request.Category=="HiveSlot" then
                 local before=Cache:Get()
@@ -439,12 +444,15 @@ local function invokeRequest(remote, receiptBefore, ...)
         env.FullHiveUncertain=request -- Retain until operation-specific validation.
     end
     env.FullHivePending = request
+    if mutation then Report.ServerRequestPending={Started=request.Started,Name=request.Name,Item=request.Item,Amount=request.Amount}end
     if not mutation then
         Report.StatsReadPending={Started=request.Started,Reason=env.FullHiveUncertain and "Confirming item receipt"or "Fresh server validation"}
     end
     local done, ok, values, signal = false, false, nil, nil
     task.spawn(function()
         ok, values = pcall(function() return table.pack(remote:InvokeServer(table.unpack(args,1,args.n))) end)
+        request.Completed=true;request.Ok=ok;request.CompletedAt=os.clock()
+        if mutation then request.Accepted=ok and values and values[1]==true;Report.ServerRequestPending=nil end
         if not mutation then
             request.Completed=true;request.Ok=ok;request.CompletedAt=os.clock()
             request.Stats=ok and values and values[1]or nil
@@ -456,12 +464,9 @@ local function invokeRequest(remote, receiptBefore, ...)
         if signal then signal("completed")end
     end)
     if not done then
-        -- A read has no spend to replay. Its original completion owns the
-        -- continuation, including while an item receipt awaits validation.
-        -- Do not turn a slow read into a stopped unresolved workflow.
-        local deadline
-        if mutation then deadline=remote.Name=="ConstructHiveCellFromEgg"and 180 or 45 end
-        infoUpdates.park(deadline,function(resume)signal=resume end)
+        -- Only the original response may resume this continuation. A slow
+        -- server response is not a rejected purchase and cannot cause replay.
+        infoUpdates.park(nil,function(resume)signal=resume end)
         signal=nil
     end
     if not done and not mutation then
@@ -2066,6 +2071,7 @@ local function initializeProgression()
             local status=materialFarm.snapshot(Config.SuperMaterialFarm and not Config.DryRun,missing)
             status.held=status.item and ((s.Eggs or {})[status.item]or 0)or nil
             status.gear=decision.materialFarmGear or decision.gear
+            status.demands=MaterialFarm.demands(decision.farmCrafts,status.item,s.Eggs)
             Report.SuperMaterialFarm=status
             Report.MaterialFarm=env.FullHiveMaterialFarm.item
         end,
@@ -3532,6 +3538,8 @@ local function readUIStatus()
                 pending=env.FullHiveUncertain and env.FullHiveUncertain.Name or env.FullHivePending and env.FullHivePending.Name}),
         phase=string.upper((Report.Stage or "inspect").."  |  "..(Report.Phase or "starting")),
         activity=tostring(Report.UnloadStatus or Report.RestartError or Report.Error or Report.CleanupError
+            or (Report.ServerRequestPending and ("Waiting for original server response ("..math.floor(os.clock()-Report.ServerRequestPending.Started).."s): "
+                ..tostring(Report.ServerRequestPending.Item or Report.ServerRequestPending.Name).." • no repeat purchase"))
             or (Report.StatsReadPending and os.clock()-Report.StatsReadPending.Started>=2
                 and ("Waiting for server stats ("..math.floor(os.clock()-Report.StatsReadPending.Started).."s) • "..Report.StatsReadPending.Reason))
             or (env.FullHiveStarRunning and env.AutoGiftedStarReport and

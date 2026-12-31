@@ -9,7 +9,7 @@ return function(runtime)
     env.FullHiveUncertain={};assert(m().server and reads==1,"Receipt checks still require server stats")
     env.FullHiveUncertain=nil
     assert(make(env,{Get=function()return cache end},report,refresh,10,41)().server,"Expired monitor window refreshes")
-    assert(runtime:find('if mutation then deadline=remote.Name=="ConstructHiveCellFromEgg"and 180 or 45 end',1,true),"Mutation deadlines remain bounded")
+    assert(runtime:find('infoUpdates.park(nil,function(resume)signal=resume end)',1,true),"Original request response owns continuation without a timeout replay")
     assert(runtime:find('local s=monitorStats() -- Admission only; dispatch below refreshes before spending.',1,true),"Refill waiting uses local monitor; dispatch stays separate")
     return{passed=5}
 end

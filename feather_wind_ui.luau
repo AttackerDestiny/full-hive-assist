@@ -135,6 +135,17 @@ function UI.describeMaterialFarm(farm,enabled,paused,coconut)
     local lines={status,(paused and "Last Atlas field: "or"Atlas field: ")..tostring(farm.currentField or "Unavailable")}
     local fruit=type(farm.item)=="string"and farm.item:gsub("(%l)(%u)","%1 %2")
     lines[#lines+1]="Fruit: "..(active and fruit or "None")
+    if enabled and farm.targetField then
+        lines[#lines+1]="Selected field: "..farm.targetField
+        if not active and fruit then lines[#lines+1]="Target fruit: "..fruit end
+    end
+    if enabled then
+        for _,demand in ipairs(farm.demands or {})do
+            local material=demand.item:gsub("(%l)(%u)","%1 %2")
+            lines[#lines+1]=material..": "..amount(demand.remaining).." still needed"
+            lines[#lines+1]=(fruit or demand.fruit)..": "..amount(demand.required).." required / "..amount(demand.missing).." still needed"
+        end
+    end
     if active then
         if type(farm.held)=="number"then lines[#lines+1]="Inventory: "..amount(farm.held)end
         if type(farm.remaining)=="number"then lines[#lines+1]="Still needed: "..amount(farm.remaining)end

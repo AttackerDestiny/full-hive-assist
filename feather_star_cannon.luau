@@ -43,12 +43,20 @@ return function(H,report)
             local p=H.root().Position
             return Vector3.new(target.X-p.X,0,target.Z-p.Z).Magnitude
         end
+        local function groundedTarget()
+            local p=H.root().Position
+            -- Graph coordinates are floor-adjacent, not root heights. Require
+            -- body clearance and continuous floor support for the roof handoff.
+            local standing=Vector3.new(target.X,p.Y,target.Z)
+            assert(math.abs(p.Y-target.Y)<=6 and (p-standing).Magnitude<=45 and H.clear(p,standing),
+                "Star Hall grounded landing has no clear walking connection")
+            return standing
+        end
         while distance()>6 do
             observe()
             H.check();assert(H.character()==character,"Character changed during Star Hall flight")
             if not H.airborne()then
-                assert((H.root().Position-target).Magnitude<=15 and H.clear(H.root().Position,target),
-                    "Star Hall grounded landing has no clear walking connection")
+                groundedTarget()
                 break
             end
             assert(H.clock()<deadline,"Star Hall flight did not reach its landing")
@@ -62,11 +70,11 @@ return function(H,report)
             H.humanoid():MoveTo(target);H.wait()
         end
         if (H.root().Position-target).Magnitude>5 then
-            assert((H.root().Position-target).Magnitude<=15 and H.clear(H.root().Position,target),
-                "Star Hall landing has no clear walking connection")
-            H.gate(H.root().Position,target,"Walk")
-            deadline=H.clock()+5;H.humanoid():MoveTo(target)
-            while (H.root().Position-target).Magnitude>5 do
+            local standing=groundedTarget()
+            state.WalkLandingTarget=tostring(standing)
+            H.gate(H.root().Position,standing,"Walk")
+            deadline=H.clock()+5;H.humanoid():MoveTo(standing)
+            while (H.root().Position-standing).Magnitude>5 do
                 H.check();assert(not H.airborne()and H.clock()<deadline,"Star Hall landing walk did not finish")
                 H.wait()
             end
