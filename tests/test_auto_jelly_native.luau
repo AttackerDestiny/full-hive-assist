@@ -1,4 +1,5 @@
 return function(native,sets)
+    assert(type(sets.listSet)=="function","Runtime selected-target report helper must be exported")
     local passed=0
     local function check(ok,msg)assert(ok,msg);passed+=1 end
     local function fixture()
