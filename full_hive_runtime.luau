@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.397"
+local SCRIPT_VERSION = "1.8.398"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -965,6 +965,17 @@ end
 local function setAtlas(value)
     return atlasAccess(setAtlasRaw,value)
 end
+local function awaitWalkingSupport()
+    while true do
+        pauseCheckpoint()
+        local c=player.Character;local h=c and c:FindFirstChildOfClass("Humanoid")
+        local r=c and c:FindFirstChild("HumanoidRootPart")
+        if not h or not r or h.Health<=0 then error(CHARACTER_UNAVAILABLE,0)end
+        if h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(c)and not r:FindFirstChild("SteeringVelocity")then return h,r end
+        Report.Activity="Waiting for native flight or fall to land"
+        game:GetService("RunService").Heartbeat:Wait()
+    end
+end
 local function acquire()
     checkStop()
     local function verifySpenders()
@@ -991,15 +1002,7 @@ local function acquire()
     end
     -- Let Atlas finish its current native flight before taking the controller.
     -- A route must start from real support, not a paused mid-air character.
-    while true do
-        pauseCheckpoint()
-        local c=player.Character;local h=c and c:FindFirstChildOfClass("Humanoid")
-        local r=c and c:FindFirstChild("HumanoidRootPart")
-        if not h or not r or h.Health<=0 then error(CHARACTER_UNAVAILABLE,0)end
-        if h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not hasNativeGlider(c)and not r:FindFirstChild("SteeringVelocity")then break end
-        Report.Activity="Waiting for Atlas to finish its current flight"
-        game:GetService("RunService").Heartbeat:Wait()
-    end
+    awaitWalkingSupport()
     previousAtlas=readAtlasState(cell)
     assert(type(previousAtlas)=="boolean","Native Atlas pause state must be verified before assist travel")
     -- A shop, quest or Blender trip does not own or change any jelly settings.
@@ -1218,6 +1221,13 @@ local function move(part,pickup)
     end
     acquire()
     if cleanupMove then cleanupMove();cleanupMove=nil end
+    -- Stop the previous native destination after verified pause, before graph
+    -- search can yield. A reused lease also needs a fresh landing observation.
+    local walkingHumanoid,walkingRoot=awaitWalkingSupport()
+    walkingHumanoid:MoveTo(walkingRoot.Position)
+    game:GetService("RunService").Heartbeat:Wait()
+    walkingHumanoid,walkingRoot=awaitWalkingSupport()
+    walkingHumanoid:MoveTo(walkingRoot.Position)
     if destination=="Workspace.Toys.Blender.Platform"then
         local gates=workspace:FindFirstChild("Gates")
         local gate=gates and gates:FindFirstChild("15 Bee Gate")
