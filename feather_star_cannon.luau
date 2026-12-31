@@ -14,6 +14,11 @@ return function(H,report)
         end
         if movement then movement.StarCannon=state end
         assert(H.cannonAvailable()==true,"Star Hall cannon requirements are not met")
+        assert(type(H.flightClear)=="function","Star Hall flight clearance reader unavailable")
+        local stats=H.glideStats()
+        local speed,fall=stats and stats.Speed,stats and stats.Float
+        assert(type(speed)=="number"and speed>0 and speed<math.huge
+            and type(fall)=="number"and fall<0 and fall>-math.huge,"Native Glider flight statistics unavailable")
         local character=H.character()
         local origin=H.root().Position
         assert(not H.gliding(),"Cannon approach still has an open glider")
@@ -25,10 +30,23 @@ return function(H,report)
             assert(H.clock()<deadline,"Red Cannon launch was not observed; not firing again")
             H.wait()
         end
-        local launch=H.clock()
-        state.Phase="airborne"
+        state.Phase="ascending"
         H.humanoid():MoveTo(target)
-        while H.clock()-launch<.75 do H.check();observe();H.wait()end
+        deadline=H.clock()+8
+        while true do
+            H.check();observe()
+            assert(H.character()==character and H.airborne(),"Star Hall cannon ascent ended before a reachable glide")
+            local p=H.root().Position
+            local horizontal=Vector3.new(target.X-p.X,0,target.Z-p.Z).Magnitude
+            local projected=p.Y+fall*(horizontal/speed)
+            if projected>=target.Y+8 and H.flightClear(p,Vector3.new(target.X,projected,target.Z))then
+                state.OpenPosition=tostring(p);state.ProjectedArrivalY=projected
+                state.NativeSpeed=speed;state.NativeFloat=fall
+                break
+            end
+            assert(H.clock()<deadline,"Star Hall cannon never reached sufficient glide height")
+            H.humanoid():MoveTo(target);H.wait()
+        end
         H.humanoid():MoveTo(target)
         H.openCannonGlider()
         state.Phase="opening"

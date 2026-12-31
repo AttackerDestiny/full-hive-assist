@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.395"
+local SCRIPT_VERSION = "1.8.396"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1056,7 +1056,9 @@ function starTravel.available()
 end
 function starTravel.prepare()
     if not featherWalk then
-        featherWalk,featherPlan=createFeatherWalk({clear=createWalkCorridor(workspace),
+        local corridor=createWalkCorridor(workspace)
+        featherWalk,featherPlan=createFeatherWalk({clear=corridor,
+            flightClear=function(from,to)return corridor(from,to,true)end,
             capabilities=function()local stats=Cache:Get();local h=player.Character:FindFirstChildOfClass("Humanoid");return{glider=Packages.PlayerHasEquipped({Category="Parachute",Type="Glider",Amount=1},stats)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}end,
             data=createFeatherWalkData,goalPart=function()return interactionGoalPart end,
             shortcuts=function()local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid");return h and h.JumpPower>=75 end,
@@ -1081,6 +1083,10 @@ function starTravel.prepare()
                 atlasAccess(api.ButtonEffect,player,toy)
             end,
             airborne=function()return player.Character:FindFirstChildOfClass("Humanoid").FloorMaterial==Enum.Material.Air end,
+            glideStats=function()
+                local native=loadModule(RS.Parachutes)
+                return {Speed=native.GetStat("Glider","Speed"),Float=native.GetStat("Glider","Float")}
+            end,
             gliding=function()return hasNativeGlider(player.Character)or root():FindFirstChild("SteeringVelocity")~=nil end,
             openCannonGlider=function()
                 local controls=player.PlayerScripts:FindFirstChild("Controls")

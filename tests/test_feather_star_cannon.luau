@@ -13,6 +13,8 @@ return function(create)
             humanoid=function()return h end,clock=function()return t end,check=function()end,
             fireCannon=function()fires+=1 end,airborne=function()return not ground end,
             gliding=function()return open end,
+            glideStats=function()return{Speed=70,Float=-24}end,
+            flightClear=function()return true end,
             glideInput=input,openCannonGlider=input,
             clear=function()return mode~="blocked-landing"and mode~="blocked-early"end,gate=function()end,
             wait=function()
@@ -38,5 +40,33 @@ return function(create)
     check(trial("early-landing"),"A clear grounded early landing continues with native walking")
     check(not trial("blocked-early"),"An early landing across an obstacle is rejected")
     check(trial("roof-landing"),"Supported 35-stud roof landing continues as a grounded walk")
+    do
+        local now,fired,opened,closed=0,0,0,0
+        local p=Vector3.new(-240,10,340)
+        local goal=Vector3.new(103,63,285)
+        local air,glide=false,false
+        local poses={Vector3.new(-150,131,191),Vector3.new(-135,150,170),Vector3.new(-118,170,146)}
+        local index=0;local character={}
+        local handler=create({cannonAvailable=function()return true end,glideStats=function()return{Speed=70,Float=-24}end,
+            flightClear=function(from,to)return to.Y>=71 end,
+            clock=function()return now end,check=function()end,character=function()return character end,
+            root=function()return{Position=p}end,humanoid=function()return{MoveTo=function()end}end,
+            airborne=function()return air end,gliding=function()return glide end,
+            fireCannon=function()fired+=1;air=true end,
+            openCannonGlider=function()
+                opened+=1
+                check(p.Y==170,"Low-FPS opening waits for observed glide reach, not elapsed 0.75 seconds")
+                glide=true
+            end,
+            glideInput=function()closed+=1;glide=false;air=false end,
+            clear=function()return true end,gate=function()end,
+            wait=function()
+                now+=.4
+                if glide then p=goal+Vector3.new(0,2,0)
+                else index+=1;p=assert(poses[index],"Ascent must reach admission before exhausting observed poses")end
+            end})
+        handler(goal)
+        check(fired==1 and opened==1 and closed==1,"Observed-height flight uses one cannon and one open/close pair")
+    end
     return{passed=passed}
 end
