@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.400"
+local SCRIPT_VERSION = "1.8.401"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1468,12 +1468,30 @@ local function hiveHoneyReserve(s,excludeEvent)
     end
     return reserve+(not excludeEvent and eventStarHoney and eventStarHoney(s)or 0)
 end
+local function classifyJellyBatch(batch,s)
+    if batch and batch.Recovery==nil then
+        local _,slots=scan(s)
+        batch.Recovery=type(batch.Amount)=="number"and batch.Amount>0 and batch.Amount<=100 and Policy.refill(slots)>100
+        batch.LegacyRecoveryClassified=true
+    end
+    return batch
+end
+local function retireRecoveryBatch(batch,s)
+    assert(not env.FullHivePending and not env.AutoHivePendingRequest and not env.FullHiveUncertain
+        and not env.AutoHiveUncertain and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning,
+        "Unresolved action blocks recovery budget closure")
+    batch.ClosedRecovery=true;batch.Remaining=s.Eggs.RoyalJelly or 0
+    batch.CloseReason="collector-recovery-complete"
+    env.FullHiveLastRecoveryBatch=batch
+    env.FullHiveJellyBatch=nil;Report.JellyBatch=nil
+    Report.RecoveryBatchClosed={Remaining=batch.Remaining,Amount=batch.Amount}
+end
 local function activeJellyBatch(s)
     local batch=env.FullHiveJellyBatch
     local h=hive()
     if batch and batch.Version==1 and batch.Owner==player.UserId
         and batch.Job==game.JobId and batch.Hive==(h and h.Name)
-        and (s.Eggs.RoyalJelly or 0)>0 then return batch end
+        and not batch.ClosedRecovery and (s.Eggs.RoyalJelly or 0)>0 then return classifyJellyBatch(batch,s) end
 end
 local function context(s,slots)
     local stage=Policy.stage({slots=slots,starUsed=starEggUses(s)})
@@ -1604,7 +1622,7 @@ local function plan(s,publishGoal)
         and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning then
         -- Close only after task reconciliation. Unsafe unfinished leases and
         -- unresolved receipts retain their exact admission until resolved.
-        env.FullHiveJellyBatch=nil; Report.JellyBatch=nil
+        retireRecoveryBatch(admitted,s)
     end
     if not rollTask then Report.RollTargetBlocked=nil end
     if p.quotaRolling then
@@ -1696,14 +1714,20 @@ local function jellyBatchReady(s)
     local refill=env.FullHivePurchasedJellyBatch
     local ownedHive=hive()
     if refill and refill.Owner==player.UserId and refill.Job==game.JobId
-        and refill.Hive==(ownedHive and ownedHive.Name)then
-        if inventory>0 then
+        and refill.Hive==(ownedHive and ownedHive.Name)and not refill.ClosedRecovery then
+        classifyJellyBatch(refill,s)
+        if refill.Recovery and Report.CollectorFallback~=true then
+            if Policy.isRecoveryTask(rollTask)then return false end
+            retireRecoveryBatch(refill,s)
+        end
+        if not refill.ClosedRecovery and inventory>0 then
             refill.Remaining=inventory
             env.FullHiveJellyBatch=refill
             Report.JellyBatch={Amount=refill.Amount,Remaining=inventory,StartedAt=refill.StartedAt}
+            if not refill.Recovery then Report.RecoveryBatchClosed=nil end
             return true
         end
-        env.FullHivePurchasedJellyBatch=nil
+        if not refill.ClosedRecovery then env.FullHivePurchasedJellyBatch=nil end
     end
     Report.DiscoveryOwnedJelly=discoveryOwnedJelly and discoveryOwnedJelly(s)==true or false
     if Report.DiscoveryOwnedJelly then return ownedReady(inventory,10) end
@@ -1735,6 +1759,7 @@ local function jellyBatchReady(s)
                 Amount=target,Remaining=inventory,Recovery=recovery,
                 StartedAt=os.time()}
             env.FullHiveJellyBatch=batch
+            if not recovery then Report.RecoveryBatchClosed=nil end
         end
     end
     if batch then batch.Remaining=inventory end
@@ -2402,7 +2427,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
         local batch=env.FullHivePurchasedJellyBatch
         local ownedHive=hive()
         if before>0 and batch and batch.Owner==player.UserId and batch.Job==game.JobId
-            and batch.Hive==(ownedHive and ownedHive.Name)then return false end
+            and batch.Hive==(ownedHive and ownedHive.Name)and not batch.ClosedRecovery then return false end
         local _,cells=plan(s)
         if hiveSlotFundingNeeded(s) then release();return false end
         if not Policy.canBuyRollJelly(cells) then release();return false end
@@ -2432,6 +2457,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
         if type(cost)~="table" or cost.Category~="Eggs" or cost.Type~="Ticket"
             or cost.Amount~=amount/3 or (s.Eggs.Ticket or 0)<cost.Amount then release();return false end
     end
+    local recoveryPurchase=item=="RoyalJelly"and Report.CollectorFallback==true
     local accepted=invoke(Events.ItemPackageEvent,"Purchase",fixedPackage)
     assert(accepted,"Purchase rejected; no retry")
     s=refresh()
@@ -2448,7 +2474,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
     if item=="RoyalJelly"then
         local ownedHive=hive()
         env.FullHivePurchasedJellyBatch={Version=1,Owner=player.UserId,Job=game.JobId,
-            Hive=ownedHive and ownedHive.Name,Amount=s.Eggs.RoyalJelly,Remaining=s.Eggs.RoyalJelly,StartedAt=os.time()}
+            Hive=ownedHive and ownedHive.Name,Amount=s.Eggs.RoyalJelly,Remaining=s.Eggs.RoyalJelly,Recovery=recoveryPurchase,StartedAt=os.time()}
     end
     return s
 end
@@ -3331,6 +3357,8 @@ local function run()
                     and Report.Background.Amulet:match("^Saving for ")and Report.Background.Amulet
                 or Report.QuotaRefillBlocked and "Quota refill requires purchased and equipped Porcelain Port-O-Hive"
                 or (Report.QuotaInventoryOnly or not Policy.canBuyRollJelly(cells))and ("Waiting for at least "..tostring(Report.OwnedJellyMinimum or "verified").." owned Royal Jelly to start rolling")
+                or Report.RecoveryBatchClosed and not Report.CollectorFallback
+                    and ("Collector recovery complete; waiting for a full "..Report.RefillAmount.."-jelly hunt batch")
                 or ("Waiting for at least "..Report.RefillAmount.." Royal Jelly to start a batch"))
             s=monitorStats(); continue
         end
