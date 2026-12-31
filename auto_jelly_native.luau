@@ -62,8 +62,16 @@ function M.create(rs,cache,load,connections,sets)
     -- Restore while the current choice still permits a verified change.
     local function restoreHigher(now,higher)
         if higher==nil or now.higher==higher then return now end
-        assert(now.canStopHigher,"Higher-rarity preference unavailable")
-        ui.SetStopForHigher(higher)
+        if now.canStopHigher then ui.SetStopForHigher(higher)
+        else
+            -- The native row setter refuses dormant choices. Use the exact
+            -- native persistence call it uses, without selecting a dummy bee.
+            local key=tools.IGNORE_HIGHER_SETTING
+            assert(type(key)=="string"and key~="","Native higher-rarity preference key unavailable")
+            local settings=load(rs.ClientStatTools)
+            assert(type(settings.SetSetting)=="function","Native settings setter unavailable")
+            settings.SetSetting(key,not higher)
+        end
         local after=read()
         assert(after.higher==higher and sets.sameSet(now.selected,after.selected)
             and after.requireGiftedOnly==now.requireGiftedOnly,"Higher-rarity preference not restored")
@@ -156,14 +164,30 @@ function M.create(rs,cache,load,connections,sets)
         assert(ok,result)
         stage=key;return result
     end
+    function api.beginAnyGifted(key)
+        key=key or "any-gifted"
+        local current=read()
+        if stage==key and current.enabled and current.requireGiftedOnly and not current.untilMythic
+            and not current.higher and not next(current.selected)then return current end
+        local now=api.begin({},key,{giftedOnly=true,gifted=true})
+        now=restoreHigher(now,false)
+        assert(now.enabled and now.requireGiftedOnly and not now.untilMythic and not now.higher
+            and not next(now.selected),"Any gifted bee setup not confirmed")
+        return now
+    end
     function api.restore(before)
-        if before.untilMythic then return api.beginAnyMythic("restore")end
+        if before.untilMythic then
+            restoreHigher(read(),before.higher)
+            local now=api.beginAnyMythic("restore")
+            assert(now.higher==before.higher,"Restored rarity preference disagrees")
+            stage,originalHigher=nil,nil;return now
+        end
         local wanted=sets.copySet(before.selected)
         assert(not wanted.Basic,"Basic must not be selected")
         local now=read()
         if not next(wanted) and not before.requireGiftedOnly then now=clear(now,before.higher)
         else
-            if now.canStopHigher then restoreHigher(now,before.higher)end
+            restoreHigher(now,before.higher)
             now=change(wanted,before.requireGiftedOnly,before.higher,before.stopRarity)
         end
         assert(now.enabled==before.enabled and now.higher==before.higher and sets.sameSet(now.selected,wanted),"Auto Jelly restore not confirmed")

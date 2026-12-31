@@ -46,6 +46,7 @@ end
 function P.autoJellyObjective(plan,refill,task)
     local lease=plan.discoveryLease
     local discovery=task and task.DiscoveryMythic or plan.discoveryMythic
+    if lease and lease.Phase=="acquire"and discovery then return "gifted"end
     if lease and lease.Phase=="restore"and(lease.Original=="Bubble"or lease.Original=="Frosty")then return "off"end
     if lease and lease.StarTreatFunded==true and(lease.Phase=="acquire"or lease.Phase=="restore")and discovery then return "gifted"end
     if not lease and not discovery and manualJelly(plan,task)then return "off"end

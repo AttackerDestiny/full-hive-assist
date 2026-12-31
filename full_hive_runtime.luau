@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.398"
+local SCRIPT_VERSION = "1.8.399"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1316,6 +1316,7 @@ end
 local function mode(name,p,item)
     acquire()
     previousSettings=previousSettings or assert(jellyAvailable(),Report.JellyBlocked)
+    Report.DiscoveryGiftedRoll=nil
     if item=="StarJelly"then
         env.FullHiveAutoJelly.endStage()
         local state=env.FullHiveAutoJelly.read()
@@ -1331,11 +1332,11 @@ local function mode(name,p,item)
     local giftedOnly=p and p.legendaryHunt==true
     local anyMythic=p and p.discoveryLease and p.discoveryLease.Phase=="acquire"
         and (p.discoveryMythic or rollTask and rollTask.DiscoveryMythic)
-    Report.AnyMythicRoll=anyMythic and true or nil
+    Report.AnyMythicRoll=nil
     if anyMythic then
-        Report.RequireGiftedRoll=false
-        env.FullHiveAutoJelly.beginAnyMythic(p.stage.."/discovery-any-mythic")
-        Report.RollTargets={};Report.RollMode="mythic";return
+        Report.RequireGiftedRoll=true;Report.GiftedOnlyRoll=true;Report.DiscoveryGiftedRoll=true;Report.RecoveryAutoJelly=nil
+        env.FullHiveAutoJelly.beginAnyGifted(p.stage.."/discovery-any-gifted")
+        Report.RollTargets={};Report.RollMode="gifted";return
     end
     Report.GiftedOnlyRoll=giftedOnly or nil
     Report.RecoveryAutoJelly=recovery or nil
@@ -2269,6 +2270,10 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             and (not shouldBeOn or jellyState.requireGiftedOnly==(Report.RequireGiftedRoll~=false)),
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
+            if Report.DiscoveryGiftedRoll then
+                assert(jellyState.requireGiftedOnly and not jellyState.untilMythic and not jellyState.higher
+                    and not next(jellyState.selected),"SSA any-gifted settings changed before spending")
+            end
             if Report.AnyMythicRoll then
                 assert(jellyState.untilMythic and not jellyState.requireGiftedOnly and not next(jellyState.selected),"Any Mythic settings changed before spending")
             else

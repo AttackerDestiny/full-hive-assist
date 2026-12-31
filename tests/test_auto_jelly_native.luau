@@ -15,8 +15,8 @@ return function(native,sets)
         end
         local function row()return {CheckBox={CheckMark={}},MouseButton1Click={}}end
         local box={BeeList=list,GiftedRow=row(),StopHigherRow=row(),RarityRow=row(),MutationRow=row(),OffButton={}}
-        local rs={AutoJellyTools={},Gui={AutoJellySettingsBox={SettingsBox={Box=box}}}}
-        local tools={SETTINGS_BOX_ENABLED=true}
+        local rs={AutoJellyTools={},ClientStatTools={},Gui={AutoJellySettingsBox={SettingsBox={Box=box}}}}
+        local tools={SETTINGS_BOX_ENABLED=true,IGNORE_HIGHER_SETTING="AutoJellyIgnoreHigher"}
         local ui={}
         local f={s=s,box=box,bees=bees,strokes=strokes,actions=actions,ui=ui,tools=tools}
         local function record(action)table.insert(actions,action)end
@@ -68,6 +68,13 @@ return function(native,sets)
         end
         local function load(module)
             if module==rs.AutoJellyTools then return tools end
+            if module==rs.ClientStatTools then
+                assert(f.dormantSetter,"Native dormant preference setter unavailable in this fixture")
+                return {SetSetting=function(key,value)
+                    assert(key==tools.IGNORE_HIGHER_SETTING and type(value)=="boolean")
+                    record("dormant-higher");s.StopForHigher=not value
+                end}
+            end
             assert(module==rs.Gui.AutoJellySettingsBox);return ui
         end
         f.api=native.create(rs,{Get=function()return stats end},load,connections,sets)
@@ -108,13 +115,30 @@ return function(native,sets)
     local api=f.api
     do
         local t=fixture()
-        local result=t.api.beginAnyMythic('ssa-discovery')
-        check(result.enabled and result.untilMythic and not result.requireGiftedOnly and not next(result.selected),'SSA discovery uses any Mythic without gifted or species constraint')
+        local result=t.api.beginAnyMythic('rarity-snapshot')
+        check(result.enabled and result.untilMythic and not result.requireGiftedOnly and not next(result.selected),'Existing rarity snapshots remain restorable')
         t.api.endStage()
         check(not t.api.read().enabled,'Leaving any Mythic clears rarity mode')
-        t.api.beginAnyMythic('ssa-discovery')
+        t.api.beginAnyMythic('rarity-snapshot')
         result=t.api.begin({'Demo'},'failsafe')
         check(not result.untilMythic and result.requireGiftedOnly and result.selected.Demo,'A later gifted stage deliberately removes rarity mode')
+    end
+    do
+        local t=fixture();t.dormantSetter=true
+        t.api.beginAnyMythic('prior-state')
+        local before=t.api.snapshot()
+        table.clear(t.actions)
+        local result=t.api.beginAnyGifted('ssa-discovery')
+        check(result.enabled and result.requireGiftedOnly and not result.untilMythic and not result.higher
+            and not next(result.selected),'SSA uses Any Bee / Gifted with rarity and higher stop OFF')
+        for _,action in ipairs(t.actions)do check(action~='Demo'and action~='Fire'and action~='Spicy','No dummy bee selection for dormant preference')end
+        table.clear(t.actions);t.api.beginAnyGifted('ssa-discovery')
+        check(#t.actions==0,'Repeated SSA setup leaves confirmed selections and modifiers alone')
+        t.api.restore(before)
+        check(t.api.read().untilMythic and t.api.read().higher==before.higher,'Restore previous rarity and dormant preference after verified work')
+        t.api.begin({'Demo','Fire'},'preparation')
+        result=t.api.beginAnyGifted('ssa-next')
+        check(not next(result.selected)and result.requireGiftedOnly and not result.higher,'SSA transition deliberately clears previous multi-target set')
     end
     do
         local t=fixture()
