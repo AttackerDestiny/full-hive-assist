@@ -39,7 +39,8 @@ body/floor corridor to the new standing endpoint. A new four-leg Bronze/Hive
 audit was requested on Service5, but remains behind its existing server stats
 request. Lady3's independent same-build audit has verified the first Bronze
 arrival (one cannon activation, grounded, glider closed) and hive return, both
-with Atlas released; final audit results are recorded below when available.
+with Atlas released. Lady3 then disconnected from MCP before the second round
+trip could be observed. No four-leg completion or action-count result is claimed.
 
 Published core a70b2f9, loader 1.4.99 at 26016d2. Dispatch scheduled once on
 all seven connected allowed clients. Actual 1.8.392 execution verified on
