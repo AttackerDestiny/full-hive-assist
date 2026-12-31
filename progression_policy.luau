@@ -111,6 +111,7 @@ P.equipmentRequirements={["Crimson Guard"]="Cobalt Guard",["Diamond Mask"]="Diam
     ["Red Clay Planter"]="Porcelain Dipper",["Blue Clay Planter"]="Porcelain Dipper"}
 P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diamond Mask"]={"Diamond Drenchers","Crimson Guard","Cobalt Guard"},["Bubble Mask"]={"Porcelain Dipper","Porcelain Port-O-Hive","Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag"}}
 P.loadoutRequirements["Cobalt Guard"]={"Beekeeper's Mask","Beekeeper's Boots","Porcelain Dipper","Porcelain Port-O-Hive"}
+P.loadoutRequirements.TackyPlanter={"Bubble Mask"}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
 function P.gearPrerequisite(facts,id)
     if id=="Coconut Canister"then
@@ -178,7 +179,10 @@ function P.gearPrerequisite(facts,id)
     for _,required in ipairs(type(owned)=="table"and owned or owned and{owned}or{})do
         if not waived(required)and(facts.ownedGear or{})[required]~=true then return false,"Requires owned "..required end
     end
-    -- Required gear must be owned; switching the equipped loadout does not revoke queue eligibility.
+    if id=="TackyPlanter"and(facts.equippedGear or {})["Bubble Mask"]~=true then
+        return false,"Requires equipped Bubble Mask"
+    end
+    -- Other gear prerequisites use purchased ownership independently of equipment.
     return true
 end
 P.bannedCraft = {Gumdrops=true, MoonCharm=true, StarJelly=true, SoftWax=true, HardWax=true}
