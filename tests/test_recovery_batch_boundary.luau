@@ -14,6 +14,10 @@ return function(runtime,P)
         if not legacy then b.Recovery=true end
         env.FullHivePurchasedJellyBatch=b;env.FullHiveJellyBatch=b
         assert(jellyBatchReady(s)and b.Recovery==true,"Recovery purchase must retain its class")
+        local collector={x=3,y=7,bee={Type="Bubble",Traits={}}}
+        local recoveryTask={x=3,y=7,Rolled=true,Reason="collector-fallback",Goals={{name="Tadpole",before=3,target=10}}}
+        local done,reason=Policy.reconcileRollTask(recoveryTask,collector,{collector},{},{layout50=true,stage="blue",keep={},protected={}})
+        assert(done and reason=="collector-result","A normal recovered collector completes the task despite inherited Mythic goals")
         Report.CollectorFallback=false
         assert(not jellyBatchReady(s),"Recovered collectors cannot spend recovery leftovers as a normal hunt")
         assert(b.ClosedRecovery and b.Remaining==74 and s.Eggs.RoyalJelly==74,"Close admission without spending or discarding inventory")
@@ -25,7 +29,7 @@ return function(runtime,P)
         assert(jellyBatchReady(s),"An admitted full normal batch continues until exhaustion")
         env.FullHivePending={}
         assert(not pcall(retireRecoveryBatch,b,s),"Pending actions prohibit recovery closure")
-        return 8
+        return 9
     end]]))()
     assert(runtime:find('Recovery=recoveryPurchase',1,true),"New purchase records carry recovery intent")
     return{passed=factory(P,false)+factory(P,true)+1}
