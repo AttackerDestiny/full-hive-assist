@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.393"
+local SCRIPT_VERSION = "1.8.394"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -418,6 +418,7 @@ local function invokeRequest(remote, receiptBefore, ...)
             else request.HatchBefore=receiptBefore end -- Copied before the request can yield.
         elseif remote.Name=="ItemPackageEvent" and type(args[2])=="table" then
             request.Item,request.Amount=args[2].Type,args[2].Amount
+            request.Operation=args[1]
             request.Category=args[2].Category
             if request.Category=="Eggs"then
                 local before=Cache:Get()
@@ -3138,6 +3139,7 @@ local function run()
         if not hive() then waitFor("Waiting for Atlas to claim a hive"); s=refresh(); continue end
         if travelCheck()then s=refresh();continue end
         if hiveLandingCheck()then s=refresh();continue end
+        if progression and progression.equipBest(s)then s=refresh();continue end
         if not rebuildFirst then
             local starFundingDid,starFundingWhy=starFundingStep(s)
             if starFundingDid then

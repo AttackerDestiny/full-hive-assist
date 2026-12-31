@@ -347,6 +347,29 @@ return function(deps)
                 if known and type(equipped)=="boolean"then facts.equippedGear[required]=equipped end
             end
         end
+        local exactOwned,exactEquipped={},{}
+        for _,group in ipairs(Policy.gearTiers or {})do
+            for _,tier in ipairs(group.tiers)do for _,id in ipairs(tier)do
+                local package={Category=group.category,Type=aliases[id]or id,Amount=1}
+                exactOwned[id]=knownOwnership(package,s)
+                if exactOwned[id]==true then
+                    local equipped,known=call(deps.Packages,"PlayerHasEquipped",package,s)
+                    if known and type(equipped)=="boolean"then exactEquipped[id]=equipped end
+                end
+            end end
+        end
+        facts.gearUpgrades,facts.supersededGear=Policy.gearLoadout(exactOwned,exactEquipped)
+        catalog.equipment={}
+        for _,upgrade in ipairs(facts.gearUpgrades)do
+            local found
+            for _,entry in ipairs(index[aliases[upgrade.item]or upgrade.item]or {})do
+                if entry.package.Category==upgrade.category and entry.package.Amount==1 then
+                    if found then found=nil;break end
+                    found=entry
+                end
+            end
+            if found then catalog.equipment[upgrade.slot]=found end
+        end
         -- Only the specific verified10-Master-Badges restriction waives Drenchers for Diamond Mask.
         local badgeReqs,known=call(deps.Packages,"PurchaseRequirements",{Category="Sprinkler",Type="Diamond Drenchers",Amount=1},s)
         if known and type(badgeReqs)=="table"then

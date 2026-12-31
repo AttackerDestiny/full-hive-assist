@@ -406,6 +406,10 @@ return function(factory,Policy)
         -- Stronger same-slot gear cannot manufacture the exact prerequisite.
         s.owns["Beekeeper's Boots"]=false;s.owns["Coconut Clogs"]=true;f=factory(deps)(s)
         check(f.ownedGear["Beekeeper's Boots"]==false,"Dependency normalization preserves actual false ownership after upgrade-chain normalization")
+        check(f.supersededGear["Beekeeper's Boots"]=="Coconut Clogs","Higher purchased boots separately suppress the lower purchase")
+        local clogs=false
+        for _,upgrade in ipairs(f.gearUpgrades)do if upgrade.item=="Coconut Clogs"then clogs=true end end
+        check(clogs,"Owned unequipped higher boots produce equipment work without fabricating lower ownership")
     end
     do
         local deps,s=fixture();local original=deps.Packages.PlayerHas;local category

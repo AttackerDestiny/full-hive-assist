@@ -113,6 +113,39 @@ P.loadoutRequirements={["Coconut Canister"]={"Diamond Mask","Petal Belt"},["Diam
 P.loadoutRequirements["Cobalt Guard"]={"Beekeeper's Mask","Beekeeper's Boots","Porcelain Dipper","Porcelain Port-O-Hive"}
 P.loadoutRequirements.TackyPlanter={"Bubble Mask"}
 P.beeRequirements={["Cobalt Guard"]={Baby=4,Music=4,Shy=3},["Crimson Guard"]={Baby=4,Music=4,Shy=3}}
+-- Equal-tier alternatives never supersede each other. Keep an equipped peer.
+P.gearTiers={
+    {slot="Collector",category="Collector",tiers={{"Clippers"},{"Magnet"},{"Vacuum"},{"Super-Scooper"},{"Pulsar"},{"Electro-Magnet"},{"Honey Dipper"},{"Bubble Wand","Scythe"},{"Golden Rake"},{"Spark Staff"},{"Porcelain Dipper"},{"Petal Wand"},{"Tide Popper","Dark Scythe","Gummyballer"}}},
+    {slot="Sprinkler",category="Sprinkler",tiers={{"Basic Sprinkler"},{"Silver Soakers"},{"Golden Gushers"},{"Diamond Drenchers"},{"The Supreme Saturator"}}},
+    {slot="Boots",category="Accessory",tiers={{"Basic Boots"},{"Hiking Boots"},{"Beekeeper's Boots"},{"Coconut Clogs"},{"Gummy Boots"}}},
+    {slot="Mask",category="Accessory",tiers={{"Helmet"},{"Propeller Hat"},{"Beekeeper's Mask"},{"Bubble Mask","Honey Mask","Fire Mask"},{"Diamond Mask","Gummy Mask","Demon Mask"}}},
+    {slot="Backpack",category="Accessory",tiers={{"Jar"},{"Canister"},{"Compressor"},{"Port-O-Hive"},{"Blue Port-O-Hive","Red Port-O-Hive"},{"Porcelain Port-O-Hive"},{"Coconut Canister"}}},
+    {slot="Belt",category="Accessory",tiers={{"Belt Pocket"},{"Belt Bag"},{"Mondo Belt Bag"},{"Honeycomb Belt"},{"Petal Belt"},{"Coconut Belt"}}},
+    {slot="Blue Guard",category="Accessory",tiers={{"Brave Guard"},{"Blue Guard"},{"Elite Blue Guard"},{"Bucko Guard"},{"Cobalt Guard"}}},
+    {slot="Red Guard",category="Accessory",tiers={{"Looker Guard"},{"Red Guard"},{"Elite Red Guard"},{"Riley Guard"},{"Crimson Guard"}}},
+    {slot="Glider",category="Parachute",tiers={{"Parachute"},{"Glider"}}},
+}
+function P.gearLoadout(owned,equipped)
+    local upgrades,superseded={},{}
+    for _,group in ipairs(P.gearTiers)do
+        local best,rank
+        for tier,ids in ipairs(group.tiers)do
+            local candidate
+            for _,id in ipairs(ids)do if owned[id]==true then
+                if not candidate or equipped[id]==true then candidate=id end
+            end end
+            if candidate then best=candidate;rank=tier end
+        end
+        if best then
+            for tier=1,rank-1 do for _,id in ipairs(group.tiers[tier])do superseded[id]=best end end
+            if equipped[best]==false then upgrades[#upgrades+1]={slot=group.slot,category=group.category,item=best}end
+        end
+    end
+    return upgrades,superseded
+end
+function P.gearSatisfied(facts,id)
+    return (facts.ownedGear or {})[id]==true or (facts.supersededGear or {})[id]~=nil
+end
 function P.gearPrerequisite(facts,id)
     if id=="Coconut Canister"then
         return false,"Auto CococnutCrab,AutoSprout,Smart Coconut Collect is unavailable\ncant be in queue,combined material stage excluded"
@@ -141,7 +174,7 @@ function P.gearPrerequisite(facts,id)
     local function waived(required)return badgeException and required=="Diamond Drenchers"end
     local loadout=P.loadoutRequirements[id]or{}
     for _,required in ipairs(loadout)do
-        if not waived(required)and(facts.ownedGear or{})[required]~=true then return false,"Requires owned "..required end
+        if not waived(required)and not P.gearSatisfied(facts,required)then return false,"Requires owned "..required end
     end
     local bees=P.beeRequirements[id]
     if bees then
@@ -177,11 +210,12 @@ function P.gearPrerequisite(facts,id)
     end
     local owned=P.ownershipRequirements[id]
     for _,required in ipairs(type(owned)=="table"and owned or owned and{owned}or{})do
-        if not waived(required)and(facts.ownedGear or{})[required]~=true then return false,"Requires owned "..required end
+        if not waived(required)and not P.gearSatisfied(facts,required)then return false,"Requires owned "..required end
     end
     if id=="TackyPlanter"and(facts.equippedGear or {})["Bubble Mask"]~=true then
         return false,"Requires equipped Bubble Mask"
     end
+    if id=="TackyPlanter"and(facts.ownedGear or {})["Bubble Mask"]~=true then return false,"Requires owned Bubble Mask"end
     -- Other gear prerequisites use purchased ownership independently of equipment.
     return true
 end
@@ -269,7 +303,7 @@ end
 function P.nextGear(facts,deferred)
     if integer(facts.capacity) and facts.capacity>=36 then
         for _,gear in ipairs(facts.featherPlanters and {"Plastic Planter","Red Clay Planter","Blue Clay Planter","TackyPlanter","Pesticide Planter"}or P.planterCatchup) do
-            local owned=flag(facts.ownedGear,gear,facts.ownedGearKnown)
+            local owned=(facts.supersededGear or {})[gear]~=nil or flag(facts.ownedGear,gear,facts.ownedGearKnown)
             if owned==nil then return nil,"unknown-ownership:"..gear end
             if not owned and not (deferred and deferred[gear]) then
                 local stageIndex
@@ -282,7 +316,7 @@ function P.nextGear(facts,deferred)
     end
     for stageIndex,stage in ipairs(P.stages) do
         for _,gear in ipairs(stage.gear) do
-            local owned=flag(facts.ownedGear,gear,facts.ownedGearKnown)
+            local owned=(facts.supersededGear or {})[gear]~=nil or flag(facts.ownedGear,gear,facts.ownedGearKnown)
             local requiredItem=P.inventoryRequirements[gear]
             local held=requiredItem and (facts.inventory or {})[requiredItem.item]
             if owned==nil then return nil,"unknown-ownership:"..gear end
@@ -665,7 +699,7 @@ local function plan(facts,catalog,selectedGear,selectedMaterials)
         base.optionalHiveAllowed=true; base.reserveHoney=facts.honeyReserve or 0
         base.deferredRequirementGear={}
         for _,rules in ipairs({P.ownershipRequirements,P.inventoryRequirements,P.beeRequirements,P.loadoutRequirements,P.capacityRequirements})do for id in pairs(rules)do
-            if (facts.ownedGear or {})[id]~=true then
+            if not P.gearSatisfied(facts,id)then
                 local ready,why=P.gearPrerequisite(facts,id)
                 if not ready then base.deferredRequirementGear[id]=why
                 elseif P.capacityRequirements[id] and (facts.capacity or 0)<P.capacityRequirements[id]then
@@ -1025,7 +1059,7 @@ local function queuePlan(facts,catalog,primary)
     local queues={A={},B={}}
     local deferredRequirements={}
     for _,rules in ipairs({P.ownershipRequirements,P.inventoryRequirements,P.beeRequirements,P.loadoutRequirements,P.capacityRequirements})do for id in pairs(rules)do
-        if (facts.ownedGear or {})[id]~=true then
+        if not P.gearSatisfied(facts,id)then
             local ready,why=P.gearPrerequisite(facts,id)
             if not ready then deferredRequirements[id]=why
             elseif P.capacityRequirements[id] and (facts.capacity or 0)<P.capacityRequirements[id]then
@@ -1338,7 +1372,7 @@ function P.routeStatus(facts,catalog,decision)
         local group={index=index,gate=stage.gate,gear={},complete=true}
         for _,id in ipairs(stage.gear) do
             local quote=(catalog.routeGear or catalog.gear or {})[id]
-            local owned=flag(facts.ownedGear,id,facts.ownedGearKnown)
+            local owned=(facts.supersededGear or {})[id]~=nil or flag(facts.ownedGear,id,facts.ownedGearKnown)
             if owned~=true then group.complete=false end
             local row={id=id,shopName=P.gearShops[id],owned=owned,current=id==decision.gear,items={},honey=quote and quote.honey,icon=quote and quote.icon,model=quote and quote.model,
                 hiveReady=(facts.occupied or 0)>=stage.gate and (facts.capacity or 0)>=stage.gate,

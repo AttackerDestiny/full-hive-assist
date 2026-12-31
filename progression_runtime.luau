@@ -1,5 +1,5 @@
 -- One serialized progression worker. Uses the host's Atlas lease, proximity,
--- AlignPosition movement and durable uncertain-request receipt.
+-- native walking and durable uncertain-request receipt.
 return function(H)
     local P,env,report=H.Policy,H.env,H.Report
     local R={}
@@ -65,6 +65,47 @@ return function(H)
         return available~=nil and available>=cost
     end
     R.inspect=read
+    function R.equipBest(s)
+        if H.Config.DryRun or H.Config.AutoProgression==false or env.FullHivePending or env.AutoHivePendingRequest
+            or env.FullHiveUncertain or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning then return false end
+        local facts,catalog=H.buildFacts(s)
+        env.FullHiveEquippedUpgrades=env.FullHiveEquippedUpgrades or {}
+        for _,upgrade in ipairs(facts.gearUpgrades or {})do
+            -- One verified installation per detected upgrade. Atlas may still
+            -- equip a temporary quest tool/mask later without a settings fight.
+            local key=upgrade.slot..":"..upgrade.item
+            local entry=catalog.equipment[upgrade.slot]
+            if not env.FullHiveEquippedUpgrades[key]and entry and catalog.verifyShop(entry,entry.shopName,s)then
+                H.checkStop()
+                report.Phase="equipping";report.Activity="Equipping owned "..upgrade.item
+                H.move(entry.part);H.near(entry.part)
+                local fresh=H.refresh()
+                local nextFacts,nextCatalog=H.buildFacts(fresh)
+                local sameTarget=false
+                for _,nextUpgrade in ipairs(nextFacts.gearUpgrades or {})do
+                    if nextUpgrade.slot==upgrade.slot and nextUpgrade.item==upgrade.item then sameTarget=true end
+                end
+                local current=nextCatalog.equipment[upgrade.slot]
+                if not sameTarget or not current or current.part~=entry.part or current.node~=entry.node
+                    or current.shop~=entry.shop or not nextCatalog.verifyShop(current,current.shopName,fresh)then H.release();return true end
+                local package={Category=upgrade.category,Type=current.package.Type,Amount=1}
+                assert(H.Packages.PlayerHas(package,fresh)==true,"Owned upgrade is no longer verified")
+                H.near(current.part);H.assertAtlasPaused()
+                H.invoke(H.Events.ItemPackageEvent,"Equip",package)
+                local receipt=assert(env.FullHiveUncertain,"Equipment receipt missing")
+                local after=H.refresh()
+                assert(H.Packages.PlayerHas(package,after)==true and H.Packages.PlayerHasEquipped(package,after)==true,
+                    "Equipment change unconfirmed; retain receipt without replay")
+                assert(env.FullHiveUncertain==receipt,"Equipment receipt changed")
+                receipt.Kind="equip-owned-upgrade"
+                env.FullHiveEquippedUpgrades[key]={Item=upgrade.item,Category=upgrade.category,At=os.time(),NoReplay=true}
+                env.FullHiveUncertain=nil
+                report.Actions+=1;report.LastEquipment={Item=upgrade.item,Category=upgrade.category}
+                H.release();return true
+            end
+        end
+        return false
+    end
     function R.materials(s)
         local facts,catalog=H.buildFacts(s)
         H.materialFarm(s,P.plan(facts,catalog))
