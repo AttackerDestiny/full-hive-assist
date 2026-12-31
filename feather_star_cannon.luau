@@ -92,11 +92,14 @@ return function(H,report)
             state.WalkLandingTarget=tostring(standing)
             H.gate(H.root().Position,standing,"Walk")
             deadline=H.clock()+5;H.humanoid():MoveTo(standing)
-            while (H.root().Position-standing).Magnitude>5 do
-                H.check();assert(not H.airborne()and H.clock()<deadline,"Star Hall landing walk did not finish")
+            while (H.root().Position-standing).Magnitude>5 or H.airborne()do
+                H.check();assert(H.character()==character and H.clock()<deadline,"Star Hall landing walk did not finish")
+                assert(not H.gliding(),"Star Hall walking handoff reopened its glider")
+                if H.airborne()then state.WalkAirborneObserved=true end
                 H.wait()
             end
         end
+        assert(not H.airborne()and not H.gliding(),"Star Hall final grounded closure unconfirmed")
         state.Phase="landed";state.Grounded=true;state.GliderClosed=true
     end
 end
