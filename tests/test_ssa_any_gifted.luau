@@ -4,8 +4,8 @@ return function(runtime,P)
             "Every SSA acquire lease uses gifted-only mode regardless of funding/refill")
     end end
     local body=assert(runtime:match('if anyMythic then(.-)\n    end'))
-    assert(body:find('beginAnyGifted',1,true)and not body:find('beginAnyMythic',1,true),"SSA mode invokes Any Gifted native settings")
-    assert(body:find('Report.RequireGiftedRoll=true',1,true)and body:find('Report.RollTargets={}',1,true),"SSA reports gifted and empty species selection")
-    assert(runtime:find('SSA any-gifted settings changed before spending',1,true),"Final spend revalidates screenshot settings")
+    assert(body:find('beginGiftedOrMythic',1,true)and not body:find('beginAnyMythic',1,true),"SSA invokes gifted lower types plus Mythic override")
+    assert(body:find('Report.RequireGiftedRoll=true',1,true)and body:find('listSet(configured.selected)',1,true),"SSA reports actual confirmed selected types")
+    assert(runtime:find('SSA gifted/Mythic settings changed before spending',1,true),"Final spend revalidates screenshot settings")
     return {passed=7}
 end

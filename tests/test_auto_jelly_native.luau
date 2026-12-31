@@ -149,6 +149,14 @@ return function(native,sets)
         result=t.api.begin({'Demo'},'recovery',{gifted=false})
         check(result.enabled and not result.requireGiftedOnly and result.higher and result.stopRarity=='Mythic','Normal recovery can use Mythic stop without gifted constraint')
     end
+    do
+        local t=fixture()
+        local result=t.api.beginGiftedOrMythic('ssa-mixed')
+        check(result.requireGiftedOnly and result.higher and result.stopRarity=='Mythic'and not result.untilMythic,'SSA keeps gifted requirement and unconditional Mythic stop')
+        check(result.selected.Demo and result.selected.Fire and result.selected.Music and not result.selected.Spicy,'Select all eligible lower rarities without selecting Mythics')
+        table.clear(t.actions);t.api.beginGiftedOrMythic('ssa-mixed')
+        check(#t.actions==0,'Confirmed SSA mixed settings are not repeatedly toggled')
+    end
     local before=api.snapshot()
     check(not before.enabled and before.higher and not api.read().canStopHigher,"Dormant higher preference does not enable Auto Jelly")
     api.endStage()

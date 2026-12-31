@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.399"
+local SCRIPT_VERSION = "1.8.400"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1334,9 +1334,9 @@ local function mode(name,p,item)
         and (p.discoveryMythic or rollTask and rollTask.DiscoveryMythic)
     Report.AnyMythicRoll=nil
     if anyMythic then
-        Report.RequireGiftedRoll=true;Report.GiftedOnlyRoll=true;Report.DiscoveryGiftedRoll=true;Report.RecoveryAutoJelly=nil
-        env.FullHiveAutoJelly.beginAnyGifted(p.stage.."/discovery-any-gifted")
-        Report.RollTargets={};Report.RollMode="gifted";return
+        Report.RequireGiftedRoll=true;Report.GiftedOnlyRoll=nil;Report.DiscoveryGiftedRoll=true;Report.RecoveryAutoJelly=nil
+        local configured=env.FullHiveAutoJelly.beginGiftedOrMythic(p.stage.."/discovery-gifted-or-mythic")
+        Report.RollTargets=createAutoJellyController.listSet(configured.selected);Report.RollMode="gifted";return
     end
     Report.GiftedOnlyRoll=giftedOnly or nil
     Report.RecoveryAutoJelly=recovery or nil
@@ -2271,13 +2271,13 @@ local function spend(cell,item,validate,expectedTask,eventBee)
             "Auto Jelly state changed before Royal Jelly spending")
         if shouldBeOn then
             if Report.DiscoveryGiftedRoll then
-                assert(jellyState.requireGiftedOnly and not jellyState.untilMythic and not jellyState.higher
-                    and not next(jellyState.selected),"SSA any-gifted settings changed before spending")
+                assert(jellyState.requireGiftedOnly and not jellyState.untilMythic and jellyState.higher and jellyState.stopRarity=="Mythic"
+                    and next(jellyState.selected),"SSA gifted/Mythic settings changed before spending")
             end
             if Report.AnyMythicRoll then
                 assert(jellyState.untilMythic and not jellyState.requireGiftedOnly and not next(jellyState.selected),"Any Mythic settings changed before spending")
             else
-            local targets=Report.GiftedOnlyRoll and {} or Report.RecoveryAutoJelly and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
+            local targets=Report.DiscoveryGiftedRoll and Report.RollTargets or Report.GiftedOnlyRoll and {} or Report.RecoveryAutoJelly and {"Bubble","Frosty"}or Policy.jellyTargets(p,rollTask,Types)
             assert((#targets>0 or Report.GiftedOnlyRoll) and (Report.GiftedOnlyRoll or not jellyState.canStopHigher or jellyState.higher and jellyState.stopRarity=="Mythic")
                 and createAutoJellyController.sameSet(jellyState.selected,createAutoJellyController.copySet(targets)),
                 "Auto Jelly targets changed before spending")

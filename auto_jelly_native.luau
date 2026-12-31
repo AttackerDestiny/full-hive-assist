@@ -18,11 +18,12 @@ function M.create(rs,cache,load,connections,sets)
         local selected=sets.copySet(s.BeeTypes)
         assert(type(s.BeeTypes)=="table" and sets.sameSet(selected,s.BeeTypeSet),"Auto Jelly target list mismatch")
         local available,count={},0
-        local mythics={}
+        local mythics,rarities={},{}
         for _,bee in ipairs(tools.GetTargetableBeeTypes())do
             local name=bee.Name
             assert(not available[name],"Duplicate Auto Jelly control")
             available[name]=true
+            rarities[name]=bee.Rarity
             if bee.Rarity=="Mythic"then mythics[name]=true end
             local stroke=box.BeeList[bee.Rarity.."Grid"][name.."Button"].Highlight
             assert(stroke.Transparency==(selected[name] and 0 or 1),"Auto Jelly highlight mismatch for "..name)
@@ -47,7 +48,7 @@ function M.create(rs,cache,load,connections,sets)
         assert(not mutation and (not rarity and not s.AnyRarity or untilMythic or settingRarity) and #s.MutationTypes==0,
             "Unexpected Auto Jelly rarity or mutation modifier")
         return {selected=selected,enabled=enabled,requireGiftedOnly=gifted,higher=higher,
-            untilMythic=untilMythic,canStopHigher=#s.HigherRarities>0,available=available,mythics=mythics,stopRarity=s.StopRarity}
+            untilMythic=untilMythic,canStopHigher=#s.HigherRarities>0,available=available,mythics=mythics,rarities=rarities,stopRarity=s.StopRarity}
     end
     api.read=read
     function api.snapshot()
@@ -173,6 +174,19 @@ function M.create(rs,cache,load,connections,sets)
         now=restoreHigher(now,false)
         assert(now.enabled and now.requireGiftedOnly and not now.untilMythic and not now.higher
             and not next(now.selected),"Any gifted bee setup not confirmed")
+        return now
+    end
+    function api.beginGiftedOrMythic(key)
+        local current=read()
+        local targets={}
+        for name,rarity in pairs(current.rarities)do
+            if rarity=="Rare"or rarity=="Epic"or rarity=="Legendary"then targets[#targets+1]=name end
+        end
+        table.sort(targets)
+        assert(#targets>0,"Native lower-rarity bee list unavailable")
+        local now=api.begin(targets,key or "gifted-or-mythic",{gifted=true})
+        assert(now.enabled and now.requireGiftedOnly and not now.untilMythic and now.higher and now.stopRarity=="Mythic"
+            and sets.sameSet(now.selected,sets.copySet(targets)),"Gifted bees / any Mythic setup not confirmed")
         return now
     end
     function api.restore(before)
