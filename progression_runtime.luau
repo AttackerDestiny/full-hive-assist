@@ -70,6 +70,10 @@ return function(H)
             or env.FullHiveUncertain or env.AutoHiveUncertain or env.FullHiveStarRunning or env.AutoGiftedStarRunning then return false end
         local facts,catalog=H.buildFacts(s)
         env.FullHiveEquippedUpgrades=env.FullHiveEquippedUpgrades or {}
+        local function confirmed(upgrade,key,already)
+            env.FullHiveEquippedUpgrades[key]={Item=upgrade.item,Category=upgrade.category,At=os.time(),NoReplay=true,AlreadyEquipped=already}
+            report.LastEquipment={Item=upgrade.item,Category=upgrade.category,AlreadyEquipped=already}
+        end
         for _,upgrade in ipairs(facts.gearUpgrades or {})do
             -- One verified installation per detected upgrade. Atlas may still
             -- equip a temporary quest tool/mask later without a settings fight.
@@ -77,9 +81,27 @@ return function(H)
             local entry=catalog.equipment[upgrade.slot]
             if not env.FullHiveEquippedUpgrades[key]and entry and catalog.verifyShop(entry,entry.shopName,s)then
                 H.checkStop()
+                report.Phase="equipping";report.Activity="Checking owned "..upgrade.item
+                local beforeTravel=H.refresh()
+                local expected={Category=upgrade.category,Type=entry.package.Type,Amount=1}
+                if H.Packages.PlayerHas(expected,beforeTravel)==true and H.Packages.PlayerHasEquipped(expected,beforeTravel)==true then
+                    confirmed(upgrade,key,true);return true -- No trip or item action for stale cached equipment.
+                end
+                local checked,checkedCatalog=H.buildFacts(beforeTravel)
+                local stillNeeded=false
+                for _,candidate in ipairs(checked.gearUpgrades or {})do
+                    if candidate.slot==upgrade.slot and candidate.item==upgrade.item then stillNeeded=true end
+                end
+                local checkedEntry=checkedCatalog.equipment[upgrade.slot]
+                if not stillNeeded or not checkedEntry or checkedEntry.part~=entry.part or checkedEntry.node~=entry.node
+                    or checkedEntry.shop~=entry.shop or not checkedCatalog.verifyShop(checkedEntry,checkedEntry.shopName,beforeTravel)then return true end
                 report.Phase="equipping";report.Activity="Equipping owned "..upgrade.item
                 H.move(entry.part);H.near(entry.part)
+                report.Activity="Confirming equipment state: "..upgrade.item
                 local fresh=H.refresh()
+                if H.Packages.PlayerHas(expected,fresh)==true and H.Packages.PlayerHasEquipped(expected,fresh)==true then
+                    confirmed(upgrade,key,true);H.release();return true
+                end
                 local nextFacts,nextCatalog=H.buildFacts(fresh)
                 local sameTarget=false
                 for _,nextUpgrade in ipairs(nextFacts.gearUpgrades or {})do
@@ -91,16 +113,18 @@ return function(H)
                 local package={Category=upgrade.category,Type=current.package.Type,Amount=1}
                 assert(H.Packages.PlayerHas(package,fresh)==true,"Owned upgrade is no longer verified")
                 H.near(current.part);H.assertAtlasPaused()
+                report.Activity="Equipping "..upgrade.item
                 H.invoke(H.Events.ItemPackageEvent,"Equip",package)
                 local receipt=assert(env.FullHiveUncertain,"Equipment receipt missing")
+                report.Activity="Confirming equipped "..upgrade.item
                 local after=H.refresh()
                 assert(H.Packages.PlayerHas(package,after)==true and H.Packages.PlayerHasEquipped(package,after)==true,
                     "Equipment change unconfirmed; retain receipt without replay")
                 assert(env.FullHiveUncertain==receipt,"Equipment receipt changed")
                 receipt.Kind="equip-owned-upgrade"
-                env.FullHiveEquippedUpgrades[key]={Item=upgrade.item,Category=upgrade.category,At=os.time(),NoReplay=true}
+                confirmed(upgrade,key,false)
                 env.FullHiveUncertain=nil
-                report.Actions+=1;report.LastEquipment={Item=upgrade.item,Category=upgrade.category}
+                report.Actions+=1
                 H.release();return true
             end
         end

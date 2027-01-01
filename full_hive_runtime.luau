@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.401"
+local SCRIPT_VERSION = "1.8.402"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -497,7 +497,7 @@ local function refresh()
     local capacityKnown,capacity=pcall(Policy.hiveCapacity,s)
     Report.Slots=capacityKnown and capacity or nil
     Report.RoyalJelly=s.Eggs.RoyalJelly or 0
-    for _,k in ipairs({"Honey","Eggs","Totals","Honeycomb","Settings","Quests","UnlockedCells","Accessories","Collectors","Sprinklers","Parachutes","EquippedParachute","Codes","PlaytimeAtLoad","LoadTime","OfflineProgressTime","MiscInfo","ItemTimes","Treasures","MonsterTimes","Amulets","IncomingAmulets","DiscGiftTypes","ToyTimes","ToyPlaytimes","PlayerActiveTimes"}) do
+    for _,k in ipairs({"Honey","Eggs","Totals","Honeycomb","Settings","Quests","UnlockedCells","Accessories","Collectors","Sprinklers","Parachutes","EquippedAccessories","EquippedCollector","EquippedSprinkler","EquippedParachute","Codes","PlaytimeAtLoad","LoadTime","OfflineProgressTime","MiscInfo","ItemTimes","Treasures","MonsterTimes","Amulets","IncomingAmulets","DiscGiftTypes","ToyTimes","ToyPlaytimes","PlayerActiveTimes"}) do
         if s[k]~=nil then Cache:Set(k,s[k]) end
     end
     Cache:Set("BlenderState",s.BlenderState or nil)
