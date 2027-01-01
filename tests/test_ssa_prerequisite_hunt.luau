@@ -23,5 +23,9 @@ return function(P,T)
     ctx.discoveryPrerequisites=false;ctx.discoverySeen=nil
     p=P.planLayout50(cells,T,ctx)
     assert(not p.discoveryPrerequisites,"Completed SSA retains ordinary blue planner")
-    return {passed=6}
+    assert(p.ssaStatsReady==false,"Quota milestone alone cannot authorize old settings")
+    ctx.ssaStatsReady=true
+    p=P.planLayout50(cells,T,ctx)
+    assert(p.ssaStatsReady==true,"Verified equipped acceptable SSA admits old blue settings")
+    return {passed=8}
 end

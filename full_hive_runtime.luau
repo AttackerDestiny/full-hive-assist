@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.404"
+local SCRIPT_VERSION = "1.8.405"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1340,7 +1340,9 @@ local function mode(name,p,item)
     local recovery=p and (p.collectorFallback or Policy.isRecoveryTask(rollTask))
         and not p.basicCleanup and not p.starter and not(p.target and p.target.bee.Type=="Basic")
     local giftedOnly=p and p.legendaryHunt==true
-    local anyMythic=p and (p.discoveryPrerequisites or p.discoveryLease and p.discoveryLease.Phase=="acquire"
+    local anyMythic=p and not p.basicCleanup and not(p.target and p.target.bee.Type=="Basic")
+        and (p.discoveryPrerequisites or p.blueQuotaActive and not p.ssaStatsReady and not recovery
+        or p.discoveryLease and p.discoveryLease.Phase=="acquire"
         and (p.discoveryMythic or rollTask and rollTask.DiscoveryMythic))
     Report.AnyMythicRoll=nil
     if anyMythic then
@@ -1532,6 +1534,7 @@ local function context(s,slots)
     end
     return {postStarReady=StarState and StarState.read(s).ready==true,blueQuotaActive=blueQuotaActive(s),rebuildPriority=postStarRebuild(s),quotaRefillAllowed=quotaRefillAllowed,layout50=Config.Layout50==true,activeRollTask=rollTask,slots=slots,starUsed=used,jelly=jelly,honey=s.Honey or 0,legendaryChoice=legendaryChoice,legendaryRoute=legendaryRoute,nextFlexible=nextFlexible,
         activeDiscoveryLease=discoveryLease,questRetired=retirements,bubbleMaskOwned=bubbleMaskOwned,
+        ssaStatsReady=Policy.blueQuotaReady(s)and AmuletPolicy.starGood(AmuletPolicy.read((s.Amulets or{}).Star))==true,
         discoveryPrerequisites=StarState.read(s).ready==true and not MythicDiscovery.completion(s,Types),
         discoveryIgnoreDemon=player.UserId==3552886716 and StarState.read(s).ready==true,
         discoverySeen=slots>=46 and MythicDiscovery.discovered(s,Types)or nil,

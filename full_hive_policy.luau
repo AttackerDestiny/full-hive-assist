@@ -785,7 +785,7 @@ function P.planLayout50(cells,types,ctx)
     return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=rebuilt,
         stage=stage,keep=keep,protected=protected,temporary=temporary,needs=needs,candidates=candidates,
         target=target,reason=reason,mode=mode,legendaryHunt=false,legendaryRoute=ctx.legendaryRoute,
-        discoveryPrerequisites=not recovery and discoveryPrerequisites or nil,
+        discoveryPrerequisites=not recovery and discoveryPrerequisites or nil,ssaStatsReady=ctx.ssaStatsReady==true,
         questRetired={Shy=shyReduced,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=babyGoal,
         forceQuotasReady=P.count(cells,"Baby")>=babyGoal and P.count(cells,"Music")>=4 and P.count(cells,"Shy",shyReduced)>= (shyReduced and 1 or 3),
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
