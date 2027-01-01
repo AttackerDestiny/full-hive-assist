@@ -696,10 +696,23 @@ function P.planLayout50(cells,types,ctx)
     end
     for _,name in ipairs(P.layoutEvents)do if P.eventRequired(cells,name)then goal(name,1,false)end end
     if bear then goal("Bear",1,false)end
-    if not huntBlue then
-        reserve("Lion",1,true)
-    end
+    reserve("Lion",1,true)
     reserve("Demon",P.count(cells,"Demon",true),true)
+    local discoveryPrerequisites
+    if ctx.discoveryPrerequisites and not ctx.activeDiscoveryLease then
+        for _,name in ipairs({"Music","Baby","Shy","Diamond","Lion","Demon"})do
+            if not(name=="Demon"and ctx.discoveryIgnoreDemon)and P.count(cells,name,true)==0
+                and not(ctx.discoverySeen and ctx.discoverySeen[name])then
+                discoveryPrerequisites=discoveryPrerequisites or{}
+                discoveryPrerequisites[#discoveryPrerequisites+1]=name
+                needs[#needs+1]={name=name,amount=1,gifted=true,discoveryPrerequisite=true}
+            end
+        end
+    end
+    if discoveryPrerequisites then
+        -- The higher-rarity stop is a real keep, not an intermediate to roll over.
+        for name,info in pairs(types)do if info.Rarity=="Mythic"then reserve(name,1,false)end end
+    end
     goal("Tadpole",10,false,huntBlue);goal("Buoyant",15,false,huntBlue)
     if not huntBlue then
         -- Original post-egg rebuild: gifted flexible fillers finish their cells.
@@ -772,6 +785,7 @@ function P.planLayout50(cells,types,ctx)
     return {layout50=true,blueQuotaActive=huntBlue,honeyRebuildComplete=rebuilt,
         stage=stage,keep=keep,protected=protected,temporary=temporary,needs=needs,candidates=candidates,
         target=target,reason=reason,mode=mode,legendaryHunt=false,legendaryRoute=ctx.legendaryRoute,
+        discoveryPrerequisites=not recovery and discoveryPrerequisites or nil,
         questRetired={Shy=shyReduced,Ninja=(ctx.questRetired or{}).Ninja},babyGoal=babyGoal,
         forceQuotasReady=P.count(cells,"Baby")>=babyGoal and P.count(cells,"Music")>=4 and P.count(cells,"Shy",shyReduced)>= (shyReduced and 1 or 3),
         failsafeGoalsActive=true,giftedBasicCount=P.count(cells,"Basic",true),growth=P.growth(cells,ctx.slots,ctx.eggs),
