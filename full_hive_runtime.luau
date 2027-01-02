@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.406"
+local SCRIPT_VERSION = "1.8.407"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -333,6 +333,7 @@ local fixedShopPackage
 local customShopPackage
 local Packages, Recipes, Reqs, Accessories, CellTools, OsTime
 local leased, previousAtlas, previousSettings, cleanupMove = false, nil, nil, nil
+local fundingResumeHandled=false
 local fullHiveLevelLeaseChecked=false
 local hiveArrivalHold
 local legendaryChoice = math.random()
@@ -988,6 +989,7 @@ local function awaitWalkingSupport()
 end
 local function acquire()
     checkStop()
+    fundingResumeHandled=false
     local function verifySpenders()
         if not atlasFarmOnly or not Config.AutoProgression then return end
         local ok,safe,why,rows=pcall(atlasAccess,atlasFarmOnly,true)
@@ -3091,7 +3093,24 @@ local function starFundingStep(s)
 end
 local function waitFor(reason,seconds)
     Report.Phase="waiting"; Report.Activity=reason
-    release(); infoUpdates.wait(seconds or Config.PollSeconds)
+    release()
+    local funding=type(reason)=="string"and(reason:match("^Saving honey for ")or reason:match("^Saving for ")
+        or reason:match("^Waiting for at least ")or reason:match("^SSA discovery first; saving for ")
+        or reason:match("^Collector recovery complete; waiting for "))
+    if not funding then fundingResumeHandled=false
+    elseif not fundingResumeHandled and not Config.DryRun and not env.FullHiveStop and not Report.PauseRequested
+        and not leased and not env.FullHivePending and not env.AutoHivePendingRequest
+        and not env.FullHiveUncertain and not env.AutoHiveUncertain and not Report.CleanupError
+        and not env.FullHiveStarRunning and not env.AutoGiftedStarRunning then
+        -- A funding wait needs Atlas farming even when this session inherited
+        -- a checked Stop Everything. One native handoff per wait, not a toggle
+        -- loop: later manual pauses during the same wait remain untouched.
+        fundingResumeHandled=true
+        setAtlas(false)
+        Report.AtlasFundingResumed=true
+        Report.AtlasHoldReason=nil
+    end
+    infoUpdates.wait(seconds or Config.PollSeconds)
 end
 -- Optional no-spend diagnostic, serviced only by the serialized main loop.
 local function travelCheck()
