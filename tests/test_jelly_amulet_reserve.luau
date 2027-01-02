@@ -9,6 +9,11 @@ return function(runtime,A)
     local reserve,report,config,setBase=factory(A)
     local stats={DiscGiftTypes=table.create(40,1),Amulets={Star={Type="Diamond Star Amulet",Mods={}}}}
     assert(reserve(stats)==1e10 and report.JellyAmuletReserve==1e10,"Reserve SSA price from jelly")
+    local refillCost=1e10
+    assert(9.9e9-reserve(stats)<refillCost,"Below SSA price cannot refill")
+    assert(1e10-reserve(stats)<refillCost,"Exactly SSA price cannot refill")
+    assert(19.9e9-reserve(stats)<refillCost,"Partial refill funding cannot consume SSA reserve")
+    assert(2e10-reserve(stats)>=refillCost,"Fully funded SSA plus refill permits purchase")
     setBase(3e9)
     assert(reserve(stats)==13e9,"Preserve other honey reservations too")
     stats.Amulets.Star={Type="Supreme Star Amulet",Mods={
@@ -24,5 +29,5 @@ return function(runtime,A)
     assert(runtime:find('local required=jellyHoneyReserve(s)+Policy.jellyCost',1,true))
     assert(runtime:find('s.Honey-jellyHoneyReserve(s)<cost',1,true))
     assert(runtime:find('item=="RoyalJelly"and jellyHoneyReserve(s)',1,true))
-    return {passed=8}
+    return {passed=12}
 end
