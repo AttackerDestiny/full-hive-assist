@@ -1,5 +1,5 @@
 -- Bundled by build_full_hive.ps1 after Policy and StarEggSource.
-local SCRIPT_VERSION = "1.8.405"
+local SCRIPT_VERSION = "1.8.406"
 local ATLAS_FEATURE_MANAGEMENT=false -- Temporary human override; preferences remain saved.
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local compile = loadstring or load
@@ -1480,6 +1480,16 @@ local function hiveHoneyReserve(s,excludeEvent)
     end
     return reserve+(not excludeEvent and eventStarHoney and eventStarHoney(s)or 0)
 end
+local function jellyHoneyReserve(s)
+    local reserve=hiveHoneyReserve(s)
+    local target=Config.AutoAmulets and AmuletPolicy.starTarget(
+        type(s.DiscGiftTypes)=="table"and #s.DiscGiftTypes or nil,(s.Amulets or{}).Star)
+    local amulet=target and target.price or 0
+    Report.JellyAmuletReserve=amulet>0 and amulet or nil
+    -- Keep the generator's own affordability check independent: reserving its
+    -- price here protects jelly purchases without charging the amulet twice.
+    return reserve+amulet
+end
 local function classifyJellyBatch(batch,s)
     if batch and batch.Recovery==nil then
         local _,slots=scan(s)
@@ -1509,7 +1519,7 @@ local function context(s,slots)
     local stage=Policy.stage({slots=slots,starUsed=starEggUses(s)})
     local jelly=s.Eggs.RoyalJelly or 0
     local bought=s.Totals and s.Totals.Purchases and s.Totals.Purchases.Eggs or {}
-    local usable=math.max(0,(s.Honey or 0)-hiveHoneyReserve(s))
+    local usable=math.max(0,(s.Honey or 0)-jellyHoneyReserve(s))
     local used=starEggUses(s)
     local legendaryRoute
     if StarState then legendaryRoute=Policy.legendaryRoute(StarState.read(s),s.Eggs.Star or 0) end
@@ -2438,7 +2448,7 @@ local function buy(item,amount,shop,inventoryCeiling,validatePurchase)
         if before>=inventoryCeiling then return false end
         amount=inventoryCeiling-before
     end
-    local usable=math.max(0,(s.Honey or 0)-hiveHoneyReserve(s))
+    local usable=math.max(0,(s.Honey or 0)-(item=="RoyalJelly"and jellyHoneyReserve(s)or hiveHoneyReserve(s)))
     if item=="RoyalJelly" then
         local batch=env.FullHivePurchasedJellyBatch
         local ownedHive=hive()
@@ -2506,7 +2516,7 @@ local function refill()
     local inventory=s.Eggs.RoyalJelly or 0
     local missing=target-inventory
     if not Config.AutoPurchase then return false end
-    local required=hiveHoneyReserve(s)+Policy.jellyCost(royalJellyPurchases(s),missing)
+    local required=jellyHoneyReserve(s)+Policy.jellyCost(royalJellyPurchases(s),missing)
     if (s.Honey or 0)<required then Report.RefillHoneyRequired=required;return false end
     local fallback=Report.CollectorFallback==true
     Report.Activity="Refilling Royal Jelly to "..target.." before starting a batch"
@@ -2520,7 +2530,7 @@ local function refill()
         if inventory>=target then break end
         missing=target-inventory
         local cost=Policy.jellyCost(royalJellyPurchases(s),missing)
-        if s.Honey-hiveHoneyReserve(s)<cost then return false end
+        if s.Honey-jellyHoneyReserve(s)<cost then return false end
         if buy("RoyalJelly",missing,"JellyDispenser",target)==false then return false end
     end
     local ready=jellyBatchReady(s)
